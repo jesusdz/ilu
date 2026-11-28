@@ -4783,6 +4783,10 @@ BindGroupLayout GetPipelineBindGroupLayout(const GraphicsDevice &device, Pipelin
 //	VK_CALL( vkFlushMappedMemoryRanges(device.handle, 1, range) );
 //}
 
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// Implementations of the libraries used by the backend
+
 #include "libs/offset_allocator/offsetAllocator.cpp"
 
 #define SPV_IMPLEMENTATION

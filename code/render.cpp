@@ -139,11 +139,6 @@ void DrawBoxOutline(float2 pos, float2 size, float4 color)
 	DrawBox(pos + dY(size) - float2{0, d}, float2{size.x, d}, color);
 }
 
-static void DrawSpriteCentered(ID spriteID, float2 pos, float2 size, float4 pcolor)
-{
-	// TODO
-}
-
 static void GenerateParticles(const Scene &scene, bool is2D, bool interpolate, f32 interpolationAlpha)
 {
 	PROFILE_BLOCK(GenerateParticles);
@@ -187,7 +182,7 @@ static void GenerateParticles(const Scene &scene, bool is2D, bool interpolate, f
 			}
 
 			//if ( effect.spriteID ) {
-			//	DrawSpriteCentered(effect.spriteID, pos, color, size);
+			//	DrawSprite(effect.spriteID, pos, color);
 			//} else {
 				// No sprite assigned: a plain quad, so a new effect still shows something
 				const f32 depthScale = is2D ? 1.0f : DepthScale(pos.z);

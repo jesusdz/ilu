@@ -737,33 +737,36 @@ ENGINE_API void OnPlatformCleanup(Host &host)
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-// Implementations
+// Implementations (unity build)
 
+// Single-header libraries
 #define PLATFORM_API_IMPLEMENTATION
 #include "platform.h"
 
-#include "graphics.cpp"
-#include "scene.cpp"
-#include "script.cpp"
-#include "render.cpp"
-
-#include "data.cpp"
-#include "audio.cpp"
-
 #define ILU_PROFILE_IMPLEMENTATION
 #include "ilu_profile.h"
-
-#include "libs/ibxm/ibxm.c"
-
-#include "game_api.cpp"
-#include "game.cpp"
 
 #define ILU_ID_POOL GetEngine().idPool
 #define ILU_ID_IMPLEMENTATION
 #include "ilu_id.h"
 
+#include "libs/ibxm/ibxm.c"
+
+// Engine modules
+#include "graphics.cpp"
+#include "scene.cpp"
+#include "script.cpp"
+#include "render.cpp"
+#include "data.cpp"
+#include "audio.cpp"
 #include "properties.cpp"
 
+// Game
+#include "game_api.cpp"
+#include "game.cpp"
+
+// Generated reflection data: after the types it describes (game.cpp too) and the PropertyOps_*
+// tables in properties.cpp that REFLEX_OPS points to
 #define REFLEX_GENERATED_IMPLEMENTATION
 #include "reflex.generated.h"
 
