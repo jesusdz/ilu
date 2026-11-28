@@ -49,9 +49,16 @@ AR="${TOOLCHAIN}/bin/llvm-ar"
 ADB=${PLATFORM_TOOLS}/adb
 AAPT=${BUILD_TOOLS}/aapt
 JAVAC=${JAVA_HOME}/bin/javac
+JAR=${JAVA_HOME}/bin/jar
 D8=${BUILD_TOOLS}/d8
 KEYTOOL=${JAVA_HOME}/bin/keytool
 APKSIGNER=${BUILD_TOOLS}/apksigner
+AAPT2=${BUILD_TOOLS}/aapt2
+JARSIGNER=${JAVA_HOME}/bin/jarsigner
+# bundletool (only needed for the aab targets) is not part of the Android SDK.
+# Download it from https://github.com/google/bundletool/releases
+BUNDLETOOL_JAR=${BUNDLETOOL_JAR:-${ANDROID_HOME}/bundletool/bundletool.jar}
+BUNDLETOOL="${JAVA_HOME}/bin/java -jar ${BUNDLETOOL_JAR}"
 ZIPALIGN=${BUILD_TOOLS}/zipalign
 LLDB=${TOOLCHAIN}/bin/lldb.sh
 LLDB_SERVER=${TOOLCHAIN}/lib/clang/21/lib/linux/aarch64/lldb-server

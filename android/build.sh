@@ -153,6 +153,95 @@ fi
 
 
 ##########################################################
+# Make the AAB (Android App Bundle) for Google Play
+# Requires the native libraries built by the default target.
+##########################################################
+
+if [[ ${target} = "aab" ]]; then
+	echo Building the AAB
+
+	if [ ! -f "${BUNDLETOOL_JAR}" ]; then
+		echo "Could not find bundletool at ${BUNDLETOOL_JAR} (see README.md)."
+		exit 1
+	fi
+
+	# ----------------------------------------------------
+	# Start with a fresh intermediates directory
+
+	rm -rf intermediates bin/NativeActivity.aab
+	mkdir -p intermediates bin
+
+	# ----------------------------------------------------
+	# Compile resources and link them in protobuf format,
+	# which is what bundletool expects. Also generates R.java into src.
+
+	${AAPT2} compile --dir res -o intermediates/res.zip || exit 1
+	${AAPT2} link --proto-format -I ${ANDROID_PLATFORM_DIR}/android.jar --manifest AndroidManifest.xml --rename-manifest-package ${PACKAGE_NAME} --java src -o intermediates/base.apk intermediates/res.zip || exit 1
+
+	# ----------------------------------------------------
+	# Compile all java code in 'src' (including R.java) to dex bytecode
+
+	mkdir -p intermediates/classes intermediates/dex
+	${JAVAC} --release 11 -d intermediates/classes -classpath ${ANDROID_PLATFORM_DIR}/android.jar -sourcepath src $(find src -name '*.java') || exit 1
+	${D8} $(find intermediates/classes -name '*.class') --min-api 24 --classpath ${ANDROID_PLATFORM_DIR}/android.jar --output intermediates/dex/ || exit 1
+
+	# ----------------------------------------------------
+	# Lay out the base module as bundletool expects it:
+	#   manifest/AndroidManifest.xml, dex/, lib/<abi>/, res/, resources.pb
+
+	MODULE_DIR=intermediates/base
+	mkdir -p ${MODULE_DIR}
+	pushd ${MODULE_DIR} > /dev/null
+	${JAR} xf ../base.apk || exit 1
+	popd > /dev/null
+	mkdir -p ${MODULE_DIR}/manifest ${MODULE_DIR}/dex ${MODULE_DIR}/${OUT_LIB_DIR}
+	mv ${MODULE_DIR}/AndroidManifest.xml ${MODULE_DIR}/manifest/
+	cp intermediates/dex/classes.dex ${MODULE_DIR}/dex/
+
+	cp "${OUT_LIB_DIR}/libgame.so" ${MODULE_DIR}/${OUT_LIB_DIR}/ || exit 1
+	cp "${OUT_LIB_DIR}/libengine.so" ${MODULE_DIR}/${OUT_LIB_DIR}/ || exit 1
+	cp "${TOOLCHAIN_LIB_DIR}/libc++_shared.so" ${MODULE_DIR}/${OUT_LIB_DIR}/ || exit 1
+	#cp "../vulkan/lib/arm64_v8a/libVkLayer_khronos_validation.so" ${MODULE_DIR}/${OUT_LIB_DIR}/
+
+	# M: don't add a META-INF/MANIFEST.MF to the module zip
+	${JAR} cMf intermediates/base.zip -C ${MODULE_DIR} . || exit 1
+
+	# ----------------------------------------------------
+	# Build the bundle and sign it
+
+	${BUNDLETOOL} build-bundle --modules=intermediates/base.zip --output=bin/NativeActivity.aab || exit 1
+
+	if [ ! -f "Ilu.keystore" ]; then
+		${KEYTOOL} -genkeypair -validity 1000 -dname "CN=ilu,O=jesusdz,C=ES" -keystore Ilu.keystore -storepass pass4ilu -keypass pass4ilu -alias IluKey -keyalg RSA
+	fi
+	${JARSIGNER} -keystore Ilu.keystore -storepass pass4ilu -keypass pass4ilu bin/NativeActivity.aab IluKey || exit 1
+
+	echo "Created bin/NativeActivity.aab"
+fi
+
+
+##########################################################
+# Install the AAB into the device (to test the bundle):
+# generates the APKs for the connected device and installs them
+##########################################################
+
+if [[ ${target} = "install-aab" ]]; then
+	echo Installing application from the AAB
+	if ${ADB} shell pm list packages ${PACKAGE_NAME} | grep -qx "package:${PACKAGE_NAME}"; then
+		${ADB} uninstall ${PACKAGE_NAME}
+	fi
+	${BUNDLETOOL} build-apks --bundle=bin/NativeActivity.aab --output=bin/NativeActivity.apks --overwrite --connected-device --adb=${ADB} --ks=Ilu.keystore --ks-key-alias=IluKey --ks-pass=pass:pass4ilu --key-pass=pass:pass4ilu || exit 1
+	${BUNDLETOOL} install-apks --apks=bin/NativeActivity.apks --adb=${ADB} || exit 1
+	${ADB} shell mkdir -p ${DEVICE_DATA_DIR}/
+	${ADB} shell chmod o+rwx ${DEVICE_DATA_DIR}
+	${ADB} push ../build/shaders.dat ${DEVICE_DATA_DIR}/
+	${ADB} shell chmod o+r ${DEVICE_DATA_DIR}/shaders.dat
+	${ADB} push ../build/assets.dat ${DEVICE_DATA_DIR}/
+	${ADB} shell chmod o+r ${DEVICE_DATA_DIR}/assets.dat
+fi
+
+
+##########################################################
 # Clean APK and compilation data
 ##########################################################
 
@@ -164,6 +253,6 @@ if [[ ${target} = "cleanall" ]]; then
 fi
 
 if [[ ${target} = "clean" ]]; then
-	rm -rf bin obj lib 2>/dev/null
+	rm -rf bin obj lib intermediates 2>/dev/null
 fi
 

@@ -21,6 +21,7 @@ if not exist %JAVA_HOME% (
 set JAVAC=%JAVA_HOME%\bin\javac
 set JAR=%JAVA_HOME%\bin\jar
 set KEYTOOL=%JAVA_HOME%\bin\keytool
+set JARSIGNER=%JAVA_HOME%\bin\jarsigner
 
 
 
@@ -101,6 +102,11 @@ set AAPT=%BUILD_TOOLS%\aapt
 set AAPT2=%BUILD_TOOLS%\aapt2
 set ZIPALIGN=%BUILD_TOOLS%\zipalign
 set APKSIGNER=%BUILD_TOOLS%\apksigner
+
+REM bundletool (only needed for the aab targets) is not part of the Android SDK.
+REM Download it from https://github.com/google/bundletool/releases
+if not defined BUNDLETOOL_JAR set BUNDLETOOL_JAR=%ANDROID_HOME%\bundletool\bundletool.jar
+set BUNDLETOOL=%JAVA_HOME%\bin\java -jar %BUNDLETOOL_JAR%
 
 
 

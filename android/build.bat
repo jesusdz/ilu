@@ -24,6 +24,8 @@ if [%target%] == [] goto build
 if "%target%" == "build" goto build
 if "%target%" == "apk" goto apk
 if "%target%" == "install" goto install
+if "%target%" == "aab" goto aab
+if "%target%" == "install-aab" goto install_aab
 if "%target%" == "clean" goto clean
 if "%target%" == "cleanall" goto cleanall
 
@@ -185,6 +187,115 @@ REM call %ADB% push ..\shaders\ /sdcard/tmp
 REM call %ADB% shell mv /sdcard/tmp/shaders %DEVICE_DATA_DIR%/
 REM call %ADB% push ..\assets\ /sdcard/tmp
 REM call %ADB% shell mv /sdcard/tmp/assets %DEVICE_DATA_DIR%/
+call %ADB% shell chmod -R 777 %DEVICE_DATA_DIR%/*
+exit /b 0
+
+
+
+
+REM ######################################################
+REM Make the AAB (Android App Bundle) for Google Play
+REM Requires the native libraries built by the default target.
+REM ######################################################
+: aab
+
+if not exist %BUNDLETOOL_JAR% (
+	echo Could not find bundletool at %BUNDLETOOL_JAR% ^(see README.md^).
+	exit /b 1
+)
+
+
+REM ------------------------------------------------------
+REM Start with a fresh intermediates directory
+
+rmdir /Q /S intermediates 2> nul
+del bin\NativeActivity.aab 2> nul
+mkdir bin intermediates 2> nul
+
+
+REM ------------------------------------------------------
+REM Compile resources and link them in protobuf format,
+REM which is what bundletool expects. Also generates R.java into src.
+
+call %AAPT2% compile --dir res -o intermediates\res.zip
+if %errorlevel% neq 0 exit /b 1
+
+call %AAPT2% link --proto-format -I %ANDROID_PLATFORM_DIR%\android.jar --manifest AndroidManifest.xml --rename-manifest-package %PACKAGE_NAME% --java src -o intermediates\base.apk intermediates\res.zip
+if %errorlevel% neq 0 exit /b 1
+
+
+REM ------------------------------------------------------
+REM Compile all java code in 'src' (including R.java) to dex bytecode
+
+mkdir intermediates\classes intermediates\dex 2> nul
+for /r src %%f in (*.java) do (
+	call %JAVAC% --release 11 -d intermediates\classes -classpath %ANDROID_PLATFORM_DIR%\android.jar -sourcepath src "%%f"
+	if errorlevel 1 exit /b 1
+)
+call %JAR% cf intermediates\classes.jar -C intermediates\classes .
+if %errorlevel% neq 0 exit /b 1
+
+call %D8% intermediates\classes.jar --min-api 24 --classpath %ANDROID_PLATFORM_DIR%\android.jar --output intermediates\dex\
+if %errorlevel% neq 0 exit /b 1
+
+
+REM ------------------------------------------------------
+REM Lay out the base module as bundletool expects it:
+REM   manifest\AndroidManifest.xml, dex\, lib\<abi>\, res\, resources.pb
+
+set MODULE_DIR=intermediates\base
+mkdir %MODULE_DIR% 2> nul
+pushd %MODULE_DIR%
+call %JAR% xf ..\base.apk
+if %errorlevel% neq 0 exit /b 1
+popd
+mkdir %MODULE_DIR%\manifest %MODULE_DIR%\dex %MODULE_DIR%\%OUT_LIB_DIR% 2> nul
+move %MODULE_DIR%\AndroidManifest.xml %MODULE_DIR%\manifest\ > nul
+copy intermediates\dex\classes.dex %MODULE_DIR%\dex\ > nul
+
+copy %OUT_LIB_DIR%\libgame.so %MODULE_DIR%\%OUT_LIB_DIR%\ || exit /b 1
+copy %OUT_LIB_DIR%\libengine.so %MODULE_DIR%\%OUT_LIB_DIR%\ || exit /b 1
+copy "%TOOLCHAIN_LIB_DIR%\libc++_shared.so" %MODULE_DIR%\%OUT_LIB_DIR%\ || exit /b 1
+REM copy "..\vulkan\lib\arm64_v8a\libVkLayer_khronos_validation.so" %MODULE_DIR%\%OUT_LIB_DIR%\
+
+REM M: don't add a META-INF/MANIFEST.MF to the module zip
+call %JAR% cMf intermediates\base.zip -C %MODULE_DIR% .
+if %errorlevel% neq 0 exit /b 1
+
+
+REM ------------------------------------------------------
+REM Build the bundle and sign it
+
+call %BUNDLETOOL% build-bundle --modules=intermediates\base.zip --output=bin\NativeActivity.aab
+if %errorlevel% neq 0 exit /b 1
+
+if not exist "Ilu.keystore" call %KEYTOOL% -genkeypair -validity 1000 -dname "CN=ilu,O=jesusdz,C=ES" -keystore Ilu.keystore -storepass pass4ilu -keypass pass4ilu -alias IluKey -keyalg RSA
+call %JARSIGNER% -keystore Ilu.keystore -storepass pass4ilu -keypass pass4ilu bin\NativeActivity.aab IluKey
+if %errorlevel% neq 0 exit /b 1
+
+echo Created bin\NativeActivity.aab
+exit /b 0
+
+
+
+
+REM ######################################################
+REM Install the AAB into the device (to test the bundle):
+REM generates the APKs for the connected device and installs them
+REM ######################################################
+: install_aab
+call %ADB% shell pm list packages %PACKAGE_NAME% | findstr /c:"package:%PACKAGE_NAME%" > nul
+if %errorlevel% equ 0 call %ADB% uninstall %PACKAGE_NAME%
+call %BUNDLETOOL% build-apks --bundle=bin\NativeActivity.aab --output=bin\NativeActivity.apks --overwrite --connected-device --adb=%ADB% --ks=Ilu.keystore --ks-key-alias=IluKey --ks-pass=pass:pass4ilu --key-pass=pass:pass4ilu
+if %errorlevel% neq 0 exit /b 1
+call %BUNDLETOOL% install-apks --apks=bin\NativeActivity.apks --adb=%ADB%
+if %errorlevel% neq 0 exit /b 1
+call %ADB% shell mkdir -p %DEVICE_DATA_DIR%/
+call %ADB% shell mkdir -p /sdcard/tmp
+call %ADB% push ..\build\shaders.dat /sdcard/tmp
+call %ADB% shell mv /sdcard/tmp/shaders.dat %DEVICE_DATA_DIR%/
+call %ADB% push ..\build\assets.dat /sdcard/tmp
+call %ADB% shell mv /sdcard/tmp/assets.dat %DEVICE_DATA_DIR%/
 call %ADB% shell chmod -R 777 %DEVICE_DATA_DIR%/*
 exit /b 0
 
