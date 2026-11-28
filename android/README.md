@@ -2,27 +2,53 @@
 
 ## Install Java JDK 17
 
-Download [Java Development Kit 17 - JDK](https://www.openlogic.com/openjdk-downloads) from the linked page.
+Download Java Development Kit 17 (JDK) from one of these pages:
+
+- **Windows / Linux:** [OpenLogic OpenJDK downloads](https://www.openlogic.com/openjdk-downloads).
+- **macOS:** [Eclipse Temurin (Adoptium)](https://adoptium.net/temurin/releases/?os=mac&arch=aarch64&package=jdk&version=17). OpenLogic only provides x86-64 builds for macOS, so use Temurin's `aarch64` build on Apple Silicon. Get the `.tar.gz` archive (not the `.pkg` installer) so it can be unzipped anywhere, like on the other platforms.
 
 **NOTE:** It's important to have version 17. I could not complete the APK build process with other (older and newer) versions.
 
-Unzip java in a directory of your preference. Setting the `JAVA_HOME` environment var and adding the `bin` subdirectory to the `PATH` environment variable can come in handy, but it's not required for the process (plus you might not want to pollute the environment variables).
+Unzip java in a directory of your preference.
+
+The build scripts need to know where Java and the Android SDK are.
+`environment.bat` / `environment.sh` read the `JAVA_HOME` and `ANDROID_HOME` environment variables;
+if you don't want to define them globally, edit the default paths at the top of those scripts instead.
+Adding `%JAVA_HOME%\bin` / `$JAVA_HOME/bin` to the `PATH` is not required. For example, on macOS / Linux in `~/.zshrc`:
+
+```
+export JAVA_HOME=~/Soft/jdk-17.0.21.1+2/Contents/Home
+export ANDROID_HOME=~/Library/Android/sdk
+```
+
+**macOS notes:**
+
+- The JDK uses the macOS bundle layout: `JAVA_HOME` is the `Contents/Home` subdirectory of the unzipped directory (note the **s** in `Contents`).
+- If macOS refuses to run `java` because the archive was downloaded from the browser, remove the quarantine flag: `xattr -dr com.apple.quarantine <jdk-directory>`.
 
 ## Install Android SDK
 
 ### Bootstrap ANDROID_HOME
 
-Download the [Android commandline tools](https://developer.android.com/studio) from the linked page (look for the "commandline tools" section).
+Download the [Android commandline tools](https://developer.android.com/studio) for your platform from the linked page (look for the "commandline tools" section).
 
 Unzip the **Commandline tools** in a temporary directory (we will remove this directory later).
 
-Open a command terminal and navigate to the the temporary directory. Go to subdirectory `cmdline-tools\bin`:
+Open a command terminal and navigate to the temporary directory. Go to subdirectory `cmdline-tools\bin`:
 
 ```
 # This is where we will install the Android SDK
 set ANDROID_HOME=C:\Users\jesus\Soft\android-sdk
 
 android --sdk=%ANDROID_HOME% sdk install cmdline-tools/latest
+```
+
+On macOS / Linux (`~/Library/Android/sdk` is the usual SDK location on macOS, also used by Android Studio):
+
+```
+export ANDROID_HOME=~/Library/Android/sdk
+
+./android --sdk=$ANDROID_HOME sdk install cmdline-tools/latest
 ```
 
 The bootstrap at `ANDROID_HOME` is ready. You can safely remove the temporary directory containing the commandline tools.
@@ -50,6 +76,8 @@ android sdk list
 android sdk list --all "ndk*"
 ```
 
+On macOS / Linux the commands are the same, using `export ANDROID_HOME=...` instead of `set` and running the tool as `./android` from `cmdline-tools/latest/bin` (or adding that directory to the `PATH`).
+
 `android sdk` replaces the older `sdkmanager` tool, which is still shipped in `cmdline-tools\latest\bin`. Package names use `/` instead of the `;` used by `sdkmanager` (`build-tools/36.0.0` vs `"build-tools;36.0.0"`).
 
 These are the package versions the build was last tested with:
@@ -59,10 +87,12 @@ These are the package versions the build was last tested with:
 | `build-tools`          | 36.0.0         |
 | `cmdline-tools/latest` | 23.0.0         |
 | `ndk`                  | 30.0.16248370  |
-| `platform-tools`       | 37.0.1         |
+| `platform-tools`       | 37.0.3         |
 | `platforms/android-36` | 2.0.0          |
 
-The build scripts don't detect these versions. If you install different ones, update the paths in `environment.bat` (`ANDROID_PLATFORM_DIR`, `NDK`, `BUILD_TOOLS`).
+The build scripts don't detect these versions. If you install different ones, update the paths in `environment.bat` and `environment.sh` (`ANDROID_PLATFORM_DIR`, `NDK`, `BUILD_TOOLS`).
+
+`environment.sh` picks the NDK prebuilt toolchain from the host it runs on (`darwin-x86_64` on macOS, `linux-x86_64` on Linux). On Apple Silicon the NDK directory is still called `darwin-x86_64`, but its binaries are universal and run natively.
 
 **NOTE 1:** The **build-tools** version must be at least as new as the **platform** (`android.jar`) version. Older `aapt`/`aapt2` cannot parse the resource table of newer `android.jar` files and spam alignment / out of bounds errors.
 
@@ -75,12 +105,23 @@ Close the command line. We have everything we need to compile and deploy the And
 
 ## Build and install
 
+The `install` step pushes `build/shaders.dat` and `build/assets.dat` from the repository root to the device, so build them first with the desktop build (`make.bat data` on Windows, `make data` on macOS / Linux). See the main [README](../README.md).
+
 From the `android` directory:
 
 ```
 build.bat          # compile the native libraries (libgame.so, libengine.so)
 build.bat apk      # package, align and sign bin\NativeActivity.apk
 build.bat install  # install the APK and push shaders.dat / assets.dat to the device
+```
+
+On macOS / Linux, use `build.sh` with the same targets:
+
+```
+./build.sh          # compile the native libraries (libgame.so, libengine.so)
+./build.sh apk      # package, align and sign bin/NativeActivity.apk
+./build.sh install  # install the APK and push shaders.dat / assets.dat to the device
+./run.sh            # launch the app on the device and show its log
 ```
 
 The application ID (`com.ilu.game`) is set by `PACKAGE_NAME` in `environment.bat` / `environment.sh`. The Java package of `MainActivity` is declared separately in `src/com/ilu/game/MainActivity.java` and in `AndroidManifest.xml`.
@@ -114,7 +155,7 @@ To fix this, open the developer options on your phone and:
 
 - Make sure your APK is debuggable:
   - Open your `AndroidManifest.xml` file.
-  - The `application` tag needs the `android:debuggable="true"` attribute.
+  - The `application` tag needs the `android:debuggable="true"` attribute (already set in this repository).
 - Make the APK and install it in your device.
 - Again, in the developer options on your phone:
   - Press *Select debug app* and select your app here.
@@ -122,11 +163,13 @@ To fix this, open the developer options on your phone and:
 
 ## Debugging commands
 
+`${TOOLCHAIN}` and `${ADB}` below are the variables defined in `environment.sh`. The `lldb-server` path depends on the clang version shipped with the NDK (`clang/21` in NDK 30.0.16248370); find it with `find ${NDK} -name lldb-server -path '*aarch64*'`.
+
 ```
 adb shell pm dump com.ilu.game | grep versionCode
 
 Server:
-(pc) LLDB_SERVER_DIR=${TOOLCHAIN}/lib64/clang/14.0.7/lib/linux/aarch64
+(pc) LLDB_SERVER_DIR=${TOOLCHAIN}/lib/clang/21/lib/linux/aarch64
 (pc) pushd ${LLDB_SERVER_DIR}
 (pc) ${ADB} push lldb-server /data/local/tmp
 (pc) popd
@@ -138,9 +181,9 @@ Client:
 (pc) adb devices // Note down the name of the device
 (pc) adb shell pidof com.ilu.game // Note down the pid of the process
 (pc) adb forward tcp:9999 tcp:9999
-(pc) lldb.sh
+(pc) ${TOOLCHAIN}/bin/lldb.sh
 (lldb) platform select remote-android
-(lldb) platform connect connect://YTLNLJEYTGVGJBH6:9999
+(lldb) platform connect connect://<device-name>:9999
 (lldb) platform process attach --pid <pid-number> // fails with "Operation not permitted"
 ```
 
@@ -151,7 +194,7 @@ Client:
 
 ### Client terminal 1
 ```
-lldb
+${TOOLCHAIN}/bin/lldb.sh
 (lldb) platform select remote-android
 (lldb) platform connect unix-abstract-connect:///com.ilu.game/debug.socket
 (lldb) attach <pid>
@@ -169,15 +212,14 @@ jdb -attach localhost:12345
 // Then the application crashes
 ```
 
-## Some reference links links
+## Some reference links
 
 * [Android NDK](https://developer.android.com/ndk/downloads)
 * [Android SDK Platform tools](https://developer.android.com/studio/releases/platform-tools)
-* [System.loadLibrary() couldn't find native librery](https://stackoverflow.com/questions/27421134/system-loadlibrary-couldnt-find-native-library-in-my-case)
+* [System.loadLibrary() couldn't find native library](https://stackoverflow.com/questions/27421134/system-loadlibrary-couldnt-find-native-library-in-my-case)
 * [AAPT2](https://developer.android.com/studio/command-line/aapt2)
 * [AAPT Issue](https://stackoverflow.com/questions/23522153/manually-aapt-add-native-library-so-to-apk)
 * [Debugging C++ of an APK using lldb from the console](https://stackoverflow.com/questions/53448796/debugging-c-code-of-an-android-app-using-lldb-from-the-console)
-* [Debugging C++ of an APK using lldb from the console 2](https://stackoverflow.com/questions/53733781/how-do-i-use-lldb-to-debug-c-code-on-android-on-command-line)
 * [lldb-server manual page](https://lldb.llvm.org/man/lldb-server.html)
 * [lldb manual page](https://lldb.llvm.org/man/lldb.html)
 * [Debugging Android Native with LLDB](https://www.lili.kim/2019/01/28/android/Debug%20Android%20Native%20with%20LLDB/)

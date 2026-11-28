@@ -24,12 +24,19 @@ PACKAGE_NAME=com.ilu.game
 DEVICE_DATA_DIR=/sdcard/Android/data/${PACKAGE_NAME}/files
 
 # Directories
-BUILD_TOOLS=${ANDROID_HOME}/build-tools/33.0.2
+BUILD_TOOLS=${ANDROID_HOME}/build-tools/36.0.0
 PLATFORM_TOOLS=${ANDROID_HOME}/platform-tools
-ANDROID_PLATFORM_DIR=${ANDROID_HOME}/platforms/android-33
-HOST=linux-x86_64
+ANDROID_PLATFORM_DIR=${ANDROID_HOME}/platforms/android-36
+case "$(uname -s)" in
+	Darwin) HOST=darwin-x86_64 ;;
+	Linux)  HOST=linux-x86_64 ;;
+	*)
+		echo "Unsupported host platform: $(uname -s)"
+		exit -1
+		;;
+esac
 TARGET=aarch64-linux-android33
-NDK=${ANDROID_HOME}/ndk/25.2.9519653
+NDK=${ANDROID_HOME}/ndk/30.0.16248370
 TOOLCHAIN=${NDK}/toolchains/llvm/prebuilt/${HOST}
 TOOLCHAIN_LIB_DIR=${TOOLCHAIN}/sysroot/usr/lib/aarch64-linux-android
 NATIVE_APP_GLUE_DIR=${NDK}/sources/android/native_app_glue
@@ -47,5 +54,5 @@ KEYTOOL=${JAVA_HOME}/bin/keytool
 APKSIGNER=${BUILD_TOOLS}/apksigner
 ZIPALIGN=${BUILD_TOOLS}/zipalign
 LLDB=${TOOLCHAIN}/bin/lldb.sh
-LLDB_SERVER=${TOOLCHAIN}/lib64/clang/14.0.7/lib/linux/aarch64/lldb-server
+LLDB_SERVER=${TOOLCHAIN}/lib/clang/21/lib/linux/aarch64/lldb-server
 
