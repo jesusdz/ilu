@@ -1,10 +1,221 @@
-<!doctype html>
-<html>
-	<head>
-		<meta charset="utf-8"><title>Ilu Studio</title>
-	</head>
-	<body>
-		<h1>Ilu Studio</h1>
-		<p>Games made with the ilu engine.</p>
-	</body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ilu Studio — Coming soon</title>
+<meta name="description" content="Ilu Studio — games made with the ilu engine. Coming soon.">
+<meta name="theme-color" content="#000000">
+<link rel="canonical" href="https://ilustudio.dev/">
+<meta name="robots" content="index, follow">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ilustudio.dev/">
+<meta property="og:site_name" content="Ilu Studio">
+<meta property="og:title" content="Ilu Studio — Coming soon">
+<meta property="og:description" content="Games made with the ilu engine. Coming soon.">
+<meta property="og:image" content="https://ilustudio.dev/ilu_social_preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Ilu Studio logo">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Ilu Studio — Coming soon">
+<meta name="twitter:description" content="Games made with the ilu engine. Coming soon.">
+<meta name="twitter:image" content="https://ilustudio.dev/ilu_social_preview.png">
+<link rel="apple-touch-icon" href="/ilu_touch_icon.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Ilu Studio","url":"https://ilustudio.dev/","logo":"https://ilustudio.dev/ilu_logo.png"}</script>
+<link rel="icon" href="/ilu_favicon.ico" sizes="48x48">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xMTAgLTExMCAxMTA1IDExMDIiPjxyZWN0IHg9Ii0xMTAiIHk9Ii0xMTAiIHdpZHRoPSIxMTA1IiBoZWlnaHQ9IjExMDIiIGZpbGw9IiMwMDAiLz48ZyBmaWxsPSIjZmZmIj48cGF0aCBkPSJNNjc4LjUsODgxLjk5OUw2NjEuNSw4ODEuOTk5QzY0NC4wMzIsODc5LjI2MyA2NDQuMDc4LDg4MS40NiA2MjYuNDgyLDg3OS43MUw2MjMuNTA0LDg3OS40NTlDMzMxLjQ3Niw4NTcuNjExIDE4MS44MTUsNjU5LjczMSAxNzcuMjQyLDY2Mi4yNTZDMTc2LjQ3Myw2NjIuNjgxIDE3OC4yNTcsODc5LjA1NSAxNzYuMzE4LDg4MC4xOTNDMTc1LjAzNSw4ODAuOTQ2IDE4LjI0NSw4ODAuNTI0IDQuNSw4ODAuNDg3QzEuMDU5LDg4MC40NzcgMS4wMzQsODc5Ljc2NSAxLjAzNCw4NzYuNUMxLjAyNiwyMjQuMTY2IDAuOTA1LDIyMi45NDIgMi41MywyMjIuNzAxQzQuOTg4LDIyMi4zMzggMTYwLjc0LDIyMi42NDIgMTc0LjQ5OCwyMjIuNjY5QzE3OC43NjcsMjIyLjY3NyAxNzYuMDcsMjMxLjE5NSAxNzkuNzIsMjYxLjQ3MUMyMTUuOTg4LDU2Mi4yNTQgNDY4Ljc1MSw2NzguNjM3IDU2NS41NTYsNjk1LjJDNzI3LjQsNzIyLjg5MiA4MTUuMzU5LDY4Ny4zOCA4NzguNjA0LDY2MC43ODVDODc5LjcwMiw2NjAuMzIzIDg4MC45MjIsNjYwLjc1MSA4ODAuOTE1LDY3NS41Qzg4MC44MzUsODQ1LjA1NSA4ODEuNjQyLDg0Ni41NjggODc4LjU2Nyw4NDcuNjkzQzgxNS40NSw4NzAuNzkyIDcyOC43NDIsODc4LjM1OSA3MTUuNTAxLDg3OS41MTRMNzEyLjUxNCw4NzkuNzA5QzY5NS40NzgsODgxLjE4OSA2OTUuNjczLDg4MC41NzUgNjc4LjUsODgxLjk5OVoiLz48cGF0aCBkPSJNMjM0LjIwNywyMzEuNDg3QzIzMi43MjEsMTcwLjk3NiAyMzMuNywyMi42NjUgMjMzLjgyLDQuNTA3QzIzMy44MzYsMi4wOTcgMjM1LjQzMiwyLjQ0OCAzNDAuNSwyLjQ0OEM0MDYuNTg4LDIuNDQ4IDQwOC4yMzUsMS45NjcgNDA4LjI2MSw0LjUwNkM0MTAuNjgsMjM4LjcxOSAzOTEuNzI2LDI3Mi45MzYgNDYzLjQwNSwzNzguNTY5TDQ2NS4yMTcsMzgwLjczNEM0NjYuMTY1LDM4MS43NzcgNDY3LjE5MiwzODMuMzc2IDQ2Ny4zNDcsMzgzLjYxOEM0NzAuMjc1LDM4Ny4yODIgNDcxLjk1OSwzODkuMTM1IDQ3Mi4zOCwzODkuNTk4TDQ3NC4yNTgsMzkxLjczQzQ4NC43MDEsNDAzLjQ1NSA0ODQuNjkyLDQwMy4yNDIgNDk2LjI1NCw0MTMuNzU2TDQ5OC4zNzksNDE1LjY0OUM1MDAuNDQ5LDQxNy4yMTUgNTAyLjg3OSw0MTkuNDEzIDUwMy4yNTcsNDE5Ljc1NUw1MDUuNDA2LDQyMS42MjVDNTA2LjgxMyw0MjIuODM4IDUwNi44NTUsNDIyLjQ5OSA1MDguMjgsNDIzLjc2M0w1MTAuNDQ4LDQyNS41NjlDNTEwLjgsNDI1Ljg0NSA1MTAuNzc0LDQyNS40ODQgNTExLjIyMiw0MjUuODM0QzUxMS4zMTEsNDI1LjkwMyA1MTEuMjIyLDQyNS44MzQgNTEyLjI2Myw0MjYuNzgyQzUxMi45ODUsNDI3LjM4NiA1MTMuNzA4LDQyNy45OTEgNTE0LjQzLDQyOC41OTVDNTYzLjk0OSw0NjYuNTE5IDYzOC4yNTksNDg0LjAxNiA2NjguNTc5LDQ4MS44OTVDNjczLjgwNSw0ODMuNDQgNjg1LjY1LDQ4Mi4yMzkgNjg2LjUxMiw0ODIuMjAyQzcxMi44NDIsNDgwLjc0IDcyMC41MTQsNDc4Ljk0NyA3NDQuMzg2LDQ3My4wNjJDODA3LjQyMSw0NTQuODM5IDgzOC42NDQsNDI0LjA5NyA4NDUuNjA1LDQxOS42MjdMODQ3LjczLDQxNy43MzZDODUxLjcxLDQxNC4yMDQgODUxLjcwNiw0MTQuNDExIDg1NS42ODYsNDEwLjY5OUw4NTcuNzEsNDA4LjcyNUM4NjMuMDkyLDQwNC4wNzcgODYyLjc0LDQwNC4wNTcgODY3LjcyOCwzOTguNzExTDg2OS42OSwzOTYuNjc0Qzg3Ny43OTMsMzg4LjIwNyA4NzcuMTI4LDM4Ny40MjMgODgxLjQwOSwzODUuNTM1Qzg4MS4wNjMsNDAxLjE5MyA4ODEuMzM5LDU2MC40MTEgODgxLjI1NSw2MDAuNUM4ODEuMjUsNjAyLjc4NyA4ODEuMjQ1LDYwNS4wNjQgODU3LjM2Miw2MTYuMkM4MzAuMjgsNjI4LjgyOCA4MzAuMDkzLDYyNy45NjQgODAxLjYsNjM2LjkxOUM3NTYuMTQyLDY0OS44MDggNzI3LjA3Myw2NTQuMDYyIDY3OC40ODgsNjU1Ljc5NEM2NzQuOTQ3LDY1NS45ODggNjc1LjEwNyw2NTUuOTY0IDY3MS41MTMsNjU1Ljc5NkM2MzAuMjYyLDY1NC4xNjIgNTM4LjQ5NCw2NTIuNzU5IDQzMy42OTksNTg1LjIwOUw0MzEuNTA5LDU4My40ODdDNDI0LjQ3NSw1NzguMjI1IDQyNC4yNyw1NzguNzIxIDQyMy43MDUsNTc4LjIyNEw0MjEuNTE2LDU3Ni40NzdDNDEyLjM5Niw1NjkuNTU0IDQxMi40MzgsNTY5Ljg5IDQxMS42OTksNTY5LjI1NEw0MDkuNTI5LDU2Ny40NjJDNDA3LjkxNyw1NjYuMTg5IDQwNy44NjgsNTY2LjM1NSA0MDcuNzM5LDU2Ni4yMzlMNDA1LjYwNyw1NjQuMzY2QzQwMi4xNjksNTYxLjI2NSA0MDIuMDQzLDU2MS41MDMgNDAxLjc0OSw1NjEuMjM1TDM5OS42Miw1NTkuMzQ5QzM5Ny4yMjksNTU3LjE4IDM5Ny4yMDIsNTU3LjQ0OSAzOTQuNzI0LDU1NS4yNjFMMzkyLjU4Nyw1NTMuMzkyQzM5MC42NTksNTUxLjY0MiAzOTAuNjgsNTUxLjk5MSAzODguNzMzLDU1MC4yNDlMMzg2LjYwMiw1NDguMzc0QzM4NS44MDQsNTQ3LjY1MyAzODEuMjQ2LDU0My41MjcgMzc2LjcxLDUzOS4yNzZMMzc0LjY3OSw1MzcuMzA3QzM2Mi40NjUsNTI1LjQ2OCAzNjIuNTk4LDUyNS41NDMgMzUwLjY5Nyw1MTMuMzE2TDM0OC43MjYsNTExLjI4OUMzNDYuMjc2LDUwOC4xMzQgMzQ2LjA4LDUwOC41OSAzNDMuNjQzLDUwNS4zODNMMzQxLjc0OCw1MDMuMjZDMzQxLjQwNiw1MDIuODgxIDMzOS4xNTIsNTAwLjM3NCAzMzcuNjMxLDQ5OC4zOTFMMzM1Ljc0MSw0OTYuMjY3QzMzMi4zNTIsNDkyLjQ2OSAzMzIuODk1LDQ5Mi4yNDIgMzI5LjU3Myw0ODguNDQ2TDMyNy43NTcsNDg2LjI4NEMzMTIuMDI0LDQ2OC40MjUgMjgzLjAzOSw0MTguMTgxIDI4MC44NjcsNDEzLjMyMUMyNTcuNTIyLDM2MS4wNzYgMjUyLjI4OCwzNDUuNzE4IDI0Mi4yMzksMjk5LjUyNUMyMzkuMDI5LDI4Mi4wOTUgMjM2LjE1NSwyNjYuMTEgMjM0LjIwNywyMzEuNDg3WiIvPjxwYXRoIGQ9Ik00NjUuMjA5LDIyNS40ODhDNDY1LjE0MywyMDcuNjQgNDY0LjM5MiwzLjI0NCA0NjUuMjgzLDIuMzkzQzQ2Ni4yNTYsMS40NjMgNjM4LjU5MiwwLjk3NiA2MzkuMTc2LDIuNjY3QzY0MC44MjUsNy40NDQgNjM2LjE5MywyMTcuMjc0IDY0MS43MTIsMjMzLjQzQzY0Ni40NzgsMjQ3LjM4MiA2NjQuMDM2LDI1My4xMDggNjY2LjQ4MSwyNTMuOTA1QzY3My4xOSwyNTYuMDQ0IDY3OC41MTYsMjU0LjI0MiA2NzkuNTAzLDI1My45MDhDNzEwLjI5NiwyNDMuODYxIDcwNi4wNDksMjM0LjU0NCA3MDYuMDQ5LDE0Mi41QzcwNi4wNDksMi45ODIgNzA1LjgyNywxLjc3OSA3MDcuNTUzLDEuNzY5QzcyMS4yOSwxLjY5MyA4NzYuMzQxLDAuODM2IDg3OS4yNTksMS44MzNDODgwLjMyNiwyLjE5OCA4ODEuNTI3LDIwOC44OSA4NzguNzM3LDI0Ni41MTJDODc3LjU4MywyNTUuNjIgODcwLjY0MywzMTAuNDQgODM0LjI0OSwzNTIuMjk4TDgzMi40MywzNTQuNDQxQzgyOS42MDEsMzU3LjQyIDgyOS45MjcsMzU3LjQyMSA4MjcuMjgxLDM2MC4zMDVMODI1LjM0MSwzNjIuMzZDODIxLjM0NywzNjYuMzUzIDgxNy4zNTIsMzcwLjM0NSA4MTMuMzU3LDM3NC4zMzhMODExLjMwMywzNzYuMjc4QzgwOC4zNTgsMzc4Ljk4MiA4MDguMzA2LDM3OC43MDcgODA1LjQzNywzODEuNDI1TDgwMy4yOTUsMzgzLjI0NEM4MDMuMTYzLDM4My4zNTkgODAzLjExNiwzODMuMTgxIDgwMS40NjcsMzg0LjQ1NUw3OTkuMjkyLDM4Ni4yNDFDNzk5LjE2LDM4Ni4zNTYgNzk5LjExMSwzODYuMTc3IDc5Ny40NjUsMzg3LjQ1Mkw3OTUuMjksMzg5LjIzOEM3OTUuMTU5LDM4OS4zNTQgNzk1LjEwOCwzODkuMTc1IDc5My40NjMsMzkwLjQ0OUw3OTEuMjg5LDM5Mi4yMzZDNzg0Ljc3MywzOTcuOTkyIDc0OC45OTMsNDE2LjI5MiA3MzUuNDExLDQyMC4xMDNDNjgzLjYwOCw0MzQuNjQgNjQ0LjU2OSw0MjcuMDUyIDY0MS40ODYsNDI2Ljc1NUM2MzMuNSw0MjUuMTI0IDU5NC45NjQsNDIxLjEyOSA1NTEuNzA1LDM5MC4yNDVDNTQyLjA5NSwzODMuMzg0IDUzOS42NjYsMzgxLjE2MSA1MzguNjk5LDM4MC4yNzZMNTM2LjY0NiwzNzguMzM0QzUzMi4xODksMzc0LjExOCA1MzIuMTYzLDM3NC4zODQgNTI3LjcwMSwzNzAuMjc2TDUyNS42OCwzNjguMzIzTDUyMy43MjksMzY2LjI5NUM1MTkuNjIsMzYxLjgzOSA1MTkuOTAxLDM2MS44MTkgNTE1LjY3NCwzNTcuMzQ4QzUxNS4wMjYsMzU2LjY2NCA1MTQuMzc4LDM1NS45OCA1MTMuNzMsMzU1LjI5NkM1MTMuNTM3LDM1NS4wODUgNTEzLjYyNSwzNTUuMDg5IDUxMS41NTUsMzUyLjQ1OUw1MDkuNzY3LDM1MC4yODZDNTA5LjY1MSwzNTAuMTU1IDUwOS44MjksMzUwLjEwMiA1MDguNTU4LDM0OC40NThMNTA2Ljc2OSwzNDYuMjg0QzUwNi42NTMsMzQ2LjE1MyA1MDYuODMsMzQ2LjA5NyA1MDUuNTYxLDM0NC40NTVMNTAzLjc3MSwzNDIuMjgyQzUwMy42NTUsMzQyLjE1MSA1MDMuODMzLDM0Mi4wOTQgNTAyLjU2NCwzNDAuNDUzTDUwMC43ODUsMzM4LjI4NEM0NjMuNTI2LDI4MC41MDUgNDY2LjM2NiwyMzcuODI2IDQ2NS4yMDksMjI1LjQ4OFoiLz48L2c+PHBhdGggaWQ9ImRvdCIgZmlsbD0iI2QwZmYwMCIgZD0iTTAsOTIuNUwwLDg4LjVDMTMuOTYsLTE0LjU5NyAxMDQuOTY3LC0xLjYxNCAxMjQuNjYzLDguMTRDMjI3LjYwMyw1OS4xMTYgMTcxLjA3MSwxOTIuMTEgNzguNTY0LDE3OS4wMTRDMy4xNTcsMTY4LjMzOSAwLjAyOSw5Mi43MTYgMCw5Mi41WiIvPjwvc3ZnPg==">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet teaser, the mark does the talking
+   IDEA: a frosted glass pane over the logo that clears tile by tile from the centre, then frosts again
+   PICTURE: the ilu mark behind a 7×7 glass grid, centred
+   COLOUR and TYPE: black, white, lime #d0ff00; Space Grotesk small
+   LAYOUT: full-height centred mark + tagline, tiny footer pinned to the bottom */
+:root{color-scheme:dark;--bg:#000;--ink:#fff;--dim:rgba(255,255,255,.45);--lime:#d0ff00}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 13px/1.5 "Space Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+main{min-height:100vh;min-height:100svh;display:grid;grid-template-rows:1fr auto;padding:max(24px,env(safe-area-inset-top)) max(5vw,16px) max(20px,env(safe-area-inset-bottom))}
+.hero{display:grid;place-items:center}
+.mark{display:flex;flex-direction:column;align-items:center}
+.logo{position:relative;width:clamp(240px,52vmin,520px);aspect-ratio:1;opacity:0}
+.logo.live{opacity:1}
+.logo canvas{opacity:0}
+.logo.still{animation:fade 1.2s ease .4s forwards}
+.logo canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.logo canvas{--fx:linear-gradient(to right,transparent,#000 13.5%,#000 86.5%,transparent);--fy:linear-gradient(to bottom,transparent,#000 13.5%,#000 86.5%,transparent);
+  -webkit-mask-image:var(--fx),var(--fy);-webkit-mask-composite:source-in;mask-image:var(--fx),var(--fy);mask-composite:intersect}
+.logo .static{position:absolute;inset:14%;display:block}
+.logo .static svg{display:block;width:100%;height:100%;overflow:visible}
+.logo.live .static{display:none}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tag{margin:clamp(4px,1.5vmin,12px) 0 0;font-size:15px;color:var(--dim);text-align:center;opacity:0;animation:fade .8s ease .2s forwards}
+footer{display:flex;flex-wrap:wrap;justify-content:center;text-align:center;align-items:center;gap:8px 24px;color:var(--dim);letter-spacing:.01em;opacity:0;animation:fade .8s ease .35s forwards}
+.status{display:inline-flex;align-items:center;gap:10px;color:var(--ink)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--lime);box-shadow:0 0 10px var(--lime);animation:pulse 2.4s ease-in-out infinite}
+.status span:last-child{color:var(--dim)}
+sup{font-size:.7em;line-height:0}
+.brand{color:var(--lime)}
+@media(max-width:600px){footer{flex-direction:column;justify-content:center;text-align:center}}
+@keyframes fade{to{opacity:1}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.logo,.logo.still,.tag,footer{animation:none;opacity:1}.dot{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <section class="hero">
+    <div class="mark">
+      <h1>Ilu Studio</h1>
+      <div class="logo" id="logo" role="img" aria-label="Ilu Studio logo">
+        <canvas id="glass" aria-hidden="true"></canvas>
+        <div class="static"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 885 882"><defs><radialGradient id="lit" cx=".38" cy=".34" r=".7"><stop offset="0" stop-color="#e4ff86"/><stop offset=".38" stop-color="#d9ff3c"/><stop offset=".78" stop-color="#d0ff00"/><stop offset="1" stop-color="#b4dd00"/></radialGradient></defs><g fill="#fff"><path d="M678.5,881.999L661.5,881.999C644.032,879.263 644.078,881.46 626.482,879.71L623.504,879.459C331.476,857.611 181.815,659.731 177.242,662.256C176.473,662.681 178.257,879.055 176.318,880.193C175.035,880.946 18.245,880.524 4.5,880.487C1.059,880.477 1.034,879.765 1.034,876.5C1.026,224.166 0.905,222.942 2.53,222.701C4.988,222.338 160.74,222.642 174.498,222.669C178.767,222.677 176.07,231.195 179.72,261.471C215.988,562.254 468.751,678.637 565.556,695.2C727.4,722.892 815.359,687.38 878.604,660.785C879.702,660.323 880.922,660.751 880.915,675.5C880.835,845.055 881.642,846.568 878.567,847.693C815.45,870.792 728.742,878.359 715.501,879.514L712.514,879.709C695.478,881.189 695.673,880.575 678.5,881.999Z"/><path d="M234.207,231.487C232.721,170.976 233.7,22.665 233.82,4.507C233.836,2.097 235.432,2.448 340.5,2.448C406.588,2.448 408.235,1.967 408.261,4.506C410.68,238.719 391.726,272.936 463.405,378.569L465.217,380.734C466.165,381.777 467.192,383.376 467.347,383.618C470.275,387.282 471.959,389.135 472.38,389.598L474.258,391.73C484.701,403.455 484.692,403.242 496.254,413.756L498.379,415.649C500.449,417.215 502.879,419.413 503.257,419.755L505.406,421.625C506.813,422.838 506.855,422.499 508.28,423.763L510.448,425.569C510.8,425.845 510.774,425.484 511.222,425.834C511.311,425.903 511.222,425.834 512.263,426.782C512.985,427.386 513.708,427.991 514.43,428.595C563.949,466.519 638.259,484.016 668.579,481.895C673.805,483.44 685.65,482.239 686.512,482.202C712.842,480.74 720.514,478.947 744.386,473.062C807.421,454.839 838.644,424.097 845.605,419.627L847.73,417.736C851.71,414.204 851.706,414.411 855.686,410.699L857.71,408.725C863.092,404.077 862.74,404.057 867.728,398.711L869.69,396.674C877.793,388.207 877.128,387.423 881.409,385.535C881.063,401.193 881.339,560.411 881.255,600.5C881.25,602.787 881.245,605.064 857.362,616.2C830.28,628.828 830.093,627.964 801.6,636.919C756.142,649.808 727.073,654.062 678.488,655.794C674.947,655.988 675.107,655.964 671.513,655.796C630.262,654.162 538.494,652.759 433.699,585.209L431.509,583.487C424.475,578.225 424.27,578.721 423.705,578.224L421.516,576.477C412.396,569.554 412.438,569.89 411.699,569.254L409.529,567.462C407.917,566.189 407.868,566.355 407.739,566.239L405.607,564.366C402.169,561.265 402.043,561.503 401.749,561.235L399.62,559.349C397.229,557.18 397.202,557.449 394.724,555.261L392.587,553.392C390.659,551.642 390.68,551.991 388.733,550.249L386.602,548.374C385.804,547.653 381.246,543.527 376.71,539.276L374.679,537.307C362.465,525.468 362.598,525.543 350.697,513.316L348.726,511.289C346.276,508.134 346.08,508.59 343.643,505.383L341.748,503.26C341.406,502.881 339.152,500.374 337.631,498.391L335.741,496.267C332.352,492.469 332.895,492.242 329.573,488.446L327.757,486.284C312.024,468.425 283.039,418.181 280.867,413.321C257.522,361.076 252.288,345.718 242.239,299.525C239.029,282.095 236.155,266.11 234.207,231.487Z"/><path d="M465.209,225.488C465.143,207.64 464.392,3.244 465.283,2.393C466.256,1.463 638.592,0.976 639.176,2.667C640.825,7.444 636.193,217.274 641.712,233.43C646.478,247.382 664.036,253.108 666.481,253.905C673.19,256.044 678.516,254.242 679.503,253.908C710.296,243.861 706.049,234.544 706.049,142.5C706.049,2.982 705.827,1.779 707.553,1.769C721.29,1.693 876.341,0.836 879.259,1.833C880.326,2.198 881.527,208.89 878.737,246.512C877.583,255.62 870.643,310.44 834.249,352.298L832.43,354.441C829.601,357.42 829.927,357.421 827.281,360.305L825.341,362.36C821.347,366.353 817.352,370.345 813.357,374.338L811.303,376.278C808.358,378.982 808.306,378.707 805.437,381.425L803.295,383.244C803.163,383.359 803.116,383.181 801.467,384.455L799.292,386.241C799.16,386.356 799.111,386.177 797.465,387.452L795.29,389.238C795.159,389.354 795.108,389.175 793.463,390.449L791.289,392.236C784.773,397.992 748.993,416.292 735.411,420.103C683.608,434.64 644.569,427.052 641.486,426.755C633.5,425.124 594.964,421.129 551.705,390.245C542.095,383.384 539.666,381.161 538.699,380.276L536.646,378.334C532.189,374.118 532.163,374.384 527.701,370.276L525.68,368.323L523.729,366.295C519.62,361.839 519.901,361.819 515.674,357.348C515.026,356.664 514.378,355.98 513.73,355.296C513.537,355.085 513.625,355.089 511.555,352.459L509.767,350.286C509.651,350.155 509.829,350.102 508.558,348.458L506.769,346.284C506.653,346.153 506.83,346.097 505.561,344.455L503.771,342.282C503.655,342.151 503.833,342.094 502.564,340.453L500.785,338.284C463.526,280.505 466.366,237.826 465.209,225.488Z"/></g><path id="dot" fill="url(#lit)" d="M0,92.5L0,88.5C13.96,-14.597 104.967,-1.614 124.663,8.14C227.603,59.116 171.071,192.11 78.564,179.014C3.157,168.339 0.029,92.716 0,92.5Z"/></svg></div>
+      </div>
+    </div>
+  </section>
+  <footer>
+    <div><span class="brand">Ilu Studio<sup>®</sup></span> · © 2026 All rights reserved.</div>
+  </footer>
+</main>
+<script>
+{
+const box = document.getElementById('logo'), cv = document.getElementById('glass');
+const ctx = cv.getContext && cv.getContext('2d');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const svgEl = box.querySelector('.static svg');
+if (!(ctx && svgEl && !reduce)) box.classList.add('still');
+if (ctx && svgEl && !reduce) {
+  const clone = svgEl.cloneNode(true); clone.querySelectorAll('#dot,defs').forEach(n => n.remove());
+  const src = new XMLSerializer().serializeToString(clone).replace('<svg ', '<svg width="885" height="882" ');
+  const img = new Image();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src);
+  const T = 7, BEAT = .13, PAD = .14, LIME = '#d0ff00';
+  const tiles = [];
+  for (let i = 0; i < T * T; i++) tiles.push({ gx: i % T, gy: (i / T) | 0, f: 1, haze: .07 + Math.random() * .1, dark: .15 + Math.random() * .2 });
+  const FADE = 2.5, R0 = 1.2;
+  let revealEnd = 0, refEnd = 0, outStart = 0, cycle = 0;
+  const plan = () => {
+    const c = (T - 1) / 2;
+    tiles.map((tl, i) => ({ i, k: Math.hypot(tl.gx - c, tl.gy - c) + Math.random() * .9 }))
+      .sort((a, b) => a.k - b.k).forEach((o, n) => { tiles[o.i].rev = R0 + Math.floor(n / 2) * BEAT; });
+    revealEnd = R0 + Math.ceil(tiles.length / 2) * BEAT;
+    tiles.map((tl, i) => ({ i, k: Math.random() }))
+      .sort((a, b) => a.k - b.k).forEach((o, n) => { tiles[o.i].ref = revealEnd + 3.2 + Math.floor(n / 4) * BEAT * .8; });
+    refEnd = revealEnd + 3.2 + Math.ceil(tiles.length / 4) * BEAT * .8;
+    outStart = revealEnd + 3.2 + .4;
+    cycle = outStart + FADE + .6;
+  };
+  plan();
+  let W = 0, dpr = 1, sharp, blur, mx = -1e4, my = -1e4, start = 0, lastN = 0, visible = true;
+  const build = () => {
+    const r = cv.getBoundingClientRect(); dpr = Math.min(devicePixelRatio || 1, 2);
+    W = Math.round(r.width * dpr); cv.width = cv.height = W;
+    const p = W * PAD;
+    sharp = document.createElement('canvas'); sharp.width = sharp.height = W;
+    const k = (W - 2 * p) / 885, py = p + (W - 2 * p - 882 * k) / 2;
+    const sx = sharp.getContext('2d'); sx.drawImage(img, p, py, 885 * k, 882 * k);
+    dot = { x: p + 89.96 * k, y: py + 90.55 * k, r: 89.36 * k };
+    sx.globalCompositeOperation = 'destination-out'; sx.beginPath(); sx.arc(dot.x, dot.y, dot.r + .5 * dpr, 0, Math.PI * 2); sx.fill();
+    sx.globalCompositeOperation = 'source-over';
+    const sm = document.createElement('canvas'); sm.width = sm.height = Math.max(6, W / 34 | 0);
+    sm.getContext('2d').drawImage(sharp, 0, 0, sm.width, sm.height);
+    blur = document.createElement('canvas'); blur.width = blur.height = W;
+    const bx = blur.getContext('2d'); bx.imageSmoothingQuality = 'high'; bx.drawImage(sm, 0, 0, W, W);
+  };
+  let dot = null;
+  const litDot = (c, d) => {
+    const { x, y, r } = d;
+    c.save();
+    c.globalCompositeOperation = 'source-over';
+    let g = c.createRadialGradient(x - r * .28, y - r * .32, r * .05, x, y, r * 1.02);
+    g.addColorStop(0, '#e4ff86'); g.addColorStop(.38, '#d9ff3c'); g.addColorStop(.78, '#d0ff00'); g.addColorStop(1, '#b4dd00');
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, r + .6, 0, Math.PI * 2); c.fill();
+    c.restore();
+  };
+  const halo = (c, s, core, d) => {
+    const { x, y, r } = d;
+    c.save(); c.globalCompositeOperation = 'lighter';
+    const g = c.createRadialGradient(x, y, r * .8, x, y, r * 2);
+    g.addColorStop(0, `rgba(208,255,0,${.26 * s})`); g.addColorStop(.4, `rgba(208,255,0,${.09 * s})`); g.addColorStop(1, 'rgba(208,255,0,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, r * 2, 0, Math.PI * 2); c.fill();
+    const g2 = c.createRadialGradient(x - r * .25, y - r * .3, 0, x, y, r);
+    g2.addColorStop(0, `rgba(255,255,230,${.06 * s * core})`); g2.addColorStop(1, 'rgba(255,255,230,0)');
+    c.fillStyle = g2; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+    c.restore();
+  };
+  const draw = now => {
+    if (!visible) return requestAnimationFrame(draw);
+    if (!start) start = now + 700;
+    const el = (now - start) / 1000, n = el < 0 ? 0 : Math.floor(el / cycle);
+    if (n !== lastN) { lastN = n; plan(); }
+    const t = el < 0 ? 0 : el % cycle, ts = W / T, lw = 1.5 * dpr;
+    const ease = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+    const r0 = R0, r1 = revealEnd + 1.2, c0 = revealEnd + 3.2, c1 = refEnd + .4, LOW = .16;
+    const G = el < 0 ? 0 : t < FADE ? ease(t / FADE) : t < outStart ? 1 : 1 - ease((t - outStart) / FADE);
+    cv.style.opacity = G.toFixed(3);
+    const A = t < r0 ? LOW : t < r1 ? LOW + (1 - LOW) * ease((t - r0) / (r1 - r0)) : t < c0 ? 1 : LOW + (1 - LOW) * (1 - ease((t - c0) / (c1 - c0)));
+    ctx.clearRect(0, 0, W, W);
+    for (const tl of tiles) {
+      const x = Math.round(tl.gx * W / T), y = Math.round(tl.gy * W / T);
+      const w = Math.round((tl.gx + 1) * W / T) - x, h = Math.round((tl.gy + 1) * W / T) - y;
+      const hover = mx > x && mx < x + w && my > y && my < y + h;
+      const target = hover ? 0 : (t < tl.rev || t >= tl.ref) ? 1 : 0;
+      tl.f += (target - tl.f) * .28;
+      const f = tl.f;
+      ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+      if (f < .99) { ctx.globalAlpha = A * (1 - f); ctx.drawImage(sharp, 0, 0); }
+      if (f > .01) {
+        ctx.globalAlpha = A * f; ctx.drawImage(blur, 0, 0);
+        ctx.globalAlpha = f * tl.dark; ctx.fillStyle = '#000'; ctx.fillRect(x, y, w, h);
+        ctx.globalAlpha = f * tl.haze; ctx.fillStyle = '#fff'; ctx.fillRect(x, y, w, h);
+        ctx.globalAlpha = f * .3; ctx.fillRect(x, y, w, lw); ctx.fillRect(x, y, lw, h);
+      }
+      const since = t - tl.rev;
+      if (since >= 0 && since < .45) { ctx.globalAlpha = 1 - since / .45; ctx.strokeStyle = LIME; ctx.lineWidth = 2 * dpr; ctx.strokeRect(x + dpr, y + dpr, w - 2 * dpr, h - 2 * dpr); }
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    // the dot drops in from above and bounces into place
+    const DROP = revealEnd - .15, DUR = 1.3;
+    if (t >= DROP) {
+      const p = Math.min(1, (t - DROP) / DUR);
+      const bounce = k => { const n = 7.5625, d = 2.75;
+        if (k < 1 / d) return n * k * k;
+        if (k < 2 / d) return n * (k -= 1.5 / d) * k + .75;
+        if (k < 2.5 / d) return n * (k -= 2.25 / d) * k + .9375;
+        return n * (k -= 2.625 / d) * k + .984375; };
+      const y0 = -dot.r * 1.6, yy = y0 + (dot.y - y0) * bounce(p);
+      let s = 0; [[1 / 2.75, .22], [2 / 2.75, .12], [2.5 / 2.75, .06], [1, .025]].forEach(([q, amp]) => { s = Math.max(s, amp * Math.exp(-(((p - q) / .028) ** 2))); });
+      if (p >= 1) s = 0;
+      const D = { x: dot.x, y: yy, r: dot.r };
+      const row = Math.max(0, Math.min(T - 1, Math.floor(yy / ts)));
+      const dt = tiles[row * T + Math.floor(dot.x / ts)], clear = 1 - (dt ? dt.f : 0);
+      ctx.save();
+      ctx.translate(D.x, D.y + D.r); ctx.scale(1 + s, 1 - s); ctx.translate(-D.x, -(D.y + D.r));
+      ctx.globalAlpha = A * (1 - clear) * .85;
+      const gb = ctx.createRadialGradient(D.x, D.y, 0, D.x, D.y, D.r * 1.7);
+      gb.addColorStop(0, 'rgba(225,255,90,.9)'); gb.addColorStop(.45, 'rgba(208,255,0,.55)'); gb.addColorStop(1, 'rgba(208,255,0,0)');
+      ctx.fillStyle = gb; ctx.beginPath(); ctx.arc(D.x, D.y, D.r * 1.7, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = A * clear; litDot(ctx, D);
+      ctx.restore();
+      halo(ctx, (.8 + .2 * Math.sin(el * 2.1) + .05 * Math.sin(el * 7.3)) * (.3 + .7 * A) * (.6 + .4 * clear), clear, D);
+    }
+    requestAnimationFrame(draw);
+  };
+  img.onload = () => {
+    build(); box.classList.add('live');
+    const ro = new ResizeObserver(() => { const r = cv.getBoundingClientRect(); if (Math.round(r.width * dpr) !== W) build(); });
+    ro.observe(cv);
+    box.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); mx = (e.clientX - r.left) * dpr; my = (e.clientY - r.top) * dpr; });
+    box.addEventListener('pointerleave', () => { mx = my = -1e4; });
+    document.addEventListener('visibilitychange', () => { visible = !document.hidden; });
+    requestAnimationFrame(draw);
+  };
+}
+}
+</script>
+</body>
 </html>
