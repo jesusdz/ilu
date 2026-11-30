@@ -1,4 +1,4 @@
-package com.ilu.game;
+package dev.ilustudio.test;
 
 import android.os.Bundle;
 

@@ -26,6 +26,7 @@ if "%target%" == "apk" goto apk
 if "%target%" == "install" goto install
 if "%target%" == "aab" goto aab
 if "%target%" == "install-aab" goto install_aab
+if "%target%" == "keystore" goto keystore
 if "%target%" == "clean" goto clean
 if "%target%" == "cleanall" goto cleanall
 
@@ -105,7 +106,7 @@ REM version of the APK. Also generates R.java into src.
 call %AAPT2% compile --dir res -o intermediates\res.zip
 if %errorlevel% neq 0 exit /b 1
 
-call %AAPT2% link -I %ANDROID_PLATFORM_DIR%\android.jar --manifest AndroidManifest.xml --rename-manifest-package %PACKAGE_NAME% --java src -o bin\NativeActivity.unaligned.apk intermediates\res.zip
+call %AAPT2% link -I %ANDROID_PLATFORM_DIR%\android.jar --manifest AndroidManifest.xml --rename-manifest-package %PACKAGE_NAME% --debug-mode --java src -o bin\NativeActivity.unaligned.apk intermediates\res.zip
 if %errorlevel% neq 0 exit /b 1
 
 
@@ -160,8 +161,10 @@ call %ZIPALIGN% -v -f 4 bin\NativeActivity.unaligned.apk bin\NativeActivity.apk 
 REM ------------------------------------------------------
 REM Create a key and sign the APK with it
 
-if not exist "Ilu.keystore" call %KEYTOOL% -genkeypair -validity 1000 -dname "CN=ilu,O=jesusdz,C=ES" -keystore Ilu.keystore -storepass pass4ilu -keypass pass4ilu -alias IluKey -keyalg RSA
-call %APKSIGNER% sign --ks Ilu.keystore --ks-key-alias IluKey --ks-pass pass:"pass4ilu" bin\NativeActivity.apk
+call :apk_keystore
+if %errorlevel% neq 0 exit /b 1
+call %APKSIGNER% sign --ks ilu.apk.keystore --ks-key-alias ilu --ks-pass pass:"94jbesTj" bin\NativeActivity.apk
+if %errorlevel% neq 0 exit /b 1
 
 exit /b 0
 
@@ -201,6 +204,11 @@ REM ######################################################
 
 if not exist %BUNDLETOOL_JAR% (
 	echo Could not find bundletool at %BUNDLETOOL_JAR% ^(see README.md^).
+	exit /b 1
+)
+
+if not exist "ilu.aab.keystore" (
+	echo Could not find ilu.aab.keystore. Create it with "build.bat keystore" or copy your backup here.
 	exit /b 1
 )
 
@@ -272,8 +280,7 @@ REM Build the bundle and sign it
 call %BUNDLETOOL% build-bundle --modules=intermediates\base.zip --output=bin\NativeActivity.aab
 if %errorlevel% neq 0 exit /b 1
 
-if not exist "Ilu.keystore" call %KEYTOOL% -genkeypair -validity 1000 -dname "CN=ilu,O=jesusdz,C=ES" -keystore Ilu.keystore -storepass pass4ilu -keypass pass4ilu -alias IluKey -keyalg RSA
-call %JARSIGNER% -keystore Ilu.keystore -storepass pass4ilu -keypass pass4ilu bin\NativeActivity.aab IluKey
+call %JARSIGNER% -keystore ilu.aab.keystore bin\NativeActivity.aab ilu
 if %errorlevel% neq 0 exit /b 1
 
 echo Created bin\NativeActivity.aab
@@ -289,11 +296,41 @@ REM ######################################################
 : install_aab
 call %ADB% shell pm list packages %PACKAGE_NAME% | findstr /c:"package:%PACKAGE_NAME%" > nul
 if %errorlevel% equ 0 call %ADB% uninstall %PACKAGE_NAME%
-call %BUNDLETOOL% build-apks --bundle=bin\NativeActivity.aab --output=bin\NativeActivity.apks --overwrite --connected-device --adb=%ADB% --ks=Ilu.keystore --ks-key-alias=IluKey --ks-pass=pass:pass4ilu --key-pass=pass:pass4ilu
+call :apk_keystore
+if %errorlevel% neq 0 exit /b 1
+call %BUNDLETOOL% build-apks --bundle=bin\NativeActivity.aab --output=bin\NativeActivity.apks --overwrite --connected-device --adb=%ADB% --ks=ilu.apk.keystore --ks-key-alias=ilu --ks-pass=pass:94jbesTj --key-pass=pass:94jbesTj
 if %errorlevel% neq 0 exit /b 1
 call %BUNDLETOOL% install-apks --apks=bin\NativeActivity.apks --adb=%ADB%
 if %errorlevel% neq 0 exit /b 1
 exit /b 0
+
+
+
+
+REM ######################################################
+REM Create the AAB upload keystore. It is never recreated
+REM by the other targets: back it up together with its password.
+REM ######################################################
+: keystore
+if exist "ilu.aab.keystore" (
+	echo ilu.aab.keystore already exists, not overwriting it.
+	exit /b 1
+)
+call %KEYTOOL% -genkeypair -keystore ilu.aab.keystore -storetype PKCS12 -alias ilu -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=ilu,O=jesusdz,C=ES"
+if %errorlevel% neq 0 exit /b 1
+echo Created ilu.aab.keystore. Back it up with its password: every Play upload must be signed with it.
+exit /b 0
+
+
+
+
+REM ######################################################
+REM Create the APK signing keystore if it does not exist
+REM ######################################################
+:apk_keystore
+if exist "ilu.apk.keystore" exit /b 0
+call %KEYTOOL% -genkeypair -keystore ilu.apk.keystore -storetype PKCS12 -alias ilu -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=ilu,O=jesusdz,C=ES" -storepass 94jbesTj -keypass 94jbesTj
+goto :eof
 
 
 
@@ -305,7 +342,6 @@ REM ######################################################
 echo Cleaning APK data...
 rmdir /Q /S intermediates bin 2> nul
 del /s /q src\R.java 2> nul
-del Ilu.keystore
 
 : clean
 echo Cleaning compilation data...

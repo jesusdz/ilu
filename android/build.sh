@@ -12,6 +12,12 @@ if [[ ${target} = "" ]]; then
 	target="build"
 fi
 
+apk_keystore() {
+	if [ ! -f "ilu.apk.keystore" ]; then
+		${KEYTOOL} -genkeypair -keystore ilu.apk.keystore -storetype PKCS12 -alias ilu -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=ilu,O=jesusdz,C=ES" -storepass 94jbesTj -keypass 94jbesTj
+	fi
+}
+
 
 ##########################################################
 # Compile the C native library
@@ -100,7 +106,7 @@ if [[ ${target} = "apk" ]]; then
 	# ----------------------------------------------------
 	# Generate the first unsigned version of the APK
 
-	${AAPT} package -v -f -M AndroidManifest.xml -S res -I ${ANDROID_PLATFORM_DIR}/android.jar --rename-manifest-package ${PACKAGE_NAME} -F bin/NativeActivity.unaligned.apk bin/
+	${AAPT} package -v -f -M AndroidManifest.xml -S res -I ${ANDROID_PLATFORM_DIR}/android.jar --rename-manifest-package ${PACKAGE_NAME} --debug-mode -F bin/NativeActivity.unaligned.apk bin/
 
 	# ------------------------------------------------------
 	# Add the native activity and other libs to the APK
@@ -122,10 +128,8 @@ if [[ ${target} = "apk" ]]; then
 	# ------------------------------------------------------
 	# Create a key and sign the APK with it
 
-	if [ ! -f "Ilu.keystore" ]; then
-		${KEYTOOL} -genkeypair -validity 1000 -dname "CN=ilu,O=jesusdz,C=ES" -keystore Ilu.keystore -storepass pass4ilu -keypass pass4ilu -alias IluKey -keyalg RSA
-	fi
-	${APKSIGNER} sign --ks Ilu.keystore --ks-key-alias IluKey --ks-pass pass:"pass4ilu" bin/NativeActivity.apk
+	apk_keystore || exit 1
+	${APKSIGNER} sign --ks ilu.apk.keystore --ks-key-alias ilu --ks-pass pass:"94jbesTj" bin/NativeActivity.apk || exit 1
 
 fi
 
@@ -162,6 +166,11 @@ if [[ ${target} = "aab" ]]; then
 
 	if [ ! -f "${BUNDLETOOL_JAR}" ]; then
 		echo "Could not find bundletool at ${BUNDLETOOL_JAR} (see README.md)."
+		exit 1
+	fi
+
+	if [ ! -f "ilu.aab.keystore" ]; then
+		echo "Could not find ilu.aab.keystore. Create it with './build.sh keystore' or copy your backup here."
 		exit 1
 	fi
 
@@ -213,10 +222,7 @@ if [[ ${target} = "aab" ]]; then
 
 	${BUNDLETOOL} build-bundle --modules=intermediates/base.zip --output=bin/NativeActivity.aab || exit 1
 
-	if [ ! -f "Ilu.keystore" ]; then
-		${KEYTOOL} -genkeypair -validity 1000 -dname "CN=ilu,O=jesusdz,C=ES" -keystore Ilu.keystore -storepass pass4ilu -keypass pass4ilu -alias IluKey -keyalg RSA
-	fi
-	${JARSIGNER} -keystore Ilu.keystore -storepass pass4ilu -keypass pass4ilu bin/NativeActivity.aab IluKey || exit 1
+	${JARSIGNER} -keystore ilu.aab.keystore bin/NativeActivity.aab ilu || exit 1
 
 	echo "Created bin/NativeActivity.aab"
 fi
@@ -232,7 +238,8 @@ if [[ ${target} = "install-aab" ]]; then
 	if ${ADB} shell pm list packages ${PACKAGE_NAME} | grep -qx "package:${PACKAGE_NAME}"; then
 		${ADB} uninstall ${PACKAGE_NAME}
 	fi
-	${BUNDLETOOL} build-apks --bundle=bin/NativeActivity.aab --output=bin/NativeActivity.apks --overwrite --connected-device --adb=${ADB} --ks=Ilu.keystore --ks-key-alias=IluKey --ks-pass=pass:pass4ilu --key-pass=pass:pass4ilu || exit 1
+	apk_keystore || exit 1
+	${BUNDLETOOL} build-apks --bundle=bin/NativeActivity.aab --output=bin/NativeActivity.apks --overwrite --connected-device --adb=${ADB} --ks=ilu.apk.keystore --ks-key-alias=ilu --ks-pass=pass:94jbesTj --key-pass=pass:94jbesTj || exit 1
 	${BUNDLETOOL} install-apks --apks=bin/NativeActivity.apks --adb=${ADB} || exit 1
 fi
 
@@ -245,7 +252,16 @@ if [[ ${target} = "cleanall" ]]; then
 	rm -rf bin obj lib 2>/dev/null
 	rm -rf bin intermediates 2>/dev/null
 	find src -name R.java -delete
-	rm -rf Ilu.keystore
+fi
+
+if [[ ${target} = "keystore" ]]; then
+	# The AAB upload keystore is never recreated by the other targets: back it up together with its password.
+	if [ -f "ilu.aab.keystore" ]; then
+		echo "ilu.aab.keystore already exists, not overwriting it."
+		exit 1
+	fi
+	${KEYTOOL} -genkeypair -keystore ilu.aab.keystore -storetype PKCS12 -alias ilu -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=ilu,O=jesusdz,C=ES" || exit 1
+	echo "Created ilu.aab.keystore. Back it up with its password: every Play upload must be signed with it."
 fi
 
 if [[ ${target} = "clean" ]]; then

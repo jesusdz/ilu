@@ -131,7 +131,7 @@ REM ######################################################
 REM Application ID used to install/identify the app on the device.
 REM (The Java package of MainActivity is declared in its own source
 REM file and in AndroidManifest.xml; it doesn't need to match this.)
-set PACKAGE_NAME=com.ilu.game
+set PACKAGE_NAME=dev.ilustudio.test
 set DEVICE_DATA_DIR=/sdcard/Android/data/%PACKAGE_NAME%/files
 
 

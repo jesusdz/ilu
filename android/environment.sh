@@ -20,7 +20,7 @@ fi
 # Application ID used to install/identify the app on the device.
 # (The Java package of MainActivity is declared in its own source
 # file and in AndroidManifest.xml; it doesn't need to match this.)
-PACKAGE_NAME=com.ilu.game
+PACKAGE_NAME=dev.ilustudio.test
 DEVICE_DATA_DIR=/sdcard/Android/data/${PACKAGE_NAME}/files
 
 # Directories
