@@ -1320,7 +1320,7 @@ bool ReadFromFile(File file, void *buffer, u64 size)
 #if PLATFORM_POSIX
 	while ( bytesToRead > 0 )
 	{
-		u64 bytesRead = read(file.handle, buffer, bytesToRead);
+		i64 bytesRead = read(file.handle, buffer, bytesToRead);
 		if ( bytesRead > 0 )
 		{
 			bytesToRead -= bytesRead;
@@ -1426,7 +1426,7 @@ bool ReadEntireFile(const char *filename, void *buffer, u64 bytesToRead)
 	{
 		while ( bytesToRead > 0 )
 		{
-			u64 bytesRead = read(fd, buffer, bytesToRead);
+			i64 bytesRead = read(fd, buffer, bytesToRead);
 			if ( bytesRead > 0 )
 			{
 				bytesToRead -= bytesRead;
@@ -1478,7 +1478,7 @@ bool WriteEntireFile(const char *filename, const void *buffer, u64 bytesToWrite)
 	{
 		while ( bytesToWrite > 0 )
 		{
-			const u64 bytesWritten = write(fd, buffer, bytesToWrite);
+			const i64 bytesWritten = write(fd, buffer, bytesToWrite);
 			if ( bytesWritten > 0 )
 			{
 				bytesToWrite -= bytesWritten;
