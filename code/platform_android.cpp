@@ -31,15 +31,80 @@ static bool IsAbsolutePath(const char *path)
 	return res;
 }
 
+static bool CopyApkAssetToFile(AAssetManager *assetManager, const char *assetName, const char *filepath)
+{
+	AAsset *asset = AAssetManager_open(assetManager, assetName, AASSET_MODE_STREAMING);
+	if (!asset)
+	{
+		return false;
+	}
+
+	// Temporal filepath
+	FilePath tmpFilepath = {};
+	StrCopy(tmpFilepath.str, filepath);
+	StrCat(tmpFilepath.str, ".tmp");
+
+	bool ok = false;
+	const int fd = open(tmpFilepath.str, O_CREAT | O_TRUNC | O_WRONLY, S_IRUSR | S_IWUSR);
+	if (fd != -1)
+	{
+		ok = true;
+		byte buffer[KB(64)];
+		int bytesRead = 0;
+		while (ok && (bytesRead = AAsset_read(asset, buffer, sizeof(buffer))) > 0)
+		{
+			ok = write(fd, buffer, bytesRead) == bytesRead;
+		}
+		ok = ok && bytesRead == 0;
+		close(fd);
+
+		// Rename temp on top of the original
+		ok = ok && rename(tmpFilepath.str, filepath) == 0;
+		if (!ok)
+		{
+			unlink(tmpFilepath.str);
+		}
+	}
+
+	AAsset_close(asset);
+	return ok;
+}
+
 static void InitializeDirectories(Platform &platform)
 {
 	// App-specific external storage: /storage/emulated/0/Android/data/<package>/files
 	// (same location as /sdcard/Android/data/<package>/files, where 'build install' pushes data).
-	DataDir = androidApp->activity->externalDataPath;
-	if (!DataDir)
+	const char *externalDir = androidApp->activity->externalDataPath;
+	const char *internalDir = androidApp->activity->internalDataPath;
+
+	bool assetsAreBundled = false;
+
+	AAssetManager *assetManager = androidApp->activity->assetManager;
+	AAssetDir *assetDir = AAssetManager_openDir(assetManager, "data");
+	if (assetDir)
 	{
-		DataDir = androidApp->activity->internalDataPath;
+		while (const char *assetFilename = AAssetDir_getNextFileName(assetDir))
+		{
+			assetsAreBundled = true;
+			const FilePath assetName = MakePath("data", assetFilename);
+			const FilePath filepath = MakePath(internalDir, assetFilename);
+			if (!CopyApkAssetToFile(assetManager, assetName.str, filepath.str))
+			{
+				LOG(Error, "Could not copy bundled asset %s to %s\n", assetName.str, filepath.str);
+			}
+		}
+		AAssetDir_close(assetDir);
 	}
+
+	if (assetsAreBundled)
+	{
+		DataDir = internalDir;
+	}
+	else
+	{
+		DataDir = externalDir ? externalDir : internalDir;
+	}
+
 	BinDir = DataDir;
 	ProjectDir = "";
 

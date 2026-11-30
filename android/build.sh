@@ -169,14 +169,16 @@ if [[ ${target} = "aab" ]]; then
 	# Start with a fresh intermediates directory
 
 	rm -rf intermediates bin/NativeActivity.aab
-	mkdir -p intermediates bin
+	mkdir -p bin intermediates/assets/data
 
 	# ----------------------------------------------------
 	# Compile resources and link them in protobuf format,
 	# which is what bundletool expects. Also generates R.java into src.
 
 	${AAPT2} compile --dir res -o intermediates/res.zip || exit 1
-	${AAPT2} link --proto-format -I ${ANDROID_PLATFORM_DIR}/android.jar --manifest AndroidManifest.xml --rename-manifest-package ${PACKAGE_NAME} --java src -o intermediates/base.apk intermediates/res.zip || exit 1
+	cp ../build/shaders.dat intermediates/assets/data || exit 1
+	cp ../build/assets.dat intermediates/assets/data || exit 1
+	${AAPT2} link --proto-format -I ${ANDROID_PLATFORM_DIR}/android.jar --manifest AndroidManifest.xml --rename-manifest-package ${PACKAGE_NAME} --java src -A intermediates/assets -o intermediates/base.apk intermediates/res.zip || exit 1
 
 	# ----------------------------------------------------
 	# Compile all java code in 'src' (including R.java) to dex bytecode
@@ -232,12 +234,6 @@ if [[ ${target} = "install-aab" ]]; then
 	fi
 	${BUNDLETOOL} build-apks --bundle=bin/NativeActivity.aab --output=bin/NativeActivity.apks --overwrite --connected-device --adb=${ADB} --ks=Ilu.keystore --ks-key-alias=IluKey --ks-pass=pass:pass4ilu --key-pass=pass:pass4ilu || exit 1
 	${BUNDLETOOL} install-apks --apks=bin/NativeActivity.apks --adb=${ADB} || exit 1
-	${ADB} shell mkdir -p ${DEVICE_DATA_DIR}/
-	${ADB} shell chmod o+rwx ${DEVICE_DATA_DIR}
-	${ADB} push ../build/shaders.dat ${DEVICE_DATA_DIR}/
-	${ADB} shell chmod o+r ${DEVICE_DATA_DIR}/shaders.dat
-	${ADB} push ../build/assets.dat ${DEVICE_DATA_DIR}/
-	${ADB} shell chmod o+r ${DEVICE_DATA_DIR}/assets.dat
 fi
 
 

@@ -105,7 +105,7 @@ Close the command line. We have everything we need to compile and deploy the And
 
 ## Build and install
 
-The `install` and `install-aab` steps push `build/shaders.dat` and `build/assets.dat` from the repository root to the device, so build them first with the desktop build (`make.bat data` on Windows, `make data` on macOS / Linux). See the main [README](../README.md).
+The `install` step pushes `build/shaders.dat` and `build/assets.dat` from the repository root to the device, and the `aab` step bundles them into the AAB (the app copies them to internal storage at startup), so build them first with the desktop build (`make.bat data` on Windows, `make data` on macOS / Linux). See the main [README](../README.md).
 
 From the `android` directory:
 
@@ -113,8 +113,8 @@ From the `android` directory:
 build.bat              # compile the native libraries (libgame.so, libengine.so)
 build.bat apk          # package, align and sign bin\NativeActivity.apk
 build.bat install      # install the APK and push shaders.dat / assets.dat to the device
-build.bat aab          # build and sign bin\NativeActivity.aab (App Bundle for Google Play)
-build.bat install-aab  # install from the AAB (APKs generated for the connected device) and push the .dat files
+build.bat aab          # build and sign bin\NativeActivity.aab (App Bundle for Google Play), bundling the .dat files
+build.bat install-aab  # install from the AAB (APKs generated for the connected device)
 ```
 
 On macOS / Linux, use `build.sh` with the same targets:
@@ -123,8 +123,8 @@ On macOS / Linux, use `build.sh` with the same targets:
 ./build.sh              # compile the native libraries (libgame.so, libengine.so)
 ./build.sh apk          # package, align and sign bin/NativeActivity.apk
 ./build.sh install      # install the APK and push shaders.dat / assets.dat to the device
-./build.sh aab          # build and sign bin/NativeActivity.aab (App Bundle for Google Play)
-./build.sh install-aab  # install from the AAB (APKs generated for the connected device) and push the .dat files
+./build.sh aab          # build and sign bin/NativeActivity.aab (App Bundle for Google Play), bundling the .dat files
+./build.sh install-aab  # install from the AAB (APKs generated for the connected device)
 ./run.sh                # launch the app on the device and show its log
 ```
 

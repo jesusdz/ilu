@@ -210,7 +210,7 @@ REM Start with a fresh intermediates directory
 
 rmdir /Q /S intermediates 2> nul
 del bin\NativeActivity.aab 2> nul
-mkdir bin intermediates 2> nul
+mkdir bin intermediates intermediates\assets intermediates\assets\data 2> nul
 
 
 REM ------------------------------------------------------
@@ -220,7 +220,10 @@ REM which is what bundletool expects. Also generates R.java into src.
 call %AAPT2% compile --dir res -o intermediates\res.zip
 if %errorlevel% neq 0 exit /b 1
 
-call %AAPT2% link --proto-format -I %ANDROID_PLATFORM_DIR%\android.jar --manifest AndroidManifest.xml --rename-manifest-package %PACKAGE_NAME% --java src -o intermediates\base.apk intermediates\res.zip
+copy ..\build\shaders.dat intermediates\assets\data\ || exit /b 1
+copy ..\build\assets.dat intermediates\assets\data\ || exit /b 1
+
+call %AAPT2% link --proto-format -I %ANDROID_PLATFORM_DIR%\android.jar --manifest AndroidManifest.xml --rename-manifest-package %PACKAGE_NAME% --java src -A intermediates\assets -o intermediates\base.apk intermediates\res.zip
 if %errorlevel% neq 0 exit /b 1
 
 
@@ -290,13 +293,6 @@ call %BUNDLETOOL% build-apks --bundle=bin\NativeActivity.aab --output=bin\Native
 if %errorlevel% neq 0 exit /b 1
 call %BUNDLETOOL% install-apks --apks=bin\NativeActivity.apks --adb=%ADB%
 if %errorlevel% neq 0 exit /b 1
-call %ADB% shell mkdir -p %DEVICE_DATA_DIR%/
-call %ADB% shell mkdir -p /sdcard/tmp
-call %ADB% push ..\build\shaders.dat /sdcard/tmp
-call %ADB% shell mv /sdcard/tmp/shaders.dat %DEVICE_DATA_DIR%/
-call %ADB% push ..\build\assets.dat /sdcard/tmp
-call %ADB% shell mv /sdcard/tmp/assets.dat %DEVICE_DATA_DIR%/
-call %ADB% shell chmod -R 777 %DEVICE_DATA_DIR%/*
 exit /b 0
 
 
