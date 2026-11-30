@@ -147,7 +147,7 @@ if not exist %PLATFORM_TOOLS% (
 	exit /b 1
 )
 
-set ADB=%PLATFORM_TOOLS%\adb
+set ADB=%PLATFORM_TOOLS%\adb.exe
 
 
 

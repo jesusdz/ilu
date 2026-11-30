@@ -61,6 +61,7 @@
 #if PLATFORM_WINDOWS
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
+#define NOGDI         // wingdi.h's GetDeviceCaps clashes with the ilu_gfx.h function pointer
 #include <Windows.h>
 #undef Yield          // Empty macro defined in winbase.h
 #include <intrin.h>   // _WriteBarrier

@@ -3945,16 +3945,16 @@ void EditorRender(Engine &engine, CommandList &commandList)
 				const ModelComponent &model = GetModel(scene, entity.id);
 
 				// Draw!!!
-				const uint32_t indexCount = model.indices.size/2; // div 2 (2 bytes per index)
-				const uint32_t firstIndex = model.indices.offset/2; // div 2 (2 bytes per index)
-				const int32_t firstVertex = model.vertices.offset/sizeof(Vertex); // assuming all vertices in the buffer are the same
+				const u32 indexCount = model.indices.size/2; // div 2 (2 bytes per index)
+				const u32 firstIndex = model.indices.offset/2; // div 2 (2 bytes per index)
+				const i32 firstVertex = model.vertices.offset/sizeof(Vertex); // assuming all vertices in the buffer are the same
 				DrawIndexed(commandList, indexCount, firstIndex, firstVertex, EntityDrawId(scene, scene.entities[i].id), 1);
 			}
 
 			{ // Sprite entities
-				const uint32_t spriteIndexCount = gfx.spriteIndices.size / sizeof(Index);
-				const uint32_t spriteFirstIndex = gfx.spriteIndices.offset / sizeof(Index);
-				const int32_t spriteFirstVertex = gfx.spriteVertices.offset / sizeof(Vertex);
+				const u32 spriteIndexCount = gfx.spriteIndices.size / sizeof(Index);
+				const u32 spriteFirstIndex = gfx.spriteIndices.offset / sizeof(Index);
+				const i32 spriteFirstVertex = gfx.spriteVertices.offset / sizeof(Vertex);
 
 				SetPipeline(commandList, gfx.pipelines[Pipeline_SpriteId]);
 

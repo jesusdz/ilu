@@ -391,9 +391,7 @@ Image CreateImageFromPixels(Graphics &gfx, const char *name, int width, int heig
 	const u32 size = width * height * pixelSize;
 	const u32 alignment = channels == 1 ? 1 : 4;
 
-	const u32 mipLevels = mipmap ?
-		static_cast<uint32_t>(Floor(Log2(Max(width, height)))) + 1 :
-		1;
+	const u32 mipLevels = mipmap ? Floor(Log2(Max(width, height))) + 1 : 1;
 
 	ASSERT(channels >= 1 && channels <= 4);
 	const Format texFormat =
