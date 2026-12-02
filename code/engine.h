@@ -1875,6 +1875,7 @@ ID FindSprite(const Scene &scene, ID textureId, uint2 pos, uint2 size);
 ID GetOrCreateSprite(Engine &engine, const Sprite &desc);
 void RemoveSprite(Scene &scene, ID spriteId);
 void CompactSprites(Scene &scene);
+void AnimateSprites(Scene &scene, f32 deltaSeconds);
 
 
 ////////////////////////////////////////////////////////////////////////

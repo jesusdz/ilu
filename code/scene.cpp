@@ -194,6 +194,25 @@ void CompactSprites(Scene &scene)
 			MoveSprite, nullptr, &scene);
 }
 
+void AnimateSprites(Scene &scene, f32 deltaSeconds)
+{
+	PROFILE_BLOCK(AnimateSprites);
+
+	for (u32 i = 0; i < scene.spriteCount; ++i)
+	{
+		const Sprite &sprite = scene.sprites[i];
+		if (sprite.frameCount <= 1) continue;
+		SpriteAnimState &state = scene.spriteAnimStates[i];
+		state.elapsedTime += deltaSeconds;
+		const f32 totalDuration = (f32)sprite.frameCount / (f32)sprite.fps;
+		if (sprite.loop && state.elapsedTime >= totalDuration)
+			state.elapsedTime = fmodf(state.elapsedTime, totalDuration);
+		state.currentFrame = (u32)(state.elapsedTime * (f32)sprite.fps);
+		if (state.currentFrame >= sprite.frameCount)
+			state.currentFrame = sprite.frameCount - 1;
+	}
+}
+
 
 ////////////////////////////////////////////////////////////////////////
 // Particle effect management

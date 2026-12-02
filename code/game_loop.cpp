@@ -313,6 +313,7 @@ void GameLoop(Engine &engine, const Host &host)
 	}
 
 	UpdateParticles(engine.scene, Min(engine.gfx.deltaSeconds, MAX_FRAME_SECONDS));
+	AnimateSprites(engine.scene, Min(engine.gfx.deltaSeconds, MAX_FRAME_SECONDS));
 }
 
 

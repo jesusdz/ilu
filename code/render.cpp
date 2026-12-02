@@ -845,24 +845,6 @@ bool RenderGraphics(Engine &engine)
 	*globalsBufferPtr = globals;
 
 	{
-	PROFILE_BLOCK(AnimateSprites);
-	// Advance animation states for animated sprites (frameCount > 1)
-	for (u32 i = 0; i < scene.spriteCount; ++i)
-	{
-		const Sprite &sprite = scene.sprites[i];
-		if (sprite.frameCount <= 1) continue;
-		SpriteAnimState &state = scene.spriteAnimStates[i];
-		state.elapsedTime += gfx.deltaSeconds;
-		const f32 totalDuration = (f32)sprite.frameCount / (f32)sprite.fps;
-		if (sprite.loop && state.elapsedTime >= totalDuration)
-			state.elapsedTime = fmodf(state.elapsedTime, totalDuration);
-		state.currentFrame = (u32)(state.elapsedTime * (f32)sprite.fps);
-		if (state.currentFrame >= sprite.frameCount)
-			state.currentFrame = sprite.frameCount - 1;
-	}
-	}
-
-	{
 	PROFILE_BLOCK(GenerateSprites);
 	// Update sprite data buffer (UV per sprite)
 	SSpriteData *spriteDataPtr = (SSpriteData*)GetBufferPtr(gpu, gfx.spriteDataBuffer[frameSlot]);
