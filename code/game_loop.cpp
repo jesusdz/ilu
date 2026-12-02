@@ -1,0 +1,319 @@
+
+static void InputAccumulate(InputAccumulator &input, const Gamepad &newGamepad, const Keyboard &newKeyboard, const Touch *newTouches)
+{
+	// Keyboard
+	for (u32 i = 0; i < K_COUNT; ++i)
+	{
+		const KeyState newState = newKeyboard.keys[i];
+		KeyState &state = input.keyboard.keys[i];
+
+		if (newState == KEY_STATE_PRESS)
+		{
+			// Latch the edge until a fixed step consumes it
+			state = KEY_STATE_PRESS;
+			input.keyPendingRelease[i] = false;
+		}
+		else if (newState == KEY_STATE_RELEASE)
+		{
+			if (state == KEY_STATE_PRESS) {
+				// The press was not consumed yet: keep it and release right after
+				input.keyPendingRelease[i] = true;
+			} else {
+				state = KEY_STATE_RELEASE;
+			}
+		}
+	}
+
+	// Gamepad
+	for (u32 i = 0; i < ARRAY_COUNT(input.gamepad.buttons); ++i)
+	{
+		const ButtonState newState = newGamepad.buttons[i];
+		ButtonState &state = input.gamepad.buttons[i];
+
+		if (newState == BUTTON_STATE_PRESS)
+		{
+			// Latch the edge until a fixed step consumes it
+			state = BUTTON_STATE_PRESS;
+			input.buttonPendingRelease[i] = false;
+		}
+		else if (newState == BUTTON_STATE_RELEASE)
+		{
+			if (state == BUTTON_STATE_PRESS) {
+				// The press was not consumed yet: keep it and release right after
+				input.buttonPendingRelease[i] = true;
+			} else {
+				state = BUTTON_STATE_RELEASE;
+			}
+		}
+	}
+	input.gamepad.leftTrigger = newGamepad.leftTrigger;
+	input.gamepad.rightTrigger = newGamepad.rightTrigger;
+	input.gamepad.leftAxis = newGamepad.leftAxis;
+	input.gamepad.rightAxis = newGamepad.rightAxis;
+
+	// Touches
+	for (u32 i = 0; i < ARRAY_COUNT(input.touches); ++i)
+	{
+		const Touch &newTouch = newTouches[i];
+		Touch &touch = input.touches[i];
+
+		if (newTouch.state == TOUCH_STATE_PRESS)
+		{
+			touch.state = TOUCH_STATE_PRESS;
+			touch.x0 = newTouch.x0;
+			touch.y0 = newTouch.y0;
+			input.touchPendingRelease[i] = false;
+		}
+		else if (newTouch.state == TOUCH_STATE_RELEASE)
+		{
+			if (touch.state == TOUCH_STATE_PRESS) {
+				input.touchPendingRelease[i] = true;
+			} else {
+				touch.state = TOUCH_STATE_RELEASE;
+			}
+		}
+
+		touch.x = newTouch.x;
+		touch.y = newTouch.y;
+		touch.dx += newTouch.dx;
+		touch.dy += newTouch.dy;
+	}
+}
+
+static void InputConsume(InputAccumulator &input)
+{
+	// Keyboard
+	for (u32 i = 0; i < K_COUNT; ++i)
+	{
+		KeyState &state = input.keyboard.keys[i];
+
+		if (state == KEY_STATE_PRESS)
+		{
+			state = input.keyPendingRelease[i] ? KEY_STATE_RELEASE : KEY_STATE_PRESSED;
+			input.keyPendingRelease[i] = false;
+		}
+		else if (state == KEY_STATE_RELEASE)
+		{
+			state = KEY_STATE_IDLE;
+		}
+	}
+
+	// Gamepad
+	for (u32 i = 0; i < ARRAY_COUNT(input.gamepad.buttons); ++i)
+	{
+		ButtonState &state = input.gamepad.buttons[i];
+
+		if (state == BUTTON_STATE_PRESS)
+		{
+			state = input.buttonPendingRelease[i] ? BUTTON_STATE_RELEASE : BUTTON_STATE_PRESSED;
+			input.buttonPendingRelease[i] = false;
+		}
+		else if (state == BUTTON_STATE_RELEASE)
+		{
+			state = BUTTON_STATE_IDLE;
+		}
+	}
+
+	// Touches
+	for (u32 i = 0; i < ARRAY_COUNT(input.touches); ++i)
+	{
+		Touch &touch = input.touches[i];
+
+		if (touch.state == TOUCH_STATE_PRESS)
+		{
+			touch.state = input.touchPendingRelease[i] ? TOUCH_STATE_RELEASE : TOUCH_STATE_PRESSED;
+			input.touchPendingRelease[i] = false;
+		}
+		else if (touch.state == TOUCH_STATE_RELEASE)
+		{
+			touch.state = TOUCH_STATE_IDLE;
+		}
+		touch.dx = 0.0f;
+		touch.dy = 0.0f;
+	}
+}
+
+static void GameSetInput(Game &game, const InputAccumulator &input, const Window &window)
+{
+	game.input = {};
+
+	// Keyboard
+	const Keyboard &keyboard = input.keyboard;
+	game.input.move.x += KeyPressed(keyboard, K_D) ? 1.0f : 0.0f;
+	game.input.move.x -= KeyPressed(keyboard, K_A) ? 1.0f : 0.0f;
+	game.input.move.y += KeyPressed(keyboard, K_W) ? 1.0f : 0.0f;
+	game.input.move.y -= KeyPressed(keyboard, K_S) ? 1.0f : 0.0f;
+	game.input.jump.press = KeyPress(keyboard, K_SPACE);
+	game.input.jump.pressed = KeyPressed(keyboard, K_SPACE);
+	game.input.jump.release = KeyRelease(keyboard, K_SPACE);
+	game.input.action.press = KeyPress(keyboard, K_RETURN);
+	game.input.action.pressed = KeyPressed(keyboard, K_RETURN);
+	game.input.action.release = KeyRelease(keyboard, K_RETURN);
+
+	// Gamepad
+	const Gamepad &gamepad = input.gamepad;
+	game.input.move += gamepad.leftAxis;
+	game.input.jump.press |= ButtonPress(gamepad.a);
+	game.input.jump.pressed |= ButtonPressed(gamepad.a);
+	game.input.jump.release |= ButtonRelease(gamepad.a);
+	game.input.action.press |= ButtonPress(gamepad.x);
+	game.input.action.pressed |= ButtonPressed(gamepad.x);
+	game.input.action.release |= ButtonRelease(gamepad.x);
+
+	// Touch
+	const f32 stickRadius = 0.1f * window.height;
+	const f32 stickDeadZone = 0.2f;
+	for (u32 i = 0; i < ARRAY_COUNT(input.touches); ++i)
+	{
+		const Touch &touch = input.touches[i];
+		if (touch.state == TOUCH_STATE_IDLE) { continue; }
+
+		const bool down = touch.state == TOUCH_STATE_PRESS || touch.state == TOUCH_STATE_PRESSED;
+		if (touch.x0 <= 0.5f * window.width)
+		{
+			if (down)
+			{
+				const float2 stick = float2{ touch.x - touch.x0, touch.y0 - touch.y } / stickRadius;
+				const f32 length = Length(stick);
+				if (length > stickDeadZone) {
+					const f32 magnitude = Min((length - stickDeadZone) / (1.0f - stickDeadZone), 1.0f);
+					game.input.move += (magnitude / length) * stick;
+				}
+			}
+		}
+		else
+		{
+			InputButton &button = touch.y0 < 0.5f * window.height ? game.input.action : game.input.jump;
+			button.press |= touch.state == TOUCH_STATE_PRESS;
+			button.pressed |= down;
+			button.release |= touch.state == TOUCH_STATE_RELEASE;
+		}
+	}
+}
+
+bool GameStart(Engine &engine)
+{
+	Game &game = engine.game;
+
+	if ( game.runState != GameStateStopped ) {
+		return false;
+	}
+
+	game.runState = GameStateStarting;
+	return true;
+}
+
+bool GameStop(Engine &engine)
+{
+	Game &game = engine.game;
+
+	if ( game.runState == GameStateStarting ) {
+		game.runState = GameStateStopped;
+		return true;
+	}
+
+	if ( game.runState == GameStateRunning ) {
+		game.runState = GameStateStopping;
+		return true;
+	}
+
+	return false;
+}
+
+static void SnapshotPositions(Engine &engine)
+{
+	Scene &scene = engine.scene;
+	for (u32 i = 0; i < scene.entityCount; ++i) {
+		scene.entities[i].prevPosition = scene.entities[i].position;
+	}
+	engine.game.prevCameraPosition = engine.gfx.camera.position;
+}
+
+static void ApplyRoomChanges(Engine &engine)
+{
+	Game &game = engine.game;
+
+	if ( !game.nextRoomId ) {
+		return;
+	}
+
+	if ( game.roomId != game.nextRoomId ) {
+		game.roomId = game.nextRoomId;
+		game.cutInterpolation = true;
+	}
+	game.nextRoomId = {};
+
+	RunScriptHooks(engine, ScriptHook_RoomEnter);
+}
+
+void GameLoop(Engine &engine, const Host &host)
+{
+	PROFILE_BLOCK(GameLoop);
+	Game &game = engine.game;
+
+	if (game.runState == GameStateStarting)
+	{
+		WaitIdleAndResetStaging(engine.gfx);
+		DestroyRenderTargets(engine.gfx, engine.gfx.renderTargets);
+		CreateRenderTargets(engine.gfx, SCENE_WIDTH, SCENE_HEIGHT);
+
+		game.accumulatedInput = {};
+		game.accumulatedSeconds = 0.0f;
+
+		// Start requests the first room, applied on the first step
+		game.roomId = {};
+		game.nextRoomId = {};
+		game.teleportedEntity = {};
+
+		StartParticles(engine.scene);
+		ResetTriggers(engine.scene);
+		RunScriptHooks(engine, ScriptHook_Start);
+		SnapshotPositions(engine);
+		game.runState = GameStateRunning;
+	}
+
+	if (game.runState == GameStateRunning)
+	{
+		constexpr f32 fixedStepSeconds = SIMULATE_SECONDS;
+
+		InputAccumulate(game.accumulatedInput, *host.gamepad, host.window->keyboard, host.window->touches);
+
+		game.accumulatedSeconds += Min(engine.gfx.deltaSeconds, MAX_FRAME_SECONDS);
+
+		while (game.accumulatedSeconds >= fixedStepSeconds)
+		{
+			game.deltaSeconds = fixedStepSeconds;
+			GameSetInput(game, game.accumulatedInput, *host.window);
+			SnapshotPositions(engine);
+
+			RunScriptHooks(engine, ScriptHook_Commit);
+			ApplyRoomChanges(engine);
+			RunScriptHooks(engine, ScriptHook_Simulate);
+			RunScriptHooks(engine, ScriptHook_Follow);
+			RunTriggerHooks(engine);
+			InputConsume(game.accumulatedInput);
+			game.accumulatedSeconds -= fixedStepSeconds;
+		}
+
+		RunScriptHooks(engine, ScriptHook_DrawFrame);
+	}
+
+	if (game.runState == GameStateStopping)
+	{
+		RunScriptHooks(engine, ScriptHook_Stop);
+
+		AudioStopAll(engine.audio);
+		ClearParticles(engine.scene);
+
+		WaitIdleAndResetStaging(engine.gfx);
+		DestroyRenderTargets(engine.gfx, engine.gfx.renderTargets);
+		CreateRenderTargets(engine.gfx);
+
+		game.runState = GameStateStopped;
+	}
+
+	UpdateParticles(engine.scene, Min(engine.gfx.deltaSeconds, MAX_FRAME_SECONDS));
+}
+
+
+

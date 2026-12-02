@@ -2137,7 +2137,7 @@ void CreateScene(Engine &engine)
 
 void CleanScene(Engine &engine)
 {
-	GameStop(engine);
+	ASSERT( engine.game.runState == GameStateStopped );
 
 	WaitDeviceIdle(gpu);
 

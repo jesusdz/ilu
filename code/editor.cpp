@@ -110,8 +110,7 @@ static void EditorPlay()
 {
 	Engine &engine = GetEngine();
 	Editor &editor = GetEditor();
-	if ( engine.game.runState == GameStateStopped ) {
-		engine.game.runState = GameStateStarting;
+	if ( GameStart(engine) ) {
 		editor.showUI = false;
 	}
 }
@@ -120,8 +119,7 @@ static void EditorStop()
 {
 	Engine &engine = GetEngine();
 	Editor &editor = GetEditor();
-	if ( engine.game.runState == GameStateRunning ) {
-		engine.game.runState = GameStateStopping;
+	if ( GameStop(engine) ) {
 		EditorSetCamera();
 		editor.showUI = true;
 	}
@@ -132,6 +130,10 @@ static void AddEditorCommand(const EditorCommand &command)
 	Editor &editor = GetEditor();
 	ASSERT(editor.commandCount < ARRAY_COUNT(editor.commands));
 	editor.commands[editor.commandCount++] = command;
+
+	if ( command.type == EditorCommandNew || command.type == EditorCommandLoadTxt || command.type == EditorCommandLoadBin ) {
+		EditorStop();
+	}
 }
 
 static Image EditorLoadIcon(const char *filename, const char *name)

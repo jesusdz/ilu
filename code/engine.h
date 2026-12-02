@@ -1948,6 +1948,14 @@ ID InstantiatePrefab(Engine &engine, ID prefabId, float3 atPosition);
 
 
 ////////////////////////////////////////////////////////////////////////
+// Game loop
+
+void GameLoop(Engine &engine, const Host &host);
+bool GameStart(Engine &engine);
+bool GameStop(Engine &engine);
+
+
+////////////////////////////////////////////////////////////////////////
 // Tile grid
 
 float2 GetWorld2DCoord(const Engine &engine, const Camera &camera, int2 pixelCoord);
