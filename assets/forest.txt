@@ -354,7 +354,6 @@ ParticleEffect fireflies_fx = {
 
 Entity player = {
  .id = 1027,
- .roomId = 1021,
  .pos = {2.000000, 1.000000, 0.000000},
  .scale = 1.000000,
  .collider = {
@@ -505,7 +504,6 @@ Entity moonlight = {
 
 Entity CameraController = {
  .id = 1051,
- .roomId = 1021,
  .pos = {-2.000000, 5.000000, 0.000000},
  .scale = 1.000000,
  .script = {
@@ -518,7 +516,6 @@ Entity CameraController = {
 
 Entity GameController = {
  .id = 1074,
- .roomId = 1021,
  .pos = {-2.000000, 4.000000, 0.000000},
  .scale = 1.000000,
  .script = {

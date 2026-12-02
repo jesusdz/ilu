@@ -1047,6 +1047,13 @@ struct EntityDesc
 #define ARRAY_POOL_SIZE_CLASS_COUNT MAX_PREFAB_ENTITIES
 #include "ilu_array_pool.h"
 
+enum Activity : u8
+{
+	Activity_Active,
+	Activity_Sleepy,
+	Activity_Dormant,
+};
+
 REFLEX()
 struct Entity
 {
@@ -1061,6 +1068,7 @@ struct Entity
 
 	bool visible;
 	bool culled;
+	Activity activity;
 };
 
 ////////////////////////////////////////////////////////////////////////
@@ -1519,7 +1527,7 @@ struct Game
 	ID currentEntity;
 	ID otherEntity; // The entity entering or exiting, during a trigger hook
 
-	ID roomId;        // Only changed by ApplyRoomChanges
+	ID roomId;        // Only changed in GameLoop, after Commit
 	ID nextRoomId;
 	ID teleportedEntity; // Set by EntityTeleport, cleared by the next trigger pass
 };
@@ -2002,6 +2010,8 @@ ID CreateRoom(Engine &engine, const RoomDesc &desc);
 ID CreateRoom(Engine &engine, const BinRoom &binRoom);
 void SetDefaultRoom(Engine &engine, ID roomId);
 void RemoveRoom(Engine &engine, ID roomId);
+Activity GetRoomActivity(const Engine &engine, ID roomId);
+void UpdateEntityActivity(Engine &engine);
 
 
 ////////////////////////////////////////////////////////////////////////

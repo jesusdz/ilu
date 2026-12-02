@@ -615,7 +615,7 @@ void PrepareScene(Engine &engine)
 		for (u32 i = 0; i < scene.entityCount; ++i)
 		{
 			Entity &entity = scene.entities[i];
-			entity.culled = !EntityIsInFrustum3D(entity, EntitySpriteId(scene, entity.id), frustumPlanes);
+			entity.culled = entity.activity != Activity_Active || !EntityIsInFrustum3D(entity, EntitySpriteId(scene, entity.id), frustumPlanes);
 		}
 	}
 	else
@@ -625,7 +625,7 @@ void PrepareScene(Engine &engine)
 		for (u32 i = 0; i < scene.entityCount; ++i)
 		{
 			Entity &entity = scene.entities[i];
-			entity.culled = !EntityIsInFrustum2D(entity, EntitySpriteId(scene, entity.id), cameraMinMaxRect.xy, cameraMinMaxRect.zw);
+			entity.culled = entity.activity != Activity_Active || !EntityIsInFrustum2D(entity, EntitySpriteId(scene, entity.id), cameraMinMaxRect.xy, cameraMinMaxRect.zw);
 		}
 	}
 
@@ -807,6 +807,7 @@ bool RenderGraphics(Engine &engine)
 		const Entity &entity = scene.entities[i];
 
 		if ( !entity.visible ) continue;
+		if ( entity.activity != Activity_Active ) continue;
 		if ( !HasComponents(scene, entity.id, Component_Light) ) continue;
 
 		const LightComponent &light = GetLight(scene, entity.id);
@@ -932,6 +933,8 @@ bool RenderGraphics(Engine &engine)
 	for (u32 roomIndex = 0; roomIndex < scene.roomCount; ++roomIndex)
 	{
 		Room &room = scene.rooms[roomIndex];
+
+		if ( GetRoomActivity(engine, room.id) != Activity_Active ) continue;
 
 		// We always need a base layer to render a room
 		const Layer *baseLayer = GetBaseLayer(room);

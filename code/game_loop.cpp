@@ -229,23 +229,6 @@ static void SnapshotPositions(Engine &engine)
 	engine.game.prevCameraPosition = engine.gfx.camera.position;
 }
 
-static void ApplyRoomChanges(Engine &engine)
-{
-	Game &game = engine.game;
-
-	if ( !game.nextRoomId ) {
-		return;
-	}
-
-	if ( game.roomId != game.nextRoomId ) {
-		game.roomId = game.nextRoomId;
-		game.cutInterpolation = true;
-	}
-	game.nextRoomId = {};
-
-	RunScriptHooks(engine, ScriptHook_RoomEnter);
-}
-
 void GameApplyStop(Engine &engine)
 {
 	Game &game = engine.game;
@@ -262,6 +245,7 @@ void GameApplyStop(Engine &engine)
 		CreateRenderTargets(engine.gfx);
 
 		game.runState = GameStateStopped;
+		UpdateEntityActivity(engine);
 	}
 }
 
@@ -311,7 +295,17 @@ void GameLoop(Engine &engine, const Host &host)
 			SnapshotPositions(engine);
 
 			RunScriptHooks(engine, ScriptHook_Commit);
-			ApplyRoomChanges(engine);
+
+			if ( game.nextRoomId )
+			{
+				game.roomId = game.nextRoomId;
+				game.nextRoomId = {};
+				game.cutInterpolation = true;
+
+				UpdateEntityActivity(engine);
+				RunScriptHooks(engine, ScriptHook_RoomEnter);
+			}
+
 			RunScriptHooks(engine, ScriptHook_Simulate);
 			RunScriptHooks(engine, ScriptHook_Follow);
 			RunTriggerHooks(engine);

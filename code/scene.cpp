@@ -1180,6 +1180,7 @@ ID CreateEntity(Engine &engine, const EntityDesc &desc)
 
 	entity->name = desc.name;
 	entity->roomId = desc.roomId;
+	entity->activity = GetRoomActivity(engine, desc.roomId);
 	entity->visible = true;
 	EntitySetPosition(*entity, desc.pos);
 	entity->scale = desc.scale;
@@ -1621,6 +1622,28 @@ ID FindRoomAt(const Scene &scene, float2 worldPos)
 		}
 	}
 	return {};
+}
+
+Activity GetRoomActivity(const Engine &engine, ID roomId)
+{
+	const Game &game = engine.game;
+
+	if ( game.runState != GameStateRunning || !game.roomId || !roomId || roomId == game.roomId ) {
+		return Activity_Active;
+	}
+
+	const float4 a = RoomOuterBounds(GetRoom(roomId));
+	const float4 b = RoomOuterBounds(GetRoom(game.roomId));
+	const bool touching = a.x <= b.z && b.x <= a.z && a.y <= b.w && b.y <= a.w;
+	return touching ? Activity_Sleepy : Activity_Dormant;
+}
+
+void UpdateEntityActivity(Engine &engine)
+{
+	Scene &scene = engine.scene;
+	for (u32 i = 0; i < scene.entityCount; ++i) {
+		scene.entities[i].activity = GetRoomActivity(engine, scene.entities[i].roomId);
+	}
 }
 
 // Layers are stored inside their room, so the address alone says which one it is
