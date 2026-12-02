@@ -302,6 +302,23 @@ static void SnapshotPositions(Engine &engine)
 	engine.game.prevCameraPosition = engine.gfx.camera.position;
 }
 
+static void ApplyRoomChanges(Engine &engine)
+{
+	Game &game = engine.game;
+
+	if ( !game.nextRoomId ) {
+		return;
+	}
+
+	if ( game.roomId != game.nextRoomId ) {
+		game.roomId = game.nextRoomId;
+		game.cutInterpolation = true;
+	}
+	game.nextRoomId = {};
+
+	RunScriptHooks(engine, ScriptHook_RoomEnter);
+}
+
 static void GameUpdate(Engine &engine, const Host &host)
 {
 	PROFILE_BLOCK(GameUpdate);
@@ -316,8 +333,9 @@ static void GameUpdate(Engine &engine, const Host &host)
 		game.accumulatedInput = {};
 		game.accumulatedSeconds = 0.0f;
 
-		// Start requests the first room, committed on the first step
+		// Start requests the first room, applied on the first step
 		game.roomId = {};
+		game.nextRoomId = {};
 		game.teleportedEntity = {};
 
 		StartParticles(engine.scene);
@@ -342,6 +360,7 @@ static void GameUpdate(Engine &engine, const Host &host)
 			SnapshotPositions(engine);
 
 			RunScriptHooks(engine, ScriptHook_Commit);
+			ApplyRoomChanges(engine);
 			RunScriptHooks(engine, ScriptHook_Simulate);
 			RunScriptHooks(engine, ScriptHook_Follow);
 			RunTriggerHooks(engine);

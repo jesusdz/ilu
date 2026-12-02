@@ -93,15 +93,10 @@ ID GetCurrentRoomId()
 	return GetGame().roomId;
 }
 
-// Commit only
 GAME_API
-void SetCurrentRoom(ID roomId)
+void SetRoom(ID roomId)
 {
-	Game &game = GetGame();
-	if ( game.roomId != roomId ) {
-		game.roomId = roomId;
-		game.cutInterpolation = true;
-	}
+	GetGame().nextRoomId = roomId;
 }
 
 // Nullable counterpart to GetEntity, which asserts. Game code holds an ID across frames

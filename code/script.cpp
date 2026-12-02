@@ -18,6 +18,7 @@ static ScriptRegistry scriptRegistry = {};
 static constexpr const char *sScriptHookNames[] = {
 	"Start",
 	"Commit",
+	"OnRoomEnter",
 	"Simulate",
 	"Follow",
 	"DrawFrame",

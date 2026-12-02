@@ -11,7 +11,6 @@ struct GameController
 	REFLEX(Entity)
 	ID playerId;
 
-	ID nextRoomId; // Set by anyone, applied and cleared by Commit
 	float2 nextSpawnPosition;
 };
 
@@ -81,25 +80,29 @@ REFLEX()
 void Start(GameController &script)
 {
 	sGameController = &script;
-	script.nextRoomId = script.startRoom ? script.startRoom : GetDefaultRoomId();
-	script.nextSpawnPosition = FindSpawnPosition(script.nextRoomId);
+	const ID roomId = script.startRoom ? script.startRoom : GetDefaultRoomId();
+	SetRoom(roomId);
+	script.nextSpawnPosition = FindSpawnPosition(roomId);
 }
 
+// The single place where game-wide changes requested during the last step are applied.
+// Rooms are the engine's (SetRoom), so for now it only keeps the singleton current.
 REFLEX()
 void Commit(GameController &script)
 {
 	sGameController = &script;
+}
 
-	if ( script.nextRoomId )
-	{
-		SetCurrentRoom(script.nextRoomId);
-		if ( Entity *player = TryGetEntity(script.playerId) ) {
-			EntityTeleport(*player, float3{script.nextSpawnPosition.x, script.nextSpawnPosition.y, player->position.z});
-		}
-		if ( sCameraController ) { // Null for the first step after a hot-reload
-			gCameraController.cutToTarget = true;
-		}
-		script.nextRoomId = {};
+REFLEX()
+void OnRoomEnter(GameController &script)
+{
+	sGameController = &script;
+
+	if ( Entity *player = TryGetEntity(script.playerId) ) {
+		EntityTeleport(*player, float3{script.nextSpawnPosition.x, script.nextSpawnPosition.y, player->position.z});
+	}
+	if ( sCameraController ) { // Null for the first step after a hot-reload
+		gCameraController.cutToTarget = true;
 	}
 }
 
@@ -108,7 +111,7 @@ void OnTriggerEnter(Teleport &script)
 {
 	const Entity *target = TryGetEntity(script.teleportId);
 	if ( target && GetOther().id == gGameController.playerId ) {
-		gGameController.nextRoomId = target->roomId;
+		SetRoom(target->roomId);
 		gGameController.nextSpawnPosition = target->position.xy;
 	}
 }

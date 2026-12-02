@@ -279,6 +279,7 @@ enum ScriptHookType
 {
 	ScriptHook_Start,
 	ScriptHook_Commit,    // Applies global changes requested last step. GameController only
+	ScriptHook_RoomEnter,
 	ScriptHook_Simulate,  // Updates the script's own entity, may request global changes
 	ScriptHook_Follow,    // Like Simulate, but sees where every entity ended up this step
 	ScriptHook_DrawFrame, // Presentation only, never gameplay state
@@ -1514,7 +1515,8 @@ struct Game
 	ID currentEntity;
 	ID otherEntity; // The entity entering or exiting, during a trigger hook
 
-	ID roomId;        // Only changed during Commit
+	ID roomId;        // Only changed by ApplyRoomChanges
+	ID nextRoomId;
 	ID teleportedEntity; // Set by EntityTeleport, cleared by the next trigger pass
 };
 
