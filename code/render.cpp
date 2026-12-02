@@ -570,6 +570,107 @@ static rect GetSceneViewport(const RenderTargets &renderTargets, uint2 sceneSize
 	return { Max(pos, int2{0, 0}), size }; // Not negative when the scene is bigger than the display
 }
 
+void PrepareScene(Engine &engine)
+{
+	PROFILE_BLOCK(PrepareScene);
+
+	Scene &scene = engine.scene;
+	Graphics &gfx = engine.gfx;
+
+	if ( !gfx.deviceInitialized ) {
+		return;
+	}
+
+	const bool allowInterpolation = !engine.game.cutInterpolation;
+	const bool interpolate = engine.game.runState == GameStateRunning && allowInterpolation;
+	const f32 interpolationAlpha = engine.game.accumulatedSeconds / SIMULATE_SECONDS;
+	engine.game.cutInterpolation = false;
+
+	Camera camera = gfx.camera;
+	if (interpolate) {
+		camera.position = Lerp(engine.game.prevCameraPosition, camera.position, interpolationAlpha);
+	}
+
+	const bool is2D = camera.projectionType == ProjectionOrthographic;
+
+	// In game mode the scene renders to a low-res target; snap the camera and
+	// entity positions to the pixel grid so sprites don't shimmer at sub-pixel
+	// offsets. The game keeps its own unsnapped camera, so smooth movements
+	// (e.g. lerps) are not affected by this.
+	const bool snapToPixelGrid = engine.game.runState == GameStateRunning;
+	const f32 pixelSize = 1.0f / gfx.renderTargets.scenePixelsPerMeter;
+
+	if (snapToPixelGrid)
+	{
+		camera.position.xy = SnapToPixel(camera.position.xy, pixelSize);
+	}
+
+	const f32 ar = GetSceneAspectRatio(gfx);
+
+	if (camera.projectionType == ProjectionPerspective)
+	{
+		// CPU Frustum culling
+		const float3 cameraForward = ForwardDirectionFromAngles(camera.orientation);
+		const FrustumPlanes frustumPlanes = FrustumPlanesFromCamera(camera.position, cameraForward, camera.znear, camera.zfar, camera.fovy, ar);
+		for (u32 i = 0; i < scene.entityCount; ++i)
+		{
+			Entity &entity = scene.entities[i];
+			entity.culled = !EntityIsInFrustum3D(entity, EntitySpriteId(scene, entity.id), frustumPlanes);
+		}
+	}
+	else
+	{
+		// CPU Frustum culling
+		const float4 cameraMinMaxRect = GetOrthographicCameraMinMaxRect(camera, ar);
+		for (u32 i = 0; i < scene.entityCount; ++i)
+		{
+			Entity &entity = scene.entities[i];
+			entity.culled = !EntityIsInFrustum2D(entity, EntitySpriteId(scene, entity.id), cameraMinMaxRect.xy, cameraMinMaxRect.zw);
+		}
+	}
+
+	// Layer offset/scale
+	for (u32 roomIndex = 0; roomIndex < scene.roomCount; ++roomIndex)
+	{
+		Room &room = scene.rooms[roomIndex];
+
+		for (u32 i = 0; i < ARRAY_COUNT(room.layers); ++i)
+		{
+			Layer &layer = room.layers[i];
+			layer.renderOffset = is2D ? float2{0.0f, 0.0f} : layer.depthOffset;
+			layer.renderScale = is2D ? 1.0f : layer.depthScale;
+
+			if (layer.initialized)
+			{
+				if ( layer.isBackground )
+				{
+					if ( engine.game.runState == GameStateRunning)
+					{
+						float2 contentMin = {};
+						float2 contentSize = {};
+
+						if ( GetLayerSpriteBounds(room, layer, contentMin, contentSize) )
+						{
+							const float4 viewRect = GetCameraViewRect(camera, ar, layer.depth);
+							const float2 viewMin = viewRect.xy;
+							const float2 viewSize = viewRect.zw - viewRect.xy;
+							const float2 layerSize = contentSize;
+							const f32 layerScale = Max(viewSize.x / layerSize.x, viewSize.y / layerSize.y);
+							const float2 layerOrigin = viewMin + 0.5f * (viewSize - layerScale * layerSize);
+							layer.renderOffset = layerOrigin - layerScale * contentMin;
+							layer.renderScale = layerScale;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	gfx.viewCamera = camera;
+	gfx.viewInterpolate = interpolate;
+	gfx.viewInterpolationAlpha = interpolationAlpha;
+}
+
 bool RenderGraphics(Engine &engine)
 {
 	PROFILE_BLOCK(RenderGraphics);
@@ -613,29 +714,15 @@ bool RenderGraphics(Engine &engine)
 	float4 frustumTopLeft = {};
 	float4 frustumBottomRight = {};
 
-	const bool allowInterpolation = !engine.game.cutInterpolation;
-	const bool interpolate = engine.game.runState == GameStateRunning && allowInterpolation;
-	const f32 interpolationAlpha = engine.game.accumulatedSeconds / SIMULATE_SECONDS;
-	engine.game.cutInterpolation = false;
+	const bool interpolate = gfx.viewInterpolate;
+	const f32 interpolationAlpha = gfx.viewInterpolationAlpha;
 
-	Camera camera = engine.gfx.camera;
-	if (interpolate) {
-		camera.position = Lerp(engine.game.prevCameraPosition, camera.position, interpolationAlpha);
-	}
+	Camera camera = gfx.viewCamera;
 
 	const bool is2D = camera.projectionType == ProjectionOrthographic;
 
-	// In game mode the scene renders to a low-res target; snap the camera and
-	// entity positions to the pixel grid so sprites don't shimmer at sub-pixel
-	// offsets. The game keeps its own unsnapped camera, so smooth movements
-	// (e.g. lerps) are not affected by this.
 	const bool snapToPixelGrid = engine.game.runState == GameStateRunning;
 	const f32 pixelSize = 1.0f / gfx.renderTargets.scenePixelsPerMeter;
-
-	if (snapToPixelGrid)
-	{
-		camera.position.xy = SnapToPixel(camera.position.xy, pixelSize);
-	}
 
 	const f32 preRotationDegrees = GetSwapchainPreRotation(gpu);
 	const f32 ar = GetSceneAspectRatio(gfx);
@@ -661,16 +748,6 @@ bool RenderGraphics(Engine &engine)
 		const float left = -right;
 		frustumTopLeft = Float4( Float3(left, top, -znear), 0.0f );
 		frustumBottomRight = Float4( Float3(right, bottom, -znear), 0.0f );
-
-
-		// CPU Frustum culling
-		const float3 cameraForward = ForwardDirectionFromAngles(camera.orientation);
-		const FrustumPlanes frustumPlanes = FrustumPlanesFromCamera(camera.position, cameraForward, znear, zfar, fovy, ar);
-		for (u32 i = 0; i < scene.entityCount; ++i)
-		{
-			Entity &entity = scene.entities[i];
-			entity.culled = !EntityIsInFrustum3D(entity, EntitySpriteId(scene, entity.id), frustumPlanes);
-		}
 	}
 	else
 	{
@@ -683,13 +760,6 @@ bool RenderGraphics(Engine &engine)
 		// Frustum vectors
 		frustumTopLeft = Float4( Float3(-height*ar, height, 0), 0.0f );
 		frustumBottomRight = Float4( Float3(height*ar, -height, 0), 0.0f );
-
-		// CPU Frustum culling
-		for (u32 i = 0; i < scene.entityCount; ++i)
-		{
-			Entity &entity = scene.entities[i];
-			entity.culled = !EntityIsInFrustum2D(entity, EntitySpriteId(scene, entity.id), cameraMinMaxRect.xy, cameraMinMaxRect.zw);
-		}
 	}
 
 	// Sun matrices
@@ -719,43 +789,6 @@ bool RenderGraphics(Engine &engine)
 	const u32 selectedEntityDrawId = selectedEntity
 		? EntityDrawId(scene, selectedEntity) : 0xFFFFFFFF;
 #endif
-
-	// Layer offset/scale
-	for (u32 roomIndex = 0; roomIndex < scene.roomCount; ++roomIndex)
-	{
-		Room &room = scene.rooms[roomIndex];
-
-		for (u32 i = 0; i < ARRAY_COUNT(room.layers); ++i)
-		{
-			Layer &layer = room.layers[i];
-			layer.renderOffset = is2D ? float2{0.0f, 0.0f} : layer.depthOffset;
-			layer.renderScale = is2D ? 1.0f : layer.depthScale;
-
-			if (layer.initialized)
-			{
-				if ( layer.isBackground )
-				{
-					if ( engine.game.runState == GameStateRunning)
-					{
-						float2 contentMin = {};
-						float2 contentSize = {};
-
-						if ( GetLayerSpriteBounds(room, layer, contentMin, contentSize) )
-						{
-							const float4 viewRect = GetCameraViewRect(camera, ar, layer.depth);
-							const float2 viewMin = viewRect.xy;
-							const float2 viewSize = viewRect.zw - viewRect.xy;
-							const float2 layerSize = contentSize;
-							const f32 layerScale = Max(viewSize.x / layerSize.x, viewSize.y / layerSize.y);
-							const float2 layerOrigin = viewMin + 0.5f * (viewSize - layerScale * layerSize);
-							layer.renderOffset = layerOrigin - layerScale * contentMin;
-							layer.renderScale = layerScale;
-						}
-					}
-				}
-			}
-		}
-	}
 
 	// Gather visible lights
 	const uint2 sceneSize = GetFramebufferSize(gpu, gfx.renderTargets.sceneFramebuffer);

@@ -364,6 +364,8 @@ ENGINE_API void OnPlatformUpdate(Host &host)
 	CompactPrefabs(engine.scene);
 	CompactMaterials(engine.gfx);
 	CompactTextures(engine.gfx);
+
+	PrepareScene(engine);
 }
 
 ENGINE_API void OnPlatformRenderGraphics(Host &host)
