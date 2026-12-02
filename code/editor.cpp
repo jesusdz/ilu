@@ -4002,7 +4002,7 @@ void EditorRender(Engine &engine, CommandList &commandList)
 	}
 }
 
-void EditorPostRender(Engine &engine)
+void EditorApplyCommands(Engine &engine)
 {
 	Scratch scratch;
 	EditorProcessCommands(scratch.arena);

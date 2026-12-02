@@ -1951,6 +1951,8 @@ ID InstantiatePrefab(Engine &engine, ID prefabId, float3 atPosition);
 ////////////////////////////////////////////////////////////////////////
 // Game loop
 
+void GameApplyStop(Engine &engine);
+void GameApplyStart(Engine &engine);
 void GameLoop(Engine &engine, const Host &host);
 bool GameStart(Engine &engine);
 bool GameStop(Engine &engine);

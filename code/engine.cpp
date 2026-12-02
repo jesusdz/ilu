@@ -318,6 +318,12 @@ ENGINE_API void OnPlatformUpdate(Host &host)
 
 	SmoothDeltaSeconds(gfx.deltaSeconds);
 
+	GameApplyStop(engine);
+#if USE_EDITOR
+	EditorApplyCommands(engine);
+#endif
+	GameApplyStart(engine);
+
 #if USE_UI
 	UI &ui = engine.ui;
 	const Window &window = GetWindow();
@@ -399,10 +405,6 @@ ENGINE_API void OnPlatformRenderGraphics(Host &host)
 	if ( IsValidSwapchain(gpu) )
 	{
 		RenderGraphics(engine);
-
-#if USE_EDITOR
-		EditorPostRender(engine);
-#endif
 	}
 }
 

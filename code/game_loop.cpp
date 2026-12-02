@@ -246,9 +246,27 @@ static void ApplyRoomChanges(Engine &engine)
 	RunScriptHooks(engine, ScriptHook_RoomEnter);
 }
 
-void GameLoop(Engine &engine, const Host &host)
+void GameApplyStop(Engine &engine)
 {
-	PROFILE_BLOCK(GameLoop);
+	Game &game = engine.game;
+
+	if (game.runState == GameStateStopping)
+	{
+		RunScriptHooks(engine, ScriptHook_Stop);
+
+		AudioStopAll(engine.audio);
+		ClearParticles(engine.scene);
+
+		WaitIdleAndResetStaging(engine.gfx);
+		DestroyRenderTargets(engine.gfx, engine.gfx.renderTargets);
+		CreateRenderTargets(engine.gfx);
+
+		game.runState = GameStateStopped;
+	}
+}
+
+void GameApplyStart(Engine &engine)
+{
 	Game &game = engine.game;
 
 	if (game.runState == GameStateStarting)
@@ -271,6 +289,12 @@ void GameLoop(Engine &engine, const Host &host)
 		SnapshotPositions(engine);
 		game.runState = GameStateRunning;
 	}
+}
+
+void GameLoop(Engine &engine, const Host &host)
+{
+	PROFILE_BLOCK(GameLoop);
+	Game &game = engine.game;
 
 	if (game.runState == GameStateRunning)
 	{
@@ -296,20 +320,6 @@ void GameLoop(Engine &engine, const Host &host)
 		}
 
 		RunScriptHooks(engine, ScriptHook_DrawFrame);
-	}
-
-	if (game.runState == GameStateStopping)
-	{
-		RunScriptHooks(engine, ScriptHook_Stop);
-
-		AudioStopAll(engine.audio);
-		ClearParticles(engine.scene);
-
-		WaitIdleAndResetStaging(engine.gfx);
-		DestroyRenderTargets(engine.gfx, engine.gfx.renderTargets);
-		CreateRenderTargets(engine.gfx);
-
-		game.runState = GameStateStopped;
 	}
 
 	UpdateParticles(engine.scene, Min(engine.gfx.deltaSeconds, MAX_FRAME_SECONDS));

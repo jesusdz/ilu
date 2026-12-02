@@ -267,7 +267,7 @@ struct Editor
 void EditorInitialize(Engine &engine);
 void EditorUpdate(Engine &engine);
 void EditorRender(Engine &engine, CommandList &commandList);
-void EditorPostRender(Engine &engine);
+void EditorApplyCommands(Engine &engine);
 
 inline ID EditorGetSelectedEntity(const Editor &editor)
 {
