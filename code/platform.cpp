@@ -829,6 +829,94 @@ static void ProcessPlatformEvents(Platform &platform)
 	UpdateKeyModifiers(window);
 }
 
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// Steam
+
+#define USE_STEAM ( PLATFORM_WINDOWS || PLATFORM_LINUX ) // TODO: Support macOS in the future
+
+#if USE_STEAM
+
+#if PLATFORM_WINDOWS
+static const char *steamLibFilename = "steam_api64.dll";
+#else
+static const char *steamLibFilename = "libsteam_api.so";
+#endif
+
+typedef int SteamAPI_InitFlat_t(char *outErrMsg);
+typedef void SteamAPI_RunCallbacks_t();
+typedef void SteamAPI_Shutdown_t();
+
+struct PlatformSteam
+{
+	DynamicLibrary lib;
+	SteamAPI_RunCallbacks_t *RunCallbacks;
+	SteamAPI_Shutdown_t *Shutdown;
+	bool initialized;
+};
+
+static PlatformSteam steam = {};
+
+static void CleanupSteam()
+{
+	if ( steam.initialized )
+	{
+		steam.Shutdown();
+	}
+	if ( steam.lib )
+	{
+		CloseLibrary(steam.lib);
+	}
+	steam = {};
+}
+
+static bool InitializeSteam()
+{
+	LOG(Info, "Steam initialization:\n");
+
+	steam.lib = OpenLibrary(steamLibFilename);
+	if ( !steam.lib )
+	{
+		LOG(Warning, "- %s not found, running without Steam\n", steamLibFilename);
+		return false;
+	}
+
+	LOG(Info, "- Loaded %s successfully\n", steamLibFilename);
+
+	SteamAPI_InitFlat_t *InitFlat = (SteamAPI_InitFlat_t *)LoadSymbol(steam.lib, "SteamAPI_InitFlat");
+	steam.RunCallbacks = (SteamAPI_RunCallbacks_t *)LoadSymbol(steam.lib, "SteamAPI_RunCallbacks");
+	steam.Shutdown = (SteamAPI_Shutdown_t *)LoadSymbol(steam.lib, "SteamAPI_Shutdown");
+	if ( !InitFlat || !steam.RunCallbacks || !steam.Shutdown )
+	{
+		LOG(Warning, "- Missing symbols in %s (needs Steamworks SDK 1.58 or newer)\n", steamLibFilename);
+		CleanupSteam();
+		return false;
+	}
+
+	char errMsg[1024] = {};
+	const int result = InitFlat(errMsg);
+	if ( result != 0 )
+	{
+		LOG(Warning, "- SteamAPI_InitFlat failed (%d): %s\n", result, errMsg);
+		CleanupSteam();
+		return false;
+	}
+
+	steam.initialized = true;
+	LOG(Info, "- Initialized successfully!\n");
+	return true;
+}
+
+static void UpdateSteam()
+{
+	if ( steam.initialized )
+	{
+		steam.RunCallbacks();
+	}
+}
+
+#endif // USE_STEAM
+
 static void CheckEngineHotReload(Platform &platform);
 
 // Runs a whole frame iteration: event processing, update and render. It is
@@ -847,6 +935,9 @@ static void UpdateAndRender(Platform &platform)
 
 	UpdateGamepad(platform);
 	UpdateFileWatcher(platform);
+#if USE_STEAM
+	UpdateSteam();
+#endif
 
 	if ( platform.windowInitialized )
 	{
@@ -1195,6 +1286,10 @@ static bool Run(Platform &platform)
 		return false;
 	}
 
+#if USE_STEAM
+	InitializeSteam();
+#endif
+
 	if ( !InitializeWindow(platform.window) )
 	{
 		return false;
@@ -1298,6 +1393,9 @@ static bool Run(Platform &platform)
 	}
 
 	platform.OnPlatformCleanup(platform.host);
+#if USE_STEAM
+	CleanupSteam();
+#endif
 	// TODO: Cleanup window and audio
 
 	return false;

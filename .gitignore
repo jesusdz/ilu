@@ -49,3 +49,6 @@ android/src/**/R.java
 # Generated files
 *.generated.h
 
+# Steam app id
+steam_appid.txt
+
