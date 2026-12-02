@@ -17,10 +17,9 @@ struct GameController
 
 enum PlayerState
 {
-	OnFloor,
-	OnPlatform,
-	OnLadder,
-	OnAir,
+	PlayerGrounded,
+	PlayerAirborne,
+	PlayerClimbing,
 };
 
 REFLEX(Script)
@@ -45,6 +44,9 @@ struct PlayerController
 
 	float2 speed;
 	f32 accel;
+	f32 secondsSinceJump;
+	f32 secondsSinceJumpPress;
+	f32 secondsSinceGrounded;
 };
 
 REFLEX(Script)
@@ -111,12 +113,242 @@ void OnTriggerEnter(Teleport &script)
 	}
 }
 
+// Physics constants ///////////////////////////////////////////
+
+constexpr f32 kRunSpeed = 7.0f;
+constexpr f32 kJumpSpeed = 12.0f;
+constexpr f32 kGravityRise = -30.0f; // Lighter gravity while ascending so holding the button controls jump height
+constexpr f32 kGravityFall = -50.0f; // ~1.8x rise: stronger gravity while falling for a snappier landing
+constexpr f32 kTerminalSpeed = -25.0f; // Keeps a long fall under one tile per step so collision can't tunnel
+constexpr f32 kJumpCutMultiplier = 0.35f; // Kills upward speed quickly if the button is released early
+constexpr f32 kSpeedEpsilon = 0.2f;
+constexpr f32 kClimbSpeed = 4.0f;
+constexpr f32 kCoyoteTime = 0.1f;
+
 REFLEX()
 void Start(PlayerController &script)
 {
-	script.playerState = OnAir;
+	script.playerState = PlayerAirborne;
 	script.speed = {};
 	script.accel = 50;
+	script.secondsSinceJump = 99.9f;
+	script.secondsSinceJumpPress = 99.9f;
+	script.secondsSinceGrounded = 99.9f;
+}
+
+static bool IsOnPlatform(float2 pos, float2 size)
+{
+	const u32 below = GetColliderAtWorldPos(float2{pos.x + 0.5f * size.x, pos.y - 0.1f});
+	// Solid support wins over a platform under the center, as it does when landing
+	return (below == COLLIDER_PLATFORM || below == COLLIDER_LADDER) && !IsColliderInBox(float2{pos.x, pos.y - 0.1f}, size, COLLIDER_SOLID);
+}
+
+static bool TryGrabLadder(PlayerController &script, const GameInput &input, float2 &pos, float2 size)
+{
+	const f32 ladderX = pos.x + 0.5f * size.x;
+	const bool ladderAtBody = GetColliderAtWorldPos(float2{ladderX, pos.y + 0.5f * size.y}) == COLLIDER_LADDER;
+	const bool ladderBelow = GetColliderAtWorldPos(float2{ladderX, pos.y - 0.1f}) == COLLIDER_LADDER;
+
+	const bool onGround = script.playerState == PlayerGrounded;
+	const bool grabUp = input.action.press && input.move.y > 0.5f && ladderAtBody && script.speed.y <= 0.0f;
+	const bool grabDown = input.action.press && input.move.y < -0.5f && ladderBelow && onGround;
+	if (!grabUp && !grabDown) {
+		return false;
+	}
+
+	// A box one cell wide touches both neighbouring columns when aligned to the grid,
+	// so it sits a hair towards the free side or leaving the ladder would hit the wall.
+	const f32 snapX = Floor(ladderX) + 0.5f - 0.5f * size.x;
+	const bool leftBlocked = IsColliderInBox(float2{snapX - 0.01f, pos.y}, size, COLLIDER_SOLID);
+	pos.x = leftBlocked ? snapX + 0.01f : snapX - 0.01f;
+	script.speed = {};
+	return true;
+}
+
+static void MoveHorizontal(PlayerController &script, const GameInput &input, float2 &pos, float2 size)
+{
+	const f32 deltaSeconds = SIMULATE_SECONDS;
+	const f32 accel = script.accel;
+	float2 &speed = script.speed;
+
+	f32 direction = input.move.x;
+
+	// X ///////////////////////////////////////////////////////////
+
+	if ((direction < 0.0f && speed.x > 0.0f) || (direction > 0.0f && speed.x < 0.0f) || !direction )
+	{
+		// Retune of the old per-frame 0.8 factor, kept identical at 60Hz but framerate independent
+		constexpr f32 kFrictionAt60Hz = 0.8f;
+		speed.x *= Pow(kFrictionAt60Hz, deltaSeconds * 60.0f);
+	}
+
+	speed.x = speed.x + direction * accel * deltaSeconds;
+
+	speed.x = Clamp(speed.x, -kRunSpeed, kRunSpeed);
+
+	// Only without input: the first accelerating step advances less than the epsilon,
+	// so the player could never start moving.
+	if ( !direction && Abs(speed.x) < kSpeedEpsilon ) { speed.x = 0.0f; }
+
+	const f32 prevX = pos.x;
+	pos.x += speed.x * deltaSeconds;
+
+	if (IsColliderInBox(pos, size, COLLIDER_SOLID)) {
+		pos.x = prevX;
+		speed.x = 0.0f;
+	}
+}
+
+static void MoveVertical(PlayerController &script, float2 &pos, float2 size)
+{
+	const f32 deltaSeconds = SIMULATE_SECONDS;
+	float2 &speed = script.speed;
+
+	// Y ///////////////////////////////////////////////////////////
+
+	const f32 gravity2 = speed.y > 0 ? kGravityRise : kGravityFall;
+	const f32 prevY = pos.y;
+	pos.y += speed.y * deltaSeconds + 0.5 * gravity2 * deltaSeconds * deltaSeconds;
+	speed.y = Max(speed.y + gravity2 * deltaSeconds, kTerminalSpeed);
+
+}
+
+static PlayerState ApplyColliders(PlayerController &script, float2 prevPos, float2 &pos, float2 size, f32 screenBottom)
+{
+	float2 &speed = script.speed;
+
+	// Only landing on a surface grounds the player, hitting a ceiling does not
+	PlayerState state = PlayerAirborne;
+	const f32 prevY = prevPos.y;
+
+	if (IsColliderInBox(pos, size, COLLIDER_SOLID)) {
+		if (prevY < pos.y) {
+			pos.y = prevY;
+		} else {
+			pos.y = Floor(prevY);
+			state = PlayerGrounded;
+		}
+		speed.y = 0.0f;
+	}
+
+	if (speed.y < 0.0)
+	{
+		const f32 centerX = pos.x + 0.5f * size.x;
+		const float2 prevVertical = {centerX, prevY};
+		const u32 colliderBelow = GetColliderAtWorldPos(float2{centerX, pos.y});
+		if (GetColliderAtWorldPos(prevVertical) == 0 &&
+			(colliderBelow == COLLIDER_PLATFORM || colliderBelow == COLLIDER_LADDER)) {
+			if (prevY > pos.y) {
+				pos.y = Floor(prevY);
+				speed.y = 0.0f;
+				state = PlayerGrounded;
+			}
+		}
+	}
+
+	if (pos.y < screenBottom) {
+		pos.y = screenBottom;
+		speed.y = 0;
+		state = PlayerGrounded;
+	}
+
+	return state;
+}
+
+static bool TryJump(PlayerController &script)
+{
+	return script.secondsSinceJump > 0.2f && script.secondsSinceGrounded < kCoyoteTime && script.secondsSinceJumpPress < 0.1f;
+}
+
+static PlayerState SimulateWalking(PlayerController &script, const GameInput &input, float2 &pos, float2 size, f32 screenBottom)
+{
+	if (TryGrabLadder(script, input, pos, size)) {
+		return PlayerClimbing;
+	}
+
+	script.secondsSinceGrounded = 0.0f;
+
+	// Grounded state comes from last frame's collision resolution, before this frame moves the player
+	if (TryJump(script)) {
+		script.secondsSinceJump = 0.0f;
+		script.secondsSinceGrounded = kCoyoteTime;
+		if (input.move.y < 0.0 && Abs(input.move.y) > Abs(2 * input.move.x) && IsOnPlatform(pos, size)) {
+			pos.y -= 0.1;
+		} else {
+			script.speed.y = kJumpSpeed;
+		}
+		PlayAudioClip(script.sndJump);
+	}
+
+	const float2 prevPos = pos;
+
+	MoveHorizontal(script, input, pos, size);
+	MoveVertical(script, pos, size);
+	return ApplyColliders(script, prevPos, pos, size, screenBottom);
+}
+
+static PlayerState SimulateAirborne(PlayerController &script, const GameInput &input, float2 &pos, float2 size, f32 screenBottom)
+{
+	const float2 prevPos = pos;
+
+	if (TryGrabLadder(script, input, pos, size)) {
+		return PlayerClimbing;
+	}
+
+	if (TryJump(script)) {
+		script.secondsSinceJump = 0.0f;
+		script.secondsSinceGrounded = kCoyoteTime;
+		script.speed.y = kJumpSpeed;
+		PlayAudioClip(script.sndJump);
+	}
+
+	MoveHorizontal(script, input, pos, size);
+
+	if (script.speed.y > 0 && !input.jump.pressed) {
+		script.speed.y *= kJumpCutMultiplier;
+	}
+
+	MoveVertical(script, pos, size);
+	return ApplyColliders(script, prevPos, pos, size, screenBottom);
+}
+
+static PlayerState SimulateClimbing(PlayerController &script, const GameInput &input, float2 &pos, float2 size)
+{
+	if (input.jump.press) {
+		script.speed.y = kJumpSpeed;
+		PlayAudioClip(script.sndJump);
+		return PlayerAirborne;
+	}
+
+	const float2 prevPos = pos;
+	pos += kClimbSpeed * SIMULATE_SECONDS * input.move;
+
+	if (IsColliderInBox(float2{pos.x, prevPos.y}, size, COLLIDER_SOLID)) {
+		pos.x = prevPos.x;
+	}
+
+	const f32 centerX = pos.x + 0.5f * size.x;
+	const u32 atFeet = GetColliderAtWorldPos(float2{centerX, pos.y});
+	const u32 atHead = GetColliderAtWorldPos(float2{centerX, pos.y + size.y});
+	const u32 atBody = GetColliderAtWorldPos(float2{centerX, pos.y + 0.5f * size.y});
+	const u32 belowFeet = GetColliderAtWorldPos(float2{centerX, Floor(pos.y) - 0.5f});
+
+	if (atFeet == COLLIDER_SOLID) {
+		pos.y = Ceil(pos.y);
+		return PlayerGrounded;
+	}
+	if (atHead == COLLIDER_SOLID) {
+		pos.y = prevPos.y;
+		return PlayerClimbing;
+	}
+	if (atFeet == COLLIDER_LADDER) {
+		return PlayerClimbing;
+	}
+	if (belowFeet == COLLIDER_LADDER) {
+		pos.y = Floor(pos.y);
+		return PlayerGrounded;
+	}
+	return atBody == COLLIDER_LADDER ? PlayerClimbing : PlayerAirborne;
 }
 
 REFLEX()
@@ -138,218 +370,59 @@ void Simulate(PlayerController &script)
 	const f32 screenBottom = roomBounds.y;
 	const f32 screenTop = roomBounds.w;
 
-	// Player entity
+	const float2 size = collider.size;
+	float2 pos = player.position.xy + collider.offset;
+
+	if (input.jump.press) {
+		script.secondsSinceJumpPress = 0.0f;
+	} else {
+		script.secondsSinceJumpPress += deltaSeconds;
+	}
+
+	switch (script.playerState)
 	{
-		const float2 size = collider.size;
-		const f32 accel = script.accel;
-		float2 pos = player.position.xy + collider.offset;
-		float2 &speed = script.speed;
+		case PlayerGrounded: script.playerState = SimulateWalking(script, input, pos, size, screenBottom); break;
+		case PlayerAirborne: script.playerState = SimulateAirborne(script, input, pos, size, screenBottom); break;
+		case PlayerClimbing: script.playerState = SimulateClimbing(script, input, pos, size); break;
+	}
 
-		f32 direction = input.move.x;
+	script.secondsSinceJump += deltaSeconds;
+	script.secondsSinceGrounded += deltaSeconds;
 
-		// Physics constants ///////////////////////////////////////////
+	// Player bounds
+	pos.x = Clamp(pos.x, screenLeft, screenRight - size.x);
+	pos.y = Clamp(pos.y, screenBottom, screenTop - size.y);
 
-		constexpr f32 runSpeed = 7.0f;
-		constexpr f32 jumpSpeed = 12.0f;
-		constexpr f32 gravityRise = -30.0f; // Lighter gravity while ascending so holding the button controls jump height
-		constexpr f32 gravityFall = -50.0f; // ~1.8x rise: stronger gravity while falling for a snappier landing
-		constexpr f32 terminalSpeed = -25.0f; // Keeps a long fall under one tile per step so collision can't tunnel
-		constexpr f32 jumpCutMultiplier = 0.35f; // Kills upward speed quickly if the button is released early
-		//constexpr f32 ADVANCE_EPSILON = 0.5f / ART_PIXELS_PER_METER;
-		constexpr f32 SPEED_EPSILON = 0.2f;
-		constexpr f32 climbSpeed = 4.0f;
+	player.position.xy = pos - collider.offset;
 
-		// Ladder //////////////////////////////////////////////////////
-
-		const f32 ladderX = pos.x + 0.5f * size.x;
-		const bool ladderAtBody = GetColliderAtWorldPos(float2{ladderX, pos.y + 0.5f * size.y}) == COLLIDER_LADDER;
-		const bool ladderBelow = GetColliderAtWorldPos(float2{ladderX, pos.y - 0.1f}) == COLLIDER_LADDER;
-
-		if (script.playerState != OnLadder)
-		{
-			const bool onGround = script.playerState == OnFloor || script.playerState == OnPlatform;
-			const bool grabUp = input.action.press && input.move.y > 0.5f && ladderAtBody && speed.y <= 0.0f;
-			const bool grabDown = input.action.press && input.move.y < -0.5f && ladderBelow && onGround;
-			if (grabUp || grabDown)
-			{
-				// A box one cell wide touches both neighbouring columns when aligned to the grid,
-				// so it sits a hair towards the free side or leaving the ladder would hit the wall.
-				const f32 snapX = Floor(ladderX) + 0.5f - 0.5f * size.x;
-				const bool leftBlocked = IsColliderInBox(float2{snapX - 0.01f, pos.y}, size, COLLIDER_SOLID);
-				pos.x = leftBlocked ? snapX + 0.01f : snapX - 0.01f;
-				speed = {};
-				script.playerState = OnLadder;
-			}
-		}
-
-		if (script.playerState == OnLadder)
-		{
-			if (input.jump.press)
-			{
-				speed.y = jumpSpeed;
-				script.playerState = OnAir;
-				PlayAudioClip(script.sndJump);
-			}
-			else
-			{
-				const float2 prevPos = pos;
-				pos += climbSpeed * deltaSeconds * input.move;
-
-				const bool leftColumn = false;// Floor(pos.x + 0.5f * size.x) != Floor(ladderX);
-				if (leftColumn || IsColliderInBox(float2{pos.x, prevPos.y}, size, COLLIDER_SOLID)) {
-					pos.x = prevPos.x;
-				}
-
-				const u32 atFeet = GetColliderAtWorldPos(float2{ladderX, pos.y});
-				if (atFeet == COLLIDER_SOLID) {
-					pos.y = Ceil(pos.y);
-					script.playerState = OnFloor;
-				} else if (GetColliderAtWorldPos(float2{ladderX, pos.y + size.y}) == COLLIDER_SOLID) {
-					pos.y = prevPos.y;
-				} else if (atFeet != COLLIDER_LADDER) {
-					if (GetColliderAtWorldPos(float2{ladderX, pos.y - 0.1f}) == COLLIDER_LADDER) {
-						pos.y = Floor(pos.y);
-						script.playerState = OnPlatform;
-					} else if (GetColliderAtWorldPos(float2{ladderX, pos.y + 0.5f * size.y}) != COLLIDER_LADDER) {
-						script.playerState = OnAir;
-					}
-				}
-
-				player.position.xy = pos - collider.offset;
-				sprite.spriteId = script.sprPlayerIdle;
-				return;
-			}
-		}
-
-		// Speed epsilon ///////////////////////////////////////////////
-
-		// X ///////////////////////////////////////////////////////////
-
-		if ((direction < 0.0f && speed.x > 0.0f) ||
-				(direction > 0.0f && speed.x < 0.0f) ||
-				!direction )
-		{
-			// Retune of the old per-frame 0.8 factor, kept identical at 60Hz but framerate independent
-			constexpr f32 frictionAt60Hz = 0.8f;
-			speed.x *= Pow(frictionAt60Hz, deltaSeconds * 60.0f);
-		}
-
-		speed.x = speed.x + direction * accel * deltaSeconds;
-
-		speed.x = Clamp(speed.x, -runSpeed, runSpeed);
-
-		// Only without input: the first accelerating step advances less than the epsilon,
-		// so the player could never start moving.
-		if ( !direction && Abs(speed.x) < SPEED_EPSILON ) { speed.x = 0.0f; }
-
-		const f32 prevX = pos.x;
-		pos.x += speed.x * deltaSeconds;
-
-		if (IsColliderInBox(pos, size, COLLIDER_SOLID)) {
-			pos.x = prevX;
-			speed.x = 0.0f;
-		}
-
-		// Y ///////////////////////////////////////////////////////////
-
-		static f32 secondsSinceJump = 99.9f;
-		static f32 secondsSinceJumpPress = 99.9f;
-		if (input.jump.press) {
-			secondsSinceJumpPress = 0.0f;
+	// Animation
+	const float2 speed = script.speed;
+	if ( script.playerState == PlayerClimbing )
+	{
+		sprite.spriteId = script.sprPlayerIdle;
+	}
+	else if ( script.playerState == PlayerGrounded )
+	{
+		if ( Abs(speed.x) < kSpeedEpsilon ) {
+			sprite.spriteId = script.sprPlayerIdle;
 		} else {
-			secondsSinceJumpPress += deltaSeconds;
+			sprite.spriteId = script.sprPlayerRun;
 		}
-
-		// Grounded state comes from last frame's collision resolution, before this frame moves the player
-		if (script.playerState == OnFloor || script.playerState == OnPlatform) {
-			if (secondsSinceJump > 0.2f && secondsSinceJumpPress < 0.1f) {
-				secondsSinceJump = 0.0f;
-				if (input.move.y < 0.0 && Abs(input.move.y) > Abs(2 * input.move.x) && script.playerState == OnPlatform) {
-					pos.y -= 0.1;
-				} else {
-					speed.y = jumpSpeed;
-				}
-				script.playerState = OnAir;
-				PlayAudioClip(script.sndJump);
-			}
-		}
-
-		secondsSinceJump += deltaSeconds;
-
-		if (speed.y > 0 && !input.jump.pressed) {
-			speed.y *= jumpCutMultiplier;
-		}
-
-		const f32 gravity2 = speed.y > 0 ? gravityRise : gravityFall;
-		const f32 prevY = pos.y;
-		pos.y += speed.y * deltaSeconds + 0.5 * gravity2 * deltaSeconds * deltaSeconds;
-		speed.y = Max(speed.y + gravity2 * deltaSeconds, terminalSpeed);
-
-		// Only landing on a surface grounds the player, hitting a ceiling does not
-		script.playerState = OnAir;
-
-		if (IsColliderInBox(pos, size, COLLIDER_SOLID)) {
-			if (prevY < pos.y) {
-				pos.y = prevY;
-			} else {
-				pos.y = Floor(prevY);
-				script.playerState = OnFloor;
-			}
-			speed.y = 0.0f;
-		}
-
-		if (speed.y < 0.0)
-		{
-			const f32 centerX = pos.x + 0.5f * size.x;
-			const float2 prevVertical = {centerX, prevY};
-			const u32 colliderBelow = GetColliderAtWorldPos(float2{centerX, pos.y});
-			if (GetColliderAtWorldPos(prevVertical) == 0 &&
-				(colliderBelow == COLLIDER_PLATFORM || colliderBelow == COLLIDER_LADDER)) {
-				if (prevY > pos.y) {
-					pos.y = Floor(prevY);
-					speed.y = 0.0f;
-					script.playerState = OnPlatform;
-				}
-			}
-		}
-
-		if (pos.y < screenBottom) {
-			pos.y = screenBottom;
-			speed.y = 0;
-			script.playerState = OnFloor;
-		}
-
-		// Player bounds
-		pos.x = Clamp(pos.x, screenLeft, screenRight - size.x);
-		pos.y = Clamp(pos.y, screenBottom, screenTop - size.y);
-
-		player.position.xy = pos - collider.offset;
-
-		// Animation
-		if ( script.playerState == OnFloor || script.playerState == OnPlatform )
-		{
-			if ( Abs(speed.x) < SPEED_EPSILON ) {
-				sprite.spriteId = script.sprPlayerIdle;
-			} else {
-				sprite.spriteId = script.sprPlayerRun;
-			}
-		}
-		else
-		{
-			if ( speed.y >= 0.0f ) {
-				sprite.spriteId = script.sprPlayerJump;
-			} else {
-				sprite.spriteId = script.sprPlayerFall;
-			}
-		}
-
-		if ( speed.x > 0 ) {
-			sprite.flipX = false;
-		} else if ( speed.x < 0 ) {
-			sprite.flipX = true;
+	}
+	else
+	{
+		if ( speed.y >= 0.0f ) {
+			sprite.spriteId = script.sprPlayerJump;
+		} else {
+			sprite.spriteId = script.sprPlayerFall;
 		}
 	}
 
+	if ( speed.x > 0 ) {
+		sprite.flipX = false;
+	} else if ( speed.x < 0 ) {
+		sprite.flipX = true;
+	}
 }
 
 
@@ -392,11 +465,11 @@ void Follow(CameraController &script)
 	const float2 visRegionMin = float2{visCenter.x - visHalfWidth, visCenter.y - visHalfHeight};
 	const float2 visRegionMax = float2{visCenter.x + visHalfWidth, visCenter.y + visHalfHeight};
 
-	constexpr f32 lookAheadSeconds = 0.0;
-	constexpr f32 verticalWindow = 1.5f;
-	constexpr f32 followAt60Hz = 0.1f;
-	constexpr f32 boundsAt60Hz = 0.05f;
-	constexpr f32 snapEpsilon = 1.0f / ART_PIXELS_PER_METER;
+	constexpr f32 kLookAheadSeconds = 0.0;
+	constexpr f32 kVerticalWindow = 1.5f;
+	constexpr f32 kFollowAt60Hz = 0.1f;
+	constexpr f32 kBoundsAt60Hz = 0.05f;
+	constexpr f32 kSnapEpsilon = 1.0f / ART_PIXELS_PER_METER;
 
 	const float4 roomBounds = RoomInnerBounds(room);
 	const float2 roomMin = roomBounds.xy;
@@ -448,13 +521,13 @@ void Follow(CameraController &script)
 		script.boundsMin = targetMin;
 		script.boundsMax = targetMax;
 	} else {
-		const f32 boundsT = 1.0f - Pow(1.0f - boundsAt60Hz, SIMULATE_SECONDS * 60.0f);
+		const f32 boundsT = 1.0f - Pow(1.0f - kBoundsAt60Hz, SIMULATE_SECONDS * 60.0f);
 		script.boundsMin = Lerp(script.boundsMin, targetMin, boundsT);
 		script.boundsMax = Lerp(script.boundsMax, targetMax, boundsT);
-		if (Length(targetMin - script.boundsMin) < snapEpsilon) {
+		if (Length(targetMin - script.boundsMin) < kSnapEpsilon) {
 			script.boundsMin = targetMin;
 		}
-		if (Length(targetMax - script.boundsMax) < snapEpsilon) {
+		if (Length(targetMax - script.boundsMax) < kSnapEpsilon) {
 			script.boundsMax = targetMax;
 		}
 	}
@@ -472,17 +545,14 @@ void Follow(CameraController &script)
 		cameraBottom = cameraTop = 0.5f * (script.boundsMin.y + script.boundsMax.y);
 	}
 
-	//if (script.playerState == OnFloor || script.playerState == OnPlatform) {
-	//	script.cameraTargetY = playerPos.y;
-	//}
-	script.cameraTargetY = Clamp(script.cameraTargetY, playerPos.y - verticalWindow, playerPos.y + verticalWindow);
+	script.cameraTargetY = Clamp(script.cameraTargetY, playerPos.y - kVerticalWindow, playerPos.y + kVerticalWindow);
 
 	// Camera easing / interpolation
 	const float2 target = { playerPos.x, script.cameraTargetY };
-	const f32 t = 1.0f - Pow(1.0f - followAt60Hz, SIMULATE_SECONDS * 60.0f);
+	const f32 t = 1.0f - Pow(1.0f - kFollowAt60Hz, SIMULATE_SECONDS * 60.0f);
 	const float2 prevCameraPos = script.camera.position.xy;
 	float2 cameraPos = Lerp(prevCameraPos, target, t);
-	if (Length(target - cameraPos) < snapEpsilon) {
+	if (Length(target - cameraPos) < kSnapEpsilon) {
 		cameraPos = target;
 	}
 
