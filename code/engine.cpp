@@ -311,13 +311,6 @@ ENGINE_API void OnPlatformUpdate(Host &host)
 	Engine &engine = GetEngine();
 	Graphics &gfx = engine.gfx;
 
-	static Clock lastClock = GetClock();
-	const Clock currentClock = GetClock();
-	gfx.deltaSeconds = GetSecondsElapsed(lastClock, currentClock);
-	lastClock = currentClock;
-
-	SmoothDeltaSeconds(gfx.deltaSeconds);
-
 	GameApplyStop(engine);
 	SceneApplyChanges(engine);
 	GameApplyStart(engine);
@@ -406,6 +399,14 @@ ENGINE_API void OnPlatformRenderGraphics(Host &host)
 	{
 		RenderGraphics(engine);
 	}
+
+	static Clock lastClock = GetClock();
+	const Clock currentClock = GetClock();
+	gfx.deltaSeconds = GetSecondsElapsed(lastClock, currentClock);
+	lastClock = currentClock;
+
+	SmoothDeltaSeconds(gfx.deltaSeconds);
+	gfx.deltaSeconds = Min(gfx.deltaSeconds, MAX_FRAME_SECONDS);
 }
 
 ENGINE_API void OnPlatformPreRenderAudio(Host &host)
