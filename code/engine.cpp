@@ -302,118 +302,56 @@ static void SmoothDeltaSeconds(f32 &deltaSeconds)
 	deltaSeconds = sum / FRAME_TIME_HISTORY_COUNT;
 }
 
-static void GraphicsApplyChanges(Engine &engine, const Host &host)
-{
-	Graphics &gfx = engine.gfx;
-
-	if ( !gfx.deviceInitialized )
-	{
-		return;
-	}
-
-#if USE_EDITOR
-	if (engine.settings.hotReload && host.fileChangesDetected)
-	{
-		if ( CompileModifiedShaders() )
-		{
-			// NOTE(jesus): Recompiling all pipelines here even if likely only a shader was recompiled :-S
-			WaitDeviceIdle(gpu);
-			Scratch scratch;
-			RecompilePipelines(engine, scratch.arena);
-		}
-
-		RecreateModifiedTextures(engine);
-	}
-#endif
-
-	if ( !IsValidSwapchain(gpu) )
-	{
-		WaitIdleAndResetStaging(gfx);
-		DestroyRenderTargets(gfx, gfx.renderTargets);
-		if ( host.window->width != 0 && host.window->height != 0 )
-		{
-			RecreateSwapchain(gpu, *host.window);
-
-			char debugName[16];
-			for (u32 i = 0; i < GetSwapchainImageCount(gpu); ++i) {
-				SPrintf(debugName, "swapchain_%u", i);
-				SetObjectNameImage(gpu, GetSwapchainImage(gpu, i), debugName);
-			}
-		}
-	}
-
-	const bool targetsExist = gfx.renderTargets.sceneSize.x != 0;
-	const bool targetsAreForGame = !gfx.renderTargets.scaleSceneToDisplay;
-	const bool gameIsActive = engine.game.runState != GameStateStopped;
-	if ( IsValidSwapchain(gpu) && (!targetsExist || targetsAreForGame != gameIsActive) )
-	{
-		if ( targetsExist )
-		{
-			WaitIdleAndResetStaging(gfx);
-			DestroyRenderTargets(gfx, gfx.renderTargets);
-		}
-
-		if ( gameIsActive ) {
-			CreateRenderTargets(gfx, SCENE_WIDTH, SCENE_HEIGHT);
-		} else {
-			CreateRenderTargets(gfx);
-		}
-	}
-}
-
-ENGINE_API void OnPlatformUpdate(Host &host)
+ENGINE_API void OnPlatformFrame(Host &host)
 {
 	PROFILE_THREAD("UpdateAndRender");
 	PROFILE_FRAME();
-	PROFILE_BLOCK(Update);
-
-	Engine &engine = GetEngine();
-
-	GameApplyStop(engine);
-	SceneApplyChanges(engine);
-	GraphicsApplyChanges(engine, host);
-	GameApplyStart(engine);
-
-#if USE_UI
-	UI &ui = engine.ui;
-	const Window &window = GetWindow();
-
-	UI_SetInputState(ui, window.keyboard, window.mouse, window.chars);
-	UI_SetViewportSize(ui, uint2{window.width, window.height});
-	UI_BeginFrame(ui);
-#endif
-
-#if USE_EDITOR
-	EditorUpdate(engine);
-#endif
-
-	GameLoop(engine, host);
-
-#if USE_UI
-	UI_EndFrame(ui);
-#endif
-
-	// The audio pools are missing on purpose, CompactAudio runs on the mixing thread.
-	CompactRooms(engine.scene);
-	CompactEntities(engine.scene);
-	CompactSprites(engine.scene);
-	CompactParticleEffects(engine.scene);
-	CompactPrefabs(engine.scene);
-	CompactMaterials(engine.gfx);
-	CompactTextures(engine.gfx);
-
-	PrepareScene(engine);
-}
-
-ENGINE_API void OnPlatformRenderGraphics(Host &host)
-{
-	PROFILE_BLOCK(RenderGraphics);
 
 	Engine &engine = GetEngine();
 	Graphics &gfx = engine.gfx;
 
+	{
+		PROFILE_BLOCK(Update);
+
+		GameApplyStop(engine);
+		SceneApplyChanges(engine);
+		GraphicsApplyChanges(engine, host);
+		GameApplyStart(engine);
+
+#if USE_UI
+		UI &ui = engine.ui;
+		const Window &window = GetWindow();
+
+		UI_SetInputState(ui, window.keyboard, window.mouse, window.chars);
+		UI_SetViewportSize(ui, uint2{window.width, window.height});
+		UI_BeginFrame(ui);
+#endif
+
+#if USE_EDITOR
+		EditorUpdate(engine);
+#endif
+
+		GameLoop(engine, host);
+
+#if USE_UI
+		UI_EndFrame(ui);
+#endif
+
+		// The audio pools are missing on purpose, CompactAudio runs on the mixing thread.
+		CompactRooms(engine.scene);
+		CompactEntities(engine.scene);
+		CompactSprites(engine.scene);
+		CompactParticleEffects(engine.scene);
+		CompactPrefabs(engine.scene);
+		CompactMaterials(engine.gfx);
+		CompactTextures(engine.gfx);
+
+		PrepareScene(engine);
+	}
+
 	if ( gfx.deviceInitialized && IsValidSwapchain(gpu) )
 	{
+		PROFILE_BLOCK(RenderGraphics);
 		RenderGraphics(engine);
 	}
 

@@ -107,8 +107,7 @@ struct Platform
 	void (*OnPlatformLoadEngine)(Host &);
 	void (*OnPlatformUnloadEngine)(Host &);
 	bool (*OnPlatformInit)(Host &);
-	void (*OnPlatformUpdate)(Host &);
-	void (*OnPlatformRenderGraphics)(Host &);
+	void (*OnPlatformFrame)(Host &);
 	void (*OnPlatformPreRenderAudio)(Host &);
 	void (*OnPlatformRenderAudio)(Host &, AudioBuffer &audioBuffer);
 	void (*OnPlatformCleanup)(Host &);
@@ -941,8 +940,7 @@ static void UpdateAndRender(Platform &platform)
 
 	if ( platform.windowInitialized )
 	{
-		platform.OnPlatformUpdate(platform.host);
-		platform.OnPlatformRenderGraphics(platform.host);
+		platform.OnPlatformFrame(platform.host);
 
 #if PLATFORM_ANDROID
 		AndroidFrameRendered(); // Dismisses the splash screen after the first frame
@@ -1138,8 +1136,7 @@ static bool LoadEngineDLL(Platform &platform)
 	LOAD_ENGINE_SYMBOL(OnPlatformLoadEngine,        void (*)(Host &));
 	LOAD_ENGINE_SYMBOL(OnPlatformUnloadEngine,      void (*)(Host &));
 	LOAD_ENGINE_SYMBOL(OnPlatformInit,              bool (*)(Host &));
-	LOAD_ENGINE_SYMBOL(OnPlatformUpdate,            void (*)(Host &));
-	LOAD_ENGINE_SYMBOL(OnPlatformRenderGraphics,    void (*)(Host &));
+	LOAD_ENGINE_SYMBOL(OnPlatformFrame,             void (*)(Host &));
 	LOAD_ENGINE_SYMBOL(OnPlatformCleanup,           void (*)(Host &));
 	LOAD_ENGINE_SYMBOL(OnPlatformWindowInit,        bool (*)(Host &));
 	LOAD_ENGINE_SYMBOL(OnPlatformWindowCleanup,     void (*)(Host &));

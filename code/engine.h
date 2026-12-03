@@ -1826,6 +1826,7 @@ BufferChunk GetIndicesForGeometryType(Graphics &gfx, GeometryType geometryType);
 void CompileGraphicsPipeline(Engine &engine, Arena scratch, const ShaderAndPipelineDesc &shaderPipeDesc);
 void CompileComputePipeline(Engine &engine, Arena scratch, const ShaderAndComputeDesc &shaderComputeDesc);
 void RecompilePipelines(Engine &engine, Arena scratch);
+void GraphicsApplyChanges(Engine &engine, const Host &host);
 
 
 ////////////////////////////////////////////////////////////////////////
