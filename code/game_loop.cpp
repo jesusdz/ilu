@@ -343,7 +343,7 @@ void GameLoop(Engine &engine, const Host &host)
 
 		InputAccumulate(game.accumulatedInput, *host.gamepad, host.window->keyboard, host.window->touches);
 
-		game.accumulatedSeconds += engine.gfx.deltaSeconds;
+		game.accumulatedSeconds += engine.time.deltaSeconds;
 
 		while (game.accumulatedSeconds >= fixedStepSeconds)
 		{
@@ -374,8 +374,8 @@ void GameLoop(Engine &engine, const Host &host)
 		RunScriptHooks(engine, ScriptHook_DrawFrame);
 	}
 
-	UpdateParticles(engine.scene, engine.gfx.deltaSeconds);
-	AnimateSprites(engine.scene, engine.gfx.deltaSeconds);
+	UpdateParticles(engine.scene, engine.time.deltaSeconds);
+	AnimateSprites(engine.scene, engine.time.deltaSeconds);
 }
 
 

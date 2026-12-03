@@ -746,8 +746,6 @@ struct Graphics
 
 	bool deviceInitialized;
 
-	f32 deltaSeconds;
-
 	Camera camera;
 
 	Camera viewCamera;
@@ -1650,6 +1648,23 @@ struct BinAssets
 // TYPES: Engine
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
+constexpr u32 FRAME_TIME_HISTORY_COUNT = 32;
+constexpr u32 FRAME_TIME_MAX_OUTLIERS = 8;
+constexpr f32 DEFAULT_FRAME_SECONDS = 1.0f / 60.0f;
+
+struct FrameTime
+{
+	Clock lastClock;
+
+	f32 deltaSeconds;
+	f32 totalSeconds;
+
+	f32 history[FRAME_TIME_HISTORY_COUNT];
+	f32 historySum;
+	u32 historyNext;
+	u32 outlierCount;
+};
+
 struct Settings
 {
 	bool hotReload;
@@ -1674,6 +1689,7 @@ struct Engine
 	UI ui;
 #endif
 	Settings settings;
+	FrameTime time;
 
 	BinAssets shaderAssets;
 	BinAssets assets;

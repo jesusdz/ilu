@@ -264,41 +264,51 @@ ENGINE_API bool EngineWindowInitialize(Host &host)
 
 // Frame durations, not clock readings, are kept: an outlier is handed out as is and left out
 // of the history, and with clock readings its time would be counted again in the average
-static void SmoothDeltaSeconds(f32 &deltaSeconds)
+static void UpdateFrameTime(FrameTime &time)
 {
-	constexpr u32 FRAME_TIME_HISTORY_COUNT = 32;
-	constexpr u32 FRAME_TIME_MAX_OUTLIERS = 8;
-	static f32 history[FRAME_TIME_HISTORY_COUNT] = {};
-	static f32 sum = 0.0f;
-	static u32 next = 0;
-	static u32 outlierCount = 0;
+	const Clock currentClock = GetClock();
 
-	const f32 average = sum / FRAME_TIME_HISTORY_COUNT;
-	const bool outlier = Abs(deltaSeconds - average) > Max(0.25f * average, 0.0005f);
-
-	// Missed vblanks, stalls and the catch-up frames after them keep their own duration
-	if ( sum > 0.0f && outlier && ++outlierCount <= FRAME_TIME_MAX_OUTLIERS ) {
+	if ( time.totalSeconds == 0.0f )
+	{
+		time.lastClock = currentClock;
+		time.deltaSeconds = DEFAULT_FRAME_SECONDS;
+		time.totalSeconds = DEFAULT_FRAME_SECONDS;
 		return;
 	}
 
-	if ( outlier )
-	{
-		// So many in a row is a new frame rate, not an outlier
-		outlierCount = 0;
+	f32 deltaSeconds = GetSecondsElapsed(time.lastClock, currentClock);
+	time.lastClock = currentClock;
 
-		for (u32 i = 0; i < FRAME_TIME_HISTORY_COUNT; ++i) {
-			history[i] = deltaSeconds;
+	const f32 average = time.historySum / FRAME_TIME_HISTORY_COUNT;
+	const bool outlier = Abs(deltaSeconds - average) > Max(0.25f * average, 0.0005f);
+
+	// Missed vblanks, stalls and the catch-up frames after them keep their own duration
+	const bool keepOutlier = time.historySum > 0.0f && outlier && ++time.outlierCount <= FRAME_TIME_MAX_OUTLIERS;
+
+	if ( !keepOutlier )
+	{
+		if ( outlier )
+		{
+			// So many in a row is a new frame rate, not an outlier
+			time.outlierCount = 0;
+
+			for (u32 i = 0; i < FRAME_TIME_HISTORY_COUNT; ++i) {
+				time.history[i] = deltaSeconds;
+			}
+			time.historySum = FRAME_TIME_HISTORY_COUNT * deltaSeconds;
 		}
-		sum = FRAME_TIME_HISTORY_COUNT * deltaSeconds;
-	}
-	else
-	{
-		sum += deltaSeconds - history[next]; // new - oldest
-		history[next] = deltaSeconds;
-		next = (next + 1) % FRAME_TIME_HISTORY_COUNT;
+		else
+		{
+			time.historySum += deltaSeconds - time.history[time.historyNext]; // new - oldest
+			time.history[time.historyNext] = deltaSeconds;
+			time.historyNext = (time.historyNext + 1) % FRAME_TIME_HISTORY_COUNT;
+		}
+
+		deltaSeconds = time.historySum / FRAME_TIME_HISTORY_COUNT;
 	}
 
-	deltaSeconds = sum / FRAME_TIME_HISTORY_COUNT;
+	time.deltaSeconds = Min(deltaSeconds, MAX_FRAME_SECONDS);
+	time.totalSeconds += time.deltaSeconds;
 }
 
 ENGINE_API void EngineFrame(Host &host)
@@ -354,13 +364,7 @@ ENGINE_API void EngineFrame(Host &host)
 		RenderGraphics(engine);
 	}
 
-	static Clock lastClock = GetClock();
-	const Clock currentClock = GetClock();
-	gfx.deltaSeconds = GetSecondsElapsed(lastClock, currentClock);
-	lastClock = currentClock;
-
-	SmoothDeltaSeconds(gfx.deltaSeconds);
-	gfx.deltaSeconds = Min(gfx.deltaSeconds, MAX_FRAME_SECONDS);
+	UpdateFrameTime(engine.time);
 }
 
 ENGINE_API void EnginePreRenderAudio(Host &host)

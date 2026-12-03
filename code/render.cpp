@@ -682,9 +682,6 @@ bool RenderGraphics(Engine &engine)
 	Editor &editor = GetEditor();
 #endif
 
-	static f32 totalSeconds = 0.0f;
-	totalSeconds += gfx.deltaSeconds;
-
 	u32 frameSlot = GetFrameSlot(gpu);
 
 	{
@@ -863,7 +860,7 @@ bool RenderGraphics(Engine &engine)
 		.eyePosition = Float4(camera.position, 1.0f),
 		.ambientLight = Float4(scene.ambientLight, 1.0f),
 		.shadowmapDepthBias = 0.005,
-		.time = totalSeconds,
+		.time = engine.time.totalSeconds,
 		.lightGridSize = lightGridSize,
 		.sceneResolution = GetFramebufferSize(gpu, gfx.renderTargets.sceneFramebuffer),
 		.mousePosition = sceneMousePosition,

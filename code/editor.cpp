@@ -1969,7 +1969,7 @@ static void EditorUpdateUI_Inspector()
 					if ( sprite.frameCount > 0  && sprite.fps > 0 )
 					{
 						static f32 accumSeconds = 0.0f;
-						accumSeconds += engine.gfx.deltaSeconds;
+						accumSeconds += engine.time.deltaSeconds;
 						const f32 frameSeconds = 1.0f / sprite.fps;
 						u32 frameIndex = (u32)( accumSeconds / frameSeconds );
 						if ( frameIndex >= sprite.frameCount ) {
@@ -3801,7 +3801,7 @@ void EditorUpdate(Engine &engine)
 	Graphics &gfx = engine.gfx;
 
 #if USE_PROFILE
-	editor.frameMillis[editor.frameMillisIndex] = 1000.0f * gfx.deltaSeconds;
+	editor.frameMillis[editor.frameMillisIndex] = 1000.0f * engine.time.deltaSeconds;
 	editor.frameMillisIndex = (editor.frameMillisIndex + 1) % MAX_PROFILE_FRAMES;
 #endif // USE_PROFILE
 
@@ -3821,17 +3821,17 @@ void EditorUpdate(Engine &engine)
 		return;
 	}
 
-	EditorUpdateCameraFocus(actions, gfx.deltaSeconds);
+	EditorUpdateCameraFocus(actions, engine.time.deltaSeconds);
 
 	if (EditorMode3D())
 	{
-		EditorUpdateCamera3D(actions, window, editor.camera[ProjectionPerspective], gfx.deltaSeconds);
+		EditorUpdateCamera3D(actions, window, editor.camera[ProjectionPerspective], engine.time.deltaSeconds);
 
 		SetCamera(editor.camera[ProjectionPerspective]);
 	}
 	else
 	{
-		EditorUpdateInteraction2D(actions, window, editor.camera[ProjectionOrthographic], gfx.deltaSeconds);
+		EditorUpdateInteraction2D(actions, window, editor.camera[ProjectionOrthographic], engine.time.deltaSeconds);
 		SetCamera(editor.camera[ProjectionOrthographic]);
 	}
 
