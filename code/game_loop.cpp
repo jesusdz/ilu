@@ -261,6 +261,7 @@ void GameApplyStart(Engine &engine)
 
 		game.accumulatedInput = {};
 		game.accumulatedSeconds = 0.0f;
+		game.stepCount = 0;
 
 		// Start requests the first room, applied on the first step
 		game.roomId = {};
@@ -311,6 +312,7 @@ void GameLoop(Engine &engine, const Host &host)
 			RunTriggerHooks(engine);
 			InputConsume(game.accumulatedInput);
 			game.accumulatedSeconds -= fixedStepSeconds;
+			game.stepCount++;
 		}
 
 		RunScriptHooks(engine, ScriptHook_DrawFrame);

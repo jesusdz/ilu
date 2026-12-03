@@ -401,7 +401,8 @@ void UpdateParticles(Scene &scene, f32 deltaSeconds)
 
 		// After the timers so a one-shot still ends on time, and before the accumulator
 		// so coming back into view does not release everything owed as one burst
-		if ( cullEmitters && !EmitterReachesView(engine.gfx, GetEntity(particles.entityId), effect) )
+		const Entity &emitter = GetEntity(particles.entityId);
+		if ( cullEmitters && (emitter.activity != Activity_Active || !EmitterReachesView(engine.gfx, emitter, effect)) )
 		{
 			particles.culledSeconds += deltaSeconds;
 			continue;

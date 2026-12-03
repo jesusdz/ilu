@@ -1049,9 +1049,9 @@ struct EntityDesc
 
 enum Activity : u8
 {
-	Activity_Active,
-	Activity_Sleepy,
 	Activity_Dormant,
+	Activity_Sleepy,
+	Activity_Active,
 };
 
 REFLEX()
@@ -1510,6 +1510,7 @@ struct InputAccumulator
 };
 
 constexpr f32 SIMULATE_SECONDS = (1.0f / 60.0f);
+constexpr u32 SLEEPY_STEP_INTERVAL = 4;
 constexpr f32 MAX_FRAME_SECONDS = 0.25f; // avoid catch-up bursts after stalls (hot-reload, shader compiles...)
 
 struct Game
@@ -1521,6 +1522,7 @@ struct Game
 
 	f32 deltaSeconds;
 	f32 accumulatedSeconds;
+	u32 stepCount;
 	float3 prevCameraPosition;
 	bool cutInterpolation; // The next frame renders without interpolating, cleared by the renderer
 

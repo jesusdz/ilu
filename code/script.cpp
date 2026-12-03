@@ -14,19 +14,33 @@ struct ScriptRegistry
 
 static ScriptRegistry scriptRegistry = {};
 
-// The function name each hook is looked up by, in ScriptHookType order
-static constexpr const char *sScriptHookNames[] = {
-	"Start",
-	"Commit",
-	"OnRoomEnter",
-	"Simulate",
-	"Follow",
-	"DrawFrame",
-	"Stop",
-	"OnTriggerEnter",
-	"OnTriggerExit",
+enum ScriptHookScope
+{
+	ScriptHookScope_ActiveOnly,
+	ScriptHookScope_ActiveAndSleepyThrottled,
+	ScriptHookScope_AllEntities,
 };
-CT_ASSERT(ARRAY_COUNT(sScriptHookNames) == ScriptHook_Count);
+
+struct ScriptHookInfo
+{
+	const char *name;
+	ScriptHookScope scope;
+};
+
+// The function name each hook is looked up by and the entities it runs for,
+// in ScriptHookType order
+static constexpr ScriptHookInfo sScriptHooks[] = {
+	{ "Start",          ScriptHookScope_AllEntities },
+	{ "Commit",         ScriptHookScope_AllEntities },
+	{ "OnRoomEnter",    ScriptHookScope_ActiveOnly },
+	{ "Simulate",       ScriptHookScope_ActiveAndSleepyThrottled },
+	{ "Follow",         ScriptHookScope_ActiveAndSleepyThrottled },
+	{ "DrawFrame",      ScriptHookScope_ActiveOnly },
+	{ "Stop",           ScriptHookScope_AllEntities },
+	{ "OnTriggerEnter", ScriptHookScope_ActiveOnly },
+	{ "OnTriggerExit",  ScriptHookScope_ActiveOnly },
+};
+CT_ASSERT(ARRAY_COUNT(sScriptHooks) == ScriptHook_Count);
 
 static void RegisterScript(const ReflexStruct *reflexStruct, const ScriptHook (&hooks)[ScriptHook_Count])
 {
@@ -146,7 +160,7 @@ void RegisterScripts(Engine &engine)
 		{
 			ScriptHook hooks[ScriptHook_Count];
 			for (u32 hook = 0; hook < ScriptHook_Count; ++hook) {
-				hooks[hook] = ReflexGetFunctor(rstruct->name, sScriptHookNames[hook]);
+				hooks[hook] = ReflexGetFunctor(rstruct->name, sScriptHooks[hook].name);
 			}
 			RegisterScript(rstruct, hooks);
 		}
@@ -253,10 +267,26 @@ void RemoveScript(Engine &engine, ID entityId)
 void RunScriptHooks(Engine &engine, ScriptHookType hook)
 {
 	Scene &scene = engine.scene;
+	Game &game = engine.game;
+	const ScriptHookScope scope = sScriptHooks[hook].scope;
 	for (u32 i = 0; i < scene.componentPools[ComponentType_Script].count; ++i)
 	{
 		const ID entityId = scene.scriptComponents[i].entityId;
-		RunScriptHook(engine, entityId, scene.scriptComponents[i], hook);
+		const u16 entityIndex = GetEntityIndex(scene, entityId);
+		const Activity activity = scene.entities[entityIndex].activity;
+
+		if ( scope == ScriptHookScope_AllEntities || activity == Activity_Active )
+		{
+			RunScriptHook(engine, entityId, scene.scriptComponents[i], hook);
+		}
+		else if ( scope == ScriptHookScope_ActiveAndSleepyThrottled && activity == Activity_Sleepy &&
+		          (game.stepCount + entityIndex) % SLEEPY_STEP_INTERVAL == 0 )
+		{
+			const f32 stepSeconds = game.deltaSeconds;
+			game.deltaSeconds = SLEEPY_STEP_INTERVAL * SIMULATE_SECONDS;
+			RunScriptHook(engine, entityId, scene.scriptComponents[i], hook);
+			game.deltaSeconds = stepSeconds;
+		}
 	}
 }
 
@@ -307,7 +337,11 @@ void RunTriggerHooks(Engine &engine)
 	for (u32 i = 0; i < triggerCount; ++i)
 	{
 		TriggerComponent &trigger = scene.triggerComponents[i];
-		const float2 triggerPos = GetEntity(trigger.entityId).position.xy;
+		const Entity &triggerEntity = GetEntity(trigger.entityId);
+		if ( triggerEntity.activity != Activity_Active ) {
+			continue;
+		}
+		const float2 triggerPos = triggerEntity.position.xy;
 
 		// Exits, including colliders whose entity or component went away
 		u32 keptCount = 0;
@@ -315,7 +349,7 @@ void RunTriggerHooks(Engine &engine)
 		{
 			const ID otherId = trigger.overlapIds[j];
 			bool inside = false;
-			if ( HasComponents(scene, otherId, Component_Collider) ) {
+			if ( HasComponents(scene, otherId, Component_Collider) && GetEntity(otherId).activity == Activity_Active ) {
 				const ColliderComponent &collider = GetCollider(scene, otherId);
 				const float2 colliderPos = GetEntity(otherId).position.xy + collider.offset;
 				inside = BoxesOverlap(triggerPos, trigger.size, colliderPos, collider.size);
@@ -338,7 +372,12 @@ void RunTriggerHooks(Engine &engine)
 				continue;
 			}
 
-			const float2 colliderPos = GetEntity(otherId).position.xy + collider.offset;
+			const Entity &other = GetEntity(otherId);
+			if ( other.activity != Activity_Active ) {
+				continue;
+			}
+
+			const float2 colliderPos = other.position.xy + collider.offset;
 			if ( !BoxesOverlap(triggerPos, trigger.size, colliderPos, collider.size) ) {
 				continue;
 			}

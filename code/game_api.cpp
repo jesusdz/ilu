@@ -88,6 +88,12 @@ ID GetDefaultRoomId()
 // Game state
 
 GAME_API
+f32 GetDeltaSeconds()
+{
+	return GetGame().deltaSeconds;
+}
+
+GAME_API
 ID GetCurrentRoomId()
 {
 	return GetGame().roomId;
