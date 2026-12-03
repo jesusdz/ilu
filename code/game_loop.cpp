@@ -304,10 +304,6 @@ void GameApplyStop(Engine &engine)
 		AudioStopAll(engine.audio);
 		ClearParticles(engine.scene);
 
-		WaitIdleAndResetStaging(engine.gfx);
-		DestroyRenderTargets(engine.gfx, engine.gfx.renderTargets);
-		CreateRenderTargets(engine.gfx);
-
 		game.runState = GameStateStopped;
 		UpdateEntityActivity(engine);
 	}
@@ -319,10 +315,6 @@ void GameApplyStart(Engine &engine)
 
 	if (game.runState == GameStateStarting)
 	{
-		WaitIdleAndResetStaging(engine.gfx);
-		DestroyRenderTargets(engine.gfx, engine.gfx.renderTargets);
-		CreateRenderTargets(engine.gfx, SCENE_WIDTH, SCENE_HEIGHT);
-
 		game.accumulatedInput = {};
 		game.accumulatedSeconds = 0.0f;
 		game.stepCount = 0;
