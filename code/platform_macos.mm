@@ -551,6 +551,18 @@ static void ReleaseAllKeysAndButtons()
 	return NO;
 }
 
+// Minimized, hidden, on another Space or fully covered
+- (void)windowDidChangeOcclusionState:(NSNotification *)notification
+{
+	NSWindow *nsWindow = notification.object;
+	const bool hidden = !(nsWindow.occlusionState & NSWindowOcclusionStateVisible);
+	const PlatformEvent event = {
+		.type = PlatformEventTypeWindowVisibility,
+		.windowVisibility = { .hidden = hidden },
+	};
+	SendPlatformEvent(platform, event);
+}
+
 // Another app active: give back the window and display mode, full screen again on return
 - (void)applicationDidResignActive:(NSNotification *)notification
 {

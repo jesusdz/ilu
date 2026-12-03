@@ -178,6 +178,8 @@ ENGINE_API void EngineModuleLoaded(Host &host)
 
 	if ( !firstLoad )
 	{
+		engine.time.lastClock = GetClock();
+
 #if USE_UI
 		UI_ResetStyle(engine.ui);
 #endif
@@ -358,7 +360,7 @@ ENGINE_API void EngineFrame(Host &host)
 		PrepareScene(engine);
 	}
 
-	if ( gfx.deviceInitialized && IsValidSwapchain(gpu) )
+	if ( gfx.deviceInitialized && IsValidSwapchain(gpu) && !host.window->hidden )
 	{
 		PROFILE_BLOCK(RenderGraphics);
 		RenderGraphics(engine);

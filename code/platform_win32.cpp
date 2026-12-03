@@ -600,6 +600,13 @@ static LRESULT CALLBACK Win32WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
 			{
 				const u16 width = LOWORD(lParam);
 				const u16 height = HIWORD(lParam);
+
+				const PlatformEvent visibilityEvent = {
+					.type = PlatformEventTypeWindowVisibility,
+					.windowVisibility = { .hidden = (wParam == SIZE_MINIMIZED) },
+				};
+				SendPlatformEvent(platform, visibilityEvent);
+
 				// The window size is applied by ProcessPlatformEvents on whichever
 				// thread renders next. Writing it directly here would race with the
 				// update thread clearing window flags and could lose resizes.

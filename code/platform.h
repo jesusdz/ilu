@@ -195,6 +195,7 @@ struct Window
 	u32 width;
 	u32 height;
 	u32 flags;
+	bool hidden;
 
 	Keyboard keyboard;
 	Mouse mouse;

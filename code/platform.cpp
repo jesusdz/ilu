@@ -38,6 +38,7 @@ enum PlatformEventType
 	PlatformEventTypeWindowWasCreated,
 	PlatformEventTypeWindowWillDestroy,
 	PlatformEventTypeWindowResize,
+	PlatformEventTypeWindowVisibility,
 	PlatformEventTypeKeyPress,
 	PlatformEventTypeMouseClick,
 	PlatformEventTypeMouseMove,
@@ -49,6 +50,11 @@ enum PlatformEventType
 struct PlatformEventWindowResize
 {
 	u16 width, height;
+};
+
+struct PlatformEventWindowVisibility
+{
+	bool hidden;
 };
 
 struct PlatformEventKeyPress
@@ -87,6 +93,7 @@ struct PlatformEvent
 	union
 	{
 		PlatformEventWindowResize windowResize;
+		PlatformEventWindowVisibility windowVisibility;
 		PlatformEventKeyPress keyPress;
 		PlatformEventMouseClick mouseClick;
 		PlatformEventMouseMove mouseMove;
@@ -192,6 +199,7 @@ enum PlatformThreadID // Not ThreadID: macOS CoreServices (pulled by AppKit) typ
 
 constexpr u32 MIN_WINDOW_WIDTH = 320;
 constexpr u32 MIN_WINDOW_HEIGHT = 180;
+constexpr f32 HIDDEN_FRAME_SECONDS = 1.0f / 30.0f;
 
 static bool IsAbsolutePath(const char *path);
 static void InitializeDirectories(Platform &platform);
@@ -751,6 +759,11 @@ static void ProcessPlatformEvents(Platform &platform)
 				}
 				break;
 			};
+			case PlatformEventTypeWindowVisibility:
+			{
+				window.hidden = event.windowVisibility.hidden;
+				break;
+			}
 			case PlatformEventTypeKeyPress:
 			{
 				KeyState &state = window.keyboard.keys[event.keyPress.code];
@@ -922,7 +935,7 @@ static void CheckEngineHotReload(Platform &platform);
 // called by the update thread normally, and by the main thread while it is
 // blocked in a modal size/move loop. The render lock makes both exclusive,
 // including their access to the event queue, window state and frame arena.
-static void UpdateAndRender(Platform &platform)
+static bool UpdateAndRender(Platform &platform)
 {
 #if USE_UPDATE_THREAD
 	MutexScope renderScope(platform.renderLock);
@@ -953,6 +966,8 @@ static void UpdateAndRender(Platform &platform)
 #if USE_ENGINE_HOT_RELOAD
 	CheckEngineHotReload(platform);
 #endif
+
+	return platform.windowInitialized && !platform.window.hidden;
 }
 
 #if USE_UPDATE_THREAD
@@ -970,9 +985,9 @@ static THREAD_FUNCTION(UpdateThread) // void *WorkQueueThread(void* arguments)
 			// The main thread drives update and render during modal size/move loops
 			Nap();
 		}
-		else
+		else if ( !UpdateAndRender(platform) )
 		{
-			UpdateAndRender(platform);
+			SleepSeconds(HIDDEN_FRAME_SECONDS);
 		}
 	}
 
@@ -1355,7 +1370,10 @@ static bool Run(Platform &platform)
 		PlatformUpdateEventLoop(platform);
 
 #if !USE_UPDATE_THREAD
-		UpdateAndRender(platform);
+		if ( !UpdateAndRender(platform) )
+		{
+			SleepSeconds(HIDDEN_FRAME_SECONDS);
+		}
 #endif // !USE_UPDATE_THREAD
 
 #if !USE_AUDIO_THREAD

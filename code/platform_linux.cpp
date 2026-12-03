@@ -466,8 +466,16 @@ static void XcbWindowProc(Window &window, xcb_generic_event_t *event)
 			}
 
 		case XCB_MAP_NOTIFY:
-			// TODO: Handle this event
-			break;
+		case XCB_UNMAP_NOTIFY:
+			{
+				// Window managers unmap minimized windows
+				const PlatformEvent event = {
+					.type = PlatformEventTypeWindowVisibility,
+					.windowVisibility = { .hidden = (eventType == XCB_UNMAP_NOTIFY) },
+				};
+				SendPlatformEvent(platform, event);
+				break;
+			}
 
 		case XCB_REPARENT_NOTIFY:
 			// TODO: Handle this event
