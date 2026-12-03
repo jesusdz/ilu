@@ -1330,7 +1330,7 @@ static void UpdateAudioDevice(Platform &platform)
 		audioBuffer.framesPerSecond = audio.framesPerSecond;
 		audioBuffer.frameCount = bytesToWrite / (audio.bytesPerSample * audio.channelCount);
 		audioBuffer.samples = audio.outputSamples;
-		platform.OnPlatformRenderAudio(platform.host, audioBuffer);
+		platform.EngineRenderAudio(platform.host, audioBuffer);
 
 		if ( !Win32FillAudioBuffer(audio, byteToLock, bytesToWrite, audioBuffer.samples) ) {
 			audio.state = AudioStateResync;

@@ -961,7 +961,7 @@ static void UpdateAudioDevice(Platform &platform)
 	audioBuffer.framesPerSecond = audio.framesPerSecond;
 	audioBuffer.frameCount = audio.latencyFrames - queuedFrames;
 	audioBuffer.samples = audio.outputSamples;
-	platform.OnPlatformRenderAudio(platform.host, audioBuffer);
+	platform.EngineRenderAudio(platform.host, audioBuffer);
 
 	u32 writeFrame = ma.writeFrame;
 	for ( u32 i = 0; i < audioBuffer.frameCount; ++i, ++writeFrame ) {

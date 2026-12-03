@@ -1080,7 +1080,7 @@ static void UpdateAudioDevice(Platform &platform)
 				audioBuffer.framesPerSecond = audio.framesPerSecond;
 				audioBuffer.frameCount = framesToRender;
 				audioBuffer.samples = audio.outputSamples;
-				platform.OnPlatformRenderAudio(platform.host, audioBuffer);
+				platform.EngineRenderAudio(platform.host, audioBuffer);
 
 				res = FP_snd_pcm_writei(audioPcm, audioBuffer.samples, framesToRender);
 

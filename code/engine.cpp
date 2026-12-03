@@ -90,7 +90,7 @@ static const char * InternString(const char *str)
 #define ENGINE_STATE_VERSION 5
 
 // Signature to let the platform know if the memory layout of engine data changed
-ENGINE_API u32 OnPlatformGetStateSignature()
+ENGINE_API u32 EngineGetStateSignature()
 {
 	const u32 layout[] = {
 		ENGINE_STATE_VERSION,
@@ -112,63 +112,68 @@ ENGINE_API u32 OnPlatformGetStateSignature()
 	return signature;
 }
 
-ENGINE_API void OnPlatformLoadEngine(Host &host)
+static void EngineStartup(Host &host)
+{
+	host.engine = PushZeroStruct(GlobalArena, Engine);
+	Engine &engine = GetEngine();
+
+	// The ID pool lives in the retained engine state, so it is only reset once
+	InitializeIDPool();
+
+	engine.scriptData.arena = PushSubArena(GlobalArena, SCRIPT_DATA_MEMORY, "Script component data");
+	engine.cellChunks.arena = PushSubArena(GlobalArena, CELL_CHUNK_MEMORY, "Cell chunks");
+	engine.propertyArena = PushSubArena(GlobalArena, PROPERTY_POOL_MEMORY, "Property pool");
+	engine.propertyPool.arena = &engine.propertyArena;
+	engine.descArena = PushSubArena(GlobalArena, DESC_POOL_MEMORY, "Descriptor pools");
+	engine.entityDescPool.arena = &engine.descArena;
+	engine.componentDescPool.arena = &engine.descArena;
+
+#if USE_DATA_BUILD
+	bool buildAssets = false;
+	bool exitAfterBuild = false;
+	for ( u32 i = 0; i < host.argc; ++i ) {
+		if ( StrEq(host.argv[i], "--build-assets") ) {
+			buildAssets = true;
+			exitAfterBuild = true;
+		}
+	}
+
+	// Shaders
+	const FilePath binaryShadersFilepath = MakePath(DataDir, "shaders.dat");
+	if ( buildAssets || !ExistsFile(binaryShadersFilepath.str) ) {
+		BuildShaders(engine, binaryShadersFilepath.str);
+	}
+
+	// Scene
+	if ( buildAssets ) {
+		const FilePath descriptorsFilepath = MakePath(AssetDir, "assets.txt");
+		const FilePath binarySceneFilepath = MakePath(DataDir, "assets.dat");
+		BuildAssetsFromTxt(engine, descriptorsFilepath.str, binarySceneFilepath.str);
+		if (exitAfterBuild) {
+			PlatformQuit();
+		}
+	}
+#endif // USE_DATA_BUILD
+
+#if USE_EDITOR
+	host.editor = PushZeroStruct(GlobalArena, Editor);
+#endif // USE_EDITOR
+}
+
+ENGINE_API void EngineModuleLoaded(Host &host)
 {
 	SetHost(host);
 	SetGraphicsAPI(&host.graphicsAPI);
 	PROFILE_INIT();
 
 	const bool firstLoad = ( host.engine == nullptr );
-
 	if ( firstLoad )
 	{
-		host.engine = PushZeroStruct(GlobalArena, Engine);
-		Engine &engine = GetEngine();
-
-		// The ID pool lives in the retained engine state, so it is only reset once
-		InitializeIDPool();
-
-		engine.scriptData.arena = PushSubArena(GlobalArena, SCRIPT_DATA_MEMORY, "Script component data");
-		engine.cellChunks.arena = PushSubArena(GlobalArena, CELL_CHUNK_MEMORY, "Cell chunks");
-		engine.propertyArena = PushSubArena(GlobalArena, PROPERTY_POOL_MEMORY, "Property pool");
-		engine.propertyPool.arena = &engine.propertyArena;
-		engine.descArena = PushSubArena(GlobalArena, DESC_POOL_MEMORY, "Descriptor pools");
-		engine.entityDescPool.arena = &engine.descArena;
-		engine.componentDescPool.arena = &engine.descArena;
-
-#if USE_DATA_BUILD
-		bool buildAssets = false;
-		bool exitAfterBuild = false;
-		for ( u32 i = 0; i < host.argc; ++i ) {
-			if ( StrEq(host.argv[i], "--build-assets") ) {
-				buildAssets = true;
-				exitAfterBuild = true;
-			}
-		}
-
-		// Shaders
-		const FilePath binaryShadersFilepath = MakePath(DataDir, "shaders.dat");
-		if ( buildAssets || !ExistsFile(binaryShadersFilepath.str) ) {
-			BuildShaders(engine, binaryShadersFilepath.str);
-		}
-
-		// Scene
-		if ( buildAssets ) {
-			const FilePath descriptorsFilepath = MakePath(AssetDir, "assets.txt");
-			const FilePath binarySceneFilepath = MakePath(DataDir, "assets.dat");
-			BuildAssetsFromTxt(engine, descriptorsFilepath.str, binarySceneFilepath.str);
-			if (exitAfterBuild) {
-				PlatformQuit();
-			}
-		}
-#endif // USE_DATA_BUILD
-
-#if USE_EDITOR
-		host.editor = PushZeroStruct(GlobalArena, Editor);
-#endif // USE_EDITOR
+		EngineStartup(host);
 	}
 
 	Engine &engine = GetEngine();
+
 	RegisterScripts(engine);
 
 	if ( !firstLoad )
@@ -176,13 +181,11 @@ ENGINE_API void OnPlatformLoadEngine(Host &host)
 #if USE_UI
 		UI_ResetStyle(engine.ui);
 #endif
-
 		PROFILE_GPU_INIT(gpu);
 	}
-
 }
 
-ENGINE_API void OnPlatformUnloadEngine(Host &host)
+ENGINE_API void EngineModuleUnloading(Host &host)
 {
 	if ( IsValidGraphicsDevice(gpu) )
 	{
@@ -191,7 +194,7 @@ ENGINE_API void OnPlatformUnloadEngine(Host &host)
 	}
 }
 
-ENGINE_API bool OnPlatformInit(Host &host)
+ENGINE_API bool EngineInitializeSystems(Host &host)
 {
 	Engine &engine = GetEngine();
 
@@ -220,7 +223,7 @@ ENGINE_API bool OnPlatformInit(Host &host)
 	return true;
 }
 
-ENGINE_API bool OnPlatformWindowInit(Host &host)
+ENGINE_API bool EngineWindowInitialize(Host &host)
 {
 	Engine &engine = GetEngine();
 	Graphics &gfx = engine.gfx;
@@ -232,11 +235,7 @@ ENGINE_API bool OnPlatformWindowInit(Host &host)
 		return false;
 	}
 
-	if ( gfx.deviceInitialized )
-	{
-		// TODO: Check the current device still supports the new surface
-	}
-	else
+	if ( !gfx.deviceInitialized )
 	{
 		if (!sLoadShadersFromText) {
 			LoadShadersFromBin(engine);
@@ -302,7 +301,7 @@ static void SmoothDeltaSeconds(f32 &deltaSeconds)
 	deltaSeconds = sum / FRAME_TIME_HISTORY_COUNT;
 }
 
-ENGINE_API void OnPlatformFrame(Host &host)
+ENGINE_API void EngineFrame(Host &host)
 {
 	PROFILE_THREAD("UpdateAndRender");
 	PROFILE_FRAME();
@@ -364,7 +363,7 @@ ENGINE_API void OnPlatformFrame(Host &host)
 	gfx.deltaSeconds = Min(gfx.deltaSeconds, MAX_FRAME_SECONDS);
 }
 
-ENGINE_API void OnPlatformPreRenderAudio(Host &host)
+ENGINE_API void EnginePreRenderAudio(Host &host)
 {
 	PROFILE_THREAD("Audio");
 	PROFILE_FLUSH();
@@ -373,7 +372,7 @@ ENGINE_API void OnPlatformPreRenderAudio(Host &host)
 	PreRenderAudio(engine.audio);
 }
 
-ENGINE_API void OnPlatformRenderAudio(Host &host, AudioBuffer &audioBuffer)
+ENGINE_API void EngineRenderAudio(Host &host, AudioBuffer &audioBuffer)
 {
 	PROFILE_FLUSH();
 	PROFILE_BLOCK(RenderAudio);
@@ -381,7 +380,7 @@ ENGINE_API void OnPlatformRenderAudio(Host &host, AudioBuffer &audioBuffer)
 	RenderAudio(engine, audioBuffer);
 }
 
-ENGINE_API void OnPlatformWindowCleanup(Host &host)
+ENGINE_API void EngineWindowCleanup(Host &host)
 {
 	Engine &engine = GetEngine();
 	Graphics &gfx = engine.gfx;
@@ -392,7 +391,7 @@ ENGINE_API void OnPlatformWindowCleanup(Host &host)
 	CleanupGraphicsSurface(gpu);
 }
 
-ENGINE_API void OnPlatformCleanup(Host &host)
+ENGINE_API void EngineCleanupSystems(Host &host)
 {
 	Engine &engine = GetEngine();
 	Graphics &gfx = engine.gfx;

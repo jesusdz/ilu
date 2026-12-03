@@ -104,16 +104,16 @@ struct Platform
 	u32 stringMemorySize = KB(16);
 	u32 dataMemorySize = MB(16);
 
-	void (*OnPlatformLoadEngine)(Host &);
-	void (*OnPlatformUnloadEngine)(Host &);
-	bool (*OnPlatformInit)(Host &);
-	void (*OnPlatformFrame)(Host &);
-	void (*OnPlatformPreRenderAudio)(Host &);
-	void (*OnPlatformRenderAudio)(Host &, AudioBuffer &audioBuffer);
-	void (*OnPlatformCleanup)(Host &);
-	bool (*OnPlatformWindowInit)(Host &);
-	void (*OnPlatformWindowCleanup)(Host &);
-	u32 (*OnPlatformGetStateSignature)();
+	void (*EngineModuleLoaded)(Host &);
+	void (*EngineModuleUnloading)(Host &);
+	bool (*EngineInitializeSystems)(Host &);
+	void (*EngineFrame)(Host &);
+	void (*EnginePreRenderAudio)(Host &);
+	void (*EngineRenderAudio)(Host &, AudioBuffer &audioBuffer);
+	void (*EngineCleanupSystems)(Host &);
+	bool (*EngineWindowInitialize)(Host &);
+	void (*EngineWindowCleanup)(Host &);
+	u32 (*EngineGetStateSignature)();
 
 	void *userData;
 
@@ -464,9 +464,9 @@ static void UpdateAudio(Platform &platform)
 {
 	UpdateAudioDevice(platform);
 
-	if ( platform.OnPlatformPreRenderAudio )
+	if ( platform.EnginePreRenderAudio )
 	{
-		platform.OnPlatformPreRenderAudio(platform.host);
+		platform.EnginePreRenderAudio(platform.host);
 	}
 }
 
@@ -474,15 +474,15 @@ static bool InitializeAudio(Platform &platform)
 {
 	LOG(Info, "Audio system initialization:\n");
 
-	if ( platform.OnPlatformRenderAudio == nullptr )
+	if ( platform.EngineRenderAudio == nullptr )
 	{
-		LOG(Info, "- OnPlatformRenderAudio not provided, audio system not required\n");
+		LOG(Info, "- EngineRenderAudio not provided, audio system not required\n");
 		return true;
 	}
 
-	if ( platform.OnPlatformPreRenderAudio == nullptr )
+	if ( platform.EnginePreRenderAudio == nullptr )
 	{
-		LOG(Info, "- OnPlatformPreRenderAudio not provided (you might want it to pre-render costly stuff)\n");
+		LOG(Info, "- EnginePreRenderAudio not provided (you might want it to pre-render costly stuff)\n");
 	}
 
 	PlatformAudio &audio = platform.audio;
@@ -727,7 +727,7 @@ static void ProcessPlatformEvents(Platform &platform)
 		{
 			case PlatformEventTypeWindowWasCreated:
 			{
-				platform.OnPlatformWindowInit(platform.host);
+				platform.EngineWindowInitialize(platform.host);
 				platform.windowInitialized = true;
 				ShowPlatformWindow(platform.window);
 				break;
@@ -735,7 +735,7 @@ static void ProcessPlatformEvents(Platform &platform)
 			case PlatformEventTypeWindowWillDestroy:
 			{
 				platform.windowInitialized = false;
-				platform.OnPlatformWindowCleanup(platform.host);
+				platform.EngineWindowCleanup(platform.host);
 				CleanupWindow(platform.window);
 				break;
 			};
@@ -940,7 +940,7 @@ static void UpdateAndRender(Platform &platform)
 
 	if ( platform.windowInitialized )
 	{
-		platform.OnPlatformFrame(platform.host);
+		platform.EngineFrame(platform.host);
 
 #if PLATFORM_ANDROID
 		AndroidFrameRendered(); // Dismisses the splash screen after the first frame
@@ -1133,16 +1133,16 @@ static bool LoadEngineDLL(Platform &platform)
 
 	// Engine interface exposed to platform
 
-	LOAD_ENGINE_SYMBOL(OnPlatformLoadEngine,        void (*)(Host &));
-	LOAD_ENGINE_SYMBOL(OnPlatformUnloadEngine,      void (*)(Host &));
-	LOAD_ENGINE_SYMBOL(OnPlatformInit,              bool (*)(Host &));
-	LOAD_ENGINE_SYMBOL(OnPlatformFrame,             void (*)(Host &));
-	LOAD_ENGINE_SYMBOL(OnPlatformCleanup,           void (*)(Host &));
-	LOAD_ENGINE_SYMBOL(OnPlatformWindowInit,        bool (*)(Host &));
-	LOAD_ENGINE_SYMBOL(OnPlatformWindowCleanup,     void (*)(Host &));
-	LOAD_ENGINE_SYMBOL(OnPlatformGetStateSignature, u32 (*)());
+	LOAD_ENGINE_SYMBOL(EngineModuleLoaded,      void (*)(Host &));
+	LOAD_ENGINE_SYMBOL(EngineModuleUnloading,   void (*)(Host &));
+	LOAD_ENGINE_SYMBOL(EngineInitializeSystems, bool (*)(Host &));
+	LOAD_ENGINE_SYMBOL(EngineFrame,             void (*)(Host &));
+	LOAD_ENGINE_SYMBOL(EngineCleanupSystems,    void (*)(Host &));
+	LOAD_ENGINE_SYMBOL(EngineWindowInitialize,  bool (*)(Host &));
+	LOAD_ENGINE_SYMBOL(EngineWindowCleanup,     void (*)(Host &));
+	LOAD_ENGINE_SYMBOL(EngineGetStateSignature, u32 (*)());
 
-	const u32 stateSignature = platform.OnPlatformGetStateSignature();
+	const u32 stateSignature = platform.EngineGetStateSignature();
 	if ( !platform.engineStateSignatureInitialized )
 	{
 		platform.engineStateSignature = stateSignature;
@@ -1156,15 +1156,15 @@ static bool LoadEngineDLL(Platform &platform)
 	}
 
 	// The engine is allowed to ship without audio
-	LOAD_ENGINE_SYMBOL_OPTIONAL(OnPlatformRenderAudio,    void (*)(Host &, AudioBuffer &));
-	LOAD_ENGINE_SYMBOL_OPTIONAL(OnPlatformPreRenderAudio, void (*)(Host &));
+	LOAD_ENGINE_SYMBOL_OPTIONAL(EngineRenderAudio,    void (*)(Host &, AudioBuffer &));
+	LOAD_ENGINE_SYMBOL_OPTIONAL(EnginePreRenderAudio, void (*)(Host &));
 
 	// Platform interface exposed to engine
 	platform.host.platformAPI.PlatformQuit        = PlatformQuit;
 	platform.host.platformAPI.AcquireScratchArena = AcquireScratchArena;
 	platform.host.platformAPI.ReleaseScratchArena = ReleaseScratchArena;
 
-	platform.OnPlatformLoadEngine(platform.host);
+	platform.EngineModuleLoaded(platform.host);
 
 	return true;
 }
@@ -1176,7 +1176,7 @@ static void UnloadEngineDLL(Platform &platform)
 {
 	if (platform.engineLib)
 	{
-		platform.OnPlatformUnloadEngine(platform.host);
+		platform.EngineModuleUnloading(platform.host);
 		CloseLibrary(platform.engineLib);
 		platform.engineLib = 0;
 	}
@@ -1326,7 +1326,7 @@ static bool Run(Platform &platform)
 		return false;
 	}
 
-	if ( !platform.OnPlatformInit(platform.host) )
+	if ( !platform.EngineInitializeSystems(platform.host) )
 	{
 		return false;
 	}
@@ -1386,10 +1386,10 @@ static bool Run(Platform &platform)
 
 	if ( platform.windowInitialized )
 	{
-		platform.OnPlatformWindowCleanup(platform.host);
+		platform.EngineWindowCleanup(platform.host);
 	}
 
-	platform.OnPlatformCleanup(platform.host);
+	platform.EngineCleanupSystems(platform.host);
 #if USE_STEAM
 	CleanupSteam();
 #endif

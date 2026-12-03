@@ -383,7 +383,7 @@ static aaudio_data_callback_result_t AAudioFillAudioBuffer(AAudioStream *stream,
 	audioBuffer.framesPerSecond = audio.framesPerSecond;
 	audioBuffer.frameCount = numFrames;
 	audioBuffer.samples = (i16*)audioData;
-	platform.OnPlatformRenderAudio(platform.host, audioBuffer);
+	platform.EngineRenderAudio(platform.host, audioBuffer);
 
 	return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
