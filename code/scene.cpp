@@ -2180,7 +2180,7 @@ void CreateScene(Engine &engine)
 
 void CleanScene(Engine &engine)
 {
-	ASSERT( engine.game.runState == GameStateStopped );
+	ASSERT( engine.game.runState == GameStateStopped || engine.game.runState == GameStateStarting );
 
 	WaitDeviceIdle(gpu);
 

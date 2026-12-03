@@ -27,26 +27,6 @@ constexpr const char *sEditorIconFilenames[] = {
 
 CT_ASSERT(ARRAY_COUNT(sEditorIconFilenames) == EditorIcon_Count);
 
-enum EditorCommandType
-{
-	EditorCommandRemoveTexture,
-	EditorCommandNew,
-	EditorCommandLoadTxt,
-	EditorCommandSaveTxt,
-	EditorCommandLoadBin,
-	EditorCommandBuildBin,
-	EditorCommandCount,
-};
-
-struct EditorCommand
-{
-	EditorCommandType type;
-	union
-	{
-		ID textureId;
-		const char *filepath;
-	};
-};
 
 enum EditorSelectedType
 {
@@ -238,9 +218,6 @@ struct Editor
 	float3 cameraFocusPosition;
 	f32 cameraFocusHeight;
 
-	EditorCommand commands[128];
-	u32 commandCount;
-
 	Image iconAsset;
 	Image iconWav;
 	Image iconMod;
@@ -267,7 +244,6 @@ struct Editor
 void EditorInitialize(Engine &engine);
 void EditorUpdate(Engine &engine);
 void EditorRender(Engine &engine, CommandList &commandList);
-void EditorApplyCommands(Engine &engine);
 
 inline ID EditorGetSelectedEntity(const Editor &editor)
 {

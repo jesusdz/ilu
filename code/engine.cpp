@@ -319,9 +319,7 @@ ENGINE_API void OnPlatformUpdate(Host &host)
 	SmoothDeltaSeconds(gfx.deltaSeconds);
 
 	GameApplyStop(engine);
-#if USE_EDITOR
-	EditorApplyCommands(engine);
-#endif
+	SceneApplyChanges(engine);
 	GameApplyStart(engine);
 
 #if USE_UI

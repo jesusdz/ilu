@@ -1513,9 +1513,21 @@ constexpr f32 SIMULATE_SECONDS = (1.0f / 60.0f);
 constexpr u32 SLEEPY_STEP_INTERVAL = 4;
 constexpr f32 MAX_FRAME_SECONDS = 0.25f; // avoid catch-up bursts after stalls (hot-reload, shader compiles...)
 
+enum SceneRequestType
+{
+	SceneRequest_None,
+	SceneRequest_New,
+	SceneRequest_LoadTxt,
+	SceneRequest_LoadBin,
+};
+
 struct Game
 {
 	GameRunState runState;
+
+	SceneRequestType sceneRequest;
+	FilePath sceneRequestPath;
+	bool restartAfterSceneRequest;
 
 	InputAccumulator accumulatedInput;
 	GameInput input;
@@ -1970,6 +1982,12 @@ void GameApplyStart(Engine &engine);
 void GameLoop(Engine &engine, const Host &host);
 bool GameStart(Engine &engine);
 bool GameStop(Engine &engine);
+void SceneRequestNew(Engine &engine);
+#if USE_DATA_BUILD
+void SceneRequestLoadTxt(Engine &engine, const char *filepath);
+#endif
+void SceneRequestLoadBin(Engine &engine, const char *filepath);
+void SceneApplyChanges(Engine &engine);
 
 
 ////////////////////////////////////////////////////////////////////////

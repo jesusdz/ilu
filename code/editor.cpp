@@ -125,17 +125,6 @@ static void EditorStop()
 	}
 }
 
-static void AddEditorCommand(const EditorCommand &command)
-{
-	Editor &editor = GetEditor();
-	ASSERT(editor.commandCount < ARRAY_COUNT(editor.commands));
-	editor.commands[editor.commandCount++] = command;
-
-	if ( command.type == EditorCommandNew || command.type == EditorCommandLoadTxt || command.type == EditorCommandLoadBin ) {
-		EditorStop();
-	}
-}
-
 static Image EditorLoadIcon(const char *filename, const char *name)
 {
 	Engine &engine = GetEngine();
@@ -309,6 +298,8 @@ static EditorViewportIcon EditorPickIcon(const int2 mousePixel)
 	return { .type = EditorSelectedType_None };
 }
 
+static void EditorUnselectAll();
+
 static void EditorUpdateUI_MenuBar()
 {
 	Engine &engine = GetEngine();
@@ -323,15 +314,16 @@ static void EditorUpdateUI_MenuBar()
 		{
 			if ( UI_MenuItem(ui, "New scene") )
 			{
-				const EditorCommand command = { .type = EditorCommandNew };
-				AddEditorCommand(command);
+				EditorUnselectAll();
+				EditorStop();
+				SceneRequestNew(engine);
 			}
 
 			if ( UI_MenuItem(ui, "Load scene") )
 			{
 				editor.showLoadScene = true;
 			}
-			if ( UI_MenuItem(ui, "Save scene") )
+			if ( engine.game.runState == GameStateStopped && UI_MenuItem(ui, "Save scene") )
 			{
 				editor.showSaveScene = true;
 			}
@@ -343,7 +335,7 @@ static void EditorUpdateUI_MenuBar()
 				editor.showLoadSceneBin = true;
 			}
 
-			if ( UI_MenuItem(ui, "Build scene (BIN)") )
+			if ( engine.game.runState == GameStateStopped && UI_MenuItem(ui, "Build scene (BIN)") )
 			{
 				editor.showBuildSceneBin = true;
 			}
@@ -2727,8 +2719,9 @@ static void EditorUpdateUI()
 		static FilePath filePath = {};
 		if ( EditorFileDialog(EditorFileDialog_LoadFile, AssetDir, "txt", &editor.showLoadScene, &filePath) )
 		{
-			const EditorCommand command = { .type = EditorCommandLoadTxt, .filepath = filePath.str };
-			AddEditorCommand(command);
+			EditorUnselectAll();
+			EditorStop();
+			SceneRequestLoadTxt(engine, filePath.str);
 		}
 	}
 
@@ -2750,16 +2743,14 @@ static void EditorUpdateUI()
 			if ( UI_MessageBox(ui, "Save scene", "File already exists. Overwrite contents?", buttons, &result) )
 			{
 				if ( result == 0 ) {
-					EditorCommand command = { .type = EditorCommandSaveTxt, .filepath = saveSceneFilepath.str };
-					AddEditorCommand(command);
+					SaveSceneToTxt(engine, saveSceneFilepath.str);
 				}
 				saveScene = false;
 			}
 		}
 		else
 		{
-			EditorCommand command = { .type = EditorCommandSaveTxt, .filepath = saveSceneFilepath.str };
-			AddEditorCommand(command);
+			SaveSceneToTxt(engine, saveSceneFilepath.str);
 
 			saveScene = false;
 		}
@@ -2770,8 +2761,9 @@ static void EditorUpdateUI()
 		static FilePath filePath = {};
 		if ( EditorFileDialog(EditorFileDialog_LoadFile, DataDir, "dat", &editor.showLoadSceneBin, &filePath) )
 		{
-			const EditorCommand command = { .type = EditorCommandLoadBin, .filepath = filePath.str };
-			AddEditorCommand(command);
+			EditorUnselectAll();
+			EditorStop();
+			SceneRequestLoadBin(engine, filePath.str);
 		}
 	}
 
@@ -2780,8 +2772,8 @@ static void EditorUpdateUI()
 		static FilePath filePath = {};
 		if ( EditorFileDialog(EditorFileDialog_SaveFile, DataDir, "dat", &editor.showBuildSceneBin, &filePath) )
 		{
-			const EditorCommand command = { .type = EditorCommandBuildBin, .filepath = filePath.str };
-			AddEditorCommand(command);
+			SaveSceneToBin(engine, filePath.str);
+			BuildShaders(engine, MakePath(DataDir, "shaders.dat").str);
 		}
 	}
 
@@ -3489,68 +3481,6 @@ void EditorDebugDraw()
 	}
 }
 
-static void EditorProcessCommands(Arena scratch)
-{
-	Engine &engine = GetEngine();
-	Editor &editor = GetEditor();
-	Graphics &gfx = engine.gfx;
-
-	if ( editor.commandCount > 0 )
-	{
-		WaitDeviceIdle(gpu);
-
-		for (u32 i = 0; i < editor.commandCount; ++i)
-		{
-			const EditorCommand &command = editor.commands[i];
-
-			switch (command.type)
-			{
-				case EditorCommandRemoveTexture:
-				{
-					RemoveTexture(engine.gfx, command.textureId);
-					break;
-				}
-				case EditorCommandNew:
-				{
-					EditorUnselectAll();
-					CleanScene(engine);
-					CreateScene(engine);
-					break;
-				}
-				case EditorCommandLoadTxt:
-				{
-					EditorUnselectAll();
-					CleanScene(engine);
-					LoadSceneFromTxt(engine, command.filepath);
-					break;
-				}
-				case EditorCommandSaveTxt:
-				{
-					SaveSceneToTxt(engine, command.filepath);
-					break;
-				}
-				case EditorCommandLoadBin:
-				{
-					EditorUnselectAll();
-					CleanScene(engine);
-					LoadSceneFromBin(engine, command.filepath);
-					break;
-				}
-				case EditorCommandBuildBin:
-				{
-					SaveSceneToBin(engine, command.filepath);
-					BuildShaders(engine, MakePath(DataDir, "shaders.dat").str);
-					break;
-				}
-
-				default:;
-			}
-		}
-
-		editor.commandCount = 0;
-	}
-}
-
 static FileNode *GetFreeFileNode()
 {
 	Editor &editor = GetEditor();
@@ -4000,10 +3930,4 @@ void EditorRender(Engine &engine, CommandList &commandList)
 
 		EndDebugGroup(commandList);
 	}
-}
-
-void EditorApplyCommands(Engine &engine)
-{
-	Scratch scratch;
-	EditorProcessCommands(scratch.arena);
 }

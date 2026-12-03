@@ -229,6 +229,70 @@ static void SnapshotPositions(Engine &engine)
 	engine.game.prevCameraPosition = engine.gfx.camera.position;
 }
 
+static void SceneRequest(Engine &engine, SceneRequestType type, const char *filepath)
+{
+	Game &game = engine.game;
+
+	game.sceneRequest = type;
+	StrCopyN(game.sceneRequestPath.str, filepath, MAX_PATH_LENGTH - 1);
+
+	if ( game.runState == GameStateRunning ) {
+		GameStop(engine);
+		game.restartAfterSceneRequest = true;
+	}
+}
+
+void SceneRequestNew(Engine &engine)
+{
+	SceneRequest(engine, SceneRequest_New, "");
+}
+
+#if USE_DATA_BUILD
+void SceneRequestLoadTxt(Engine &engine, const char *filepath)
+{
+	SceneRequest(engine, SceneRequest_LoadTxt, filepath);
+}
+#endif
+
+void SceneRequestLoadBin(Engine &engine, const char *filepath)
+{
+	SceneRequest(engine, SceneRequest_LoadBin, filepath);
+}
+
+void SceneApplyChanges(Engine &engine)
+{
+	Game &game = engine.game;
+
+	if ( game.sceneRequest == SceneRequest_None ) {
+		return;
+	}
+
+	CleanScene(engine);
+
+	switch (game.sceneRequest)
+	{
+		case SceneRequest_New:
+			CreateScene(engine);
+			break;
+#if USE_DATA_BUILD
+		case SceneRequest_LoadTxt:
+			LoadSceneFromTxt(engine, game.sceneRequestPath.str);
+			break;
+#endif
+		case SceneRequest_LoadBin:
+			LoadSceneFromBin(engine, game.sceneRequestPath.str);
+			break;
+		default:;
+	}
+
+	game.sceneRequest = SceneRequest_None;
+
+	if ( game.restartAfterSceneRequest ) {
+		game.restartAfterSceneRequest = false;
+		GameStart(engine);
+	}
+}
+
 void GameApplyStop(Engine &engine)
 {
 	Game &game = engine.game;
