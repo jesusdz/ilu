@@ -686,6 +686,7 @@ struct Graphics
 
 	Buffer spriteDataBuffer[MAX_FRAMES_IN_FLIGHT];
 	Buffer tileDataBuffer[MAX_FRAMES_IN_FLIGHT];
+	Buffer layerDataBuffer[MAX_FRAMES_IN_FLIGHT];
 	Buffer lightBuffer[MAX_FRAMES_IN_FLIGHT];
 	Buffer lightGridBuffer[MAX_FRAMES_IN_FLIGHT];
 
@@ -892,6 +893,9 @@ struct SpriteComponent
 
 	// Runtime
 	bool flipX;
+	ID animSpriteId; // The sprite animSeconds was started for: changing spriteId restarts it
+	f32 animSeconds;
+	u32 animFrame;
 };
 
 ////////////////////////////////////////////////////////////////////////
@@ -1166,6 +1170,10 @@ struct Sprite
 	u32 fps;
 	REFLEX()
 	u8 loop;
+	// Pixel of the frame drawn at the entity's position; tiles ignore it. flipX mirrors the
+	// frame in place, so turning around keeps it still only if this centers it on the collider.
+	REFLEX()
+	int2 origin;
 };
 
 struct SpriteAnimState
@@ -1316,6 +1324,7 @@ typedef Prefab PrefabDesc;
 #define MAX_ROOMS 256
 #define MAX_PREFABS 256
 #define MAX_TILES (16 * 16 * 8 * MAX_ROOMS)
+#define MAX_TILE_LAYERS 256
 
 constexpr u32 MAX_PARTICLES = 2048;
 constexpr u32 MAX_PARTICLE_EFFECTS = 64;
@@ -1589,7 +1598,7 @@ struct AssetDescriptors
 ////////////////////////////////////////////////////////////////////////
 // Binary data
 
-constexpr u32 BinAssetsVersion = 34; // 34: trigger component
+constexpr u32 BinAssetsVersion = 35; // 35: sprite origin
 
 #pragma pack(push, 1)
 

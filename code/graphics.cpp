@@ -2050,6 +2050,17 @@ bool InitializeGraphics(Engine &engine, Arena &globalArena)
 			HeapType_Dynamic);
 	}
 
+	// Create layer data buffer
+	for (u32 i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i)
+	{
+		const u32 layerDataBufferSize = MAX_TILE_LAYERS * sizeof(SLayerData);
+		gfx.layerDataBuffer[i] = CreateBuffer(
+			gpu,
+			layerDataBufferSize,
+			BufferUsageStorageBuffer,
+			HeapType_Dynamic);
+	}
+
 	// Create light buffers
 	for (u32 i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i)
 	{
@@ -2149,6 +2160,7 @@ bool InitializeGraphics(Engine &engine, Arena &globalArena)
 		{ .set = 0, .binding = BINDING_NOISE2D, .type = ShaderBindingTypeImage, .stageFlags = ShaderStageFragment },
 		{ .set = 0, .binding = BINDING_LIGHTS, .type = ShaderBindingTypeStorageBuffer, .stageFlags = ShaderStageFragment | ShaderStageCompute },
 		{ .set = 0, .binding = BINDING_LIGHT_GRID, .type = ShaderBindingTypeStorageBuffer, .stageFlags = ShaderStageFragment },
+		{ .set = 0, .binding = BINDING_LAYER_DATA, .type = ShaderBindingTypeStorageBuffer, .stageFlags = ShaderStageVertex },
 	};
 	gfx.globalBindGroupLayout = CreateBindGroupLayout(gpu, globalShaderBindings, ARRAY_COUNT(globalShaderBindings));
 
@@ -2305,6 +2317,7 @@ BindGroupDesc GlobalBindGroupDesc(const Graphics &gfx, u32 frameSlot)
 			{ .index = BINDING_NOISE2D, .image = gfx.noiseImage },
 			{ .index = BINDING_LIGHTS, .buffer = gfx.lightBuffer[frameSlot] },
 			{ .index = BINDING_LIGHT_GRID, .buffer = gfx.lightGridBuffer[frameSlot] },
+			{ .index = BINDING_LAYER_DATA, .buffer = gfx.layerDataBuffer[frameSlot] },
 		},
 	};
 	return bindGroupDesc;

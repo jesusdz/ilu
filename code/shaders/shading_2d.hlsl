@@ -42,9 +42,14 @@ VertexOutput VSMain(VertexInput IN, uint instanceID : SV_InstanceID)
 
 	uint tileIndex = instanceID;
 	STileData tile = tileData.Load<STileData>(tileIndex * sizeof(STileData));
-	SSpriteData sprite = spriteData.Load<SSpriteData>(tile.spriteIndex * sizeof(SSpriteData));
-	float3 posOs = float3(IN.position.xy * sprite.worldSize * tile.scale, IN.position.z);
-	float3 disp = tile.pos;
+	uint spriteIndex = TILE_UNPACK_SPRITE_INDEX(tile.packed);
+	uint layerIndex = TILE_UNPACK_LAYER_INDEX(tile.packed);
+	uint frame = TILE_UNPACK_FRAME(tile.packed);
+	int2 cell = TILE_UNPACK_CELL(tile.cell);
+	SLayerData layer = layerData.Load<SLayerData>(layerIndex * sizeof(SLayerData));
+	SSpriteData sprite = spriteData.Load<SSpriteData>(spriteIndex * sizeof(SSpriteData));
+	float3 posOs = float3(IN.position.xy * sprite.worldSize * layer.scale, IN.position.z);
+	float3 disp = float3(layer.origin + layer.scale * float2(cell), layer.z);
 	float4 posWs = float4(posOs + disp, 1.0);
 	float3 normalWs = IN.normal;
 
@@ -53,9 +58,10 @@ VertexOutput VSMain(VertexInput IN, uint instanceID : SV_InstanceID)
 	uint entityIndex = EntityId(instanceID);
 	SEntity entityData = entities.Load<SEntity>(entityIndex * sizeof(SEntity));
 	SSpriteData sprite = spriteData.Load<SSpriteData>(entityData.spriteIndex * sizeof(SSpriteData));
-	float3 posOs = float3(IN.position.xy * sprite.worldSize, IN.position.z);
+	float3 posOs = float3(IN.position.xy * sprite.worldSize - sprite.worldOrigin, IN.position.z);
 	float4 posWs = mul(entityData.world, float4(posOs, 1.0));
 	float3 normalWs = mul(entityData.world, float4(IN.normal, 0.0)).xyz;
+	uint frame = entityData.frame;
 
 	if (entityData.flipX)
 		texCoord.x = 1.0 - texCoord.x;
@@ -69,8 +75,9 @@ VertexOutput VSMain(VertexInput IN, uint instanceID : SV_InstanceID)
 #endif
 
 	OUT.position = mul(globals.cameraProj, mul(globals.cameraView, posWs));
-	OUT.texCoord = sprite.uvOffset + texCoord * sprite.uvSize;
-	OUT.uvRect = float4(sprite.uvOffset, sprite.uvOffset + sprite.uvSize);
+	float2 uvOffset = sprite.uvOffset + float2(frame * sprite.uvSize.x, 0.0);
+	OUT.texCoord = uvOffset + texCoord * sprite.uvSize;
+	OUT.uvRect = float4(uvOffset, uvOffset + sprite.uvSize);
 	OUT.depth = posWs.z;
 	OUT.positionWs = posWs.xyz;
 	OUT.normalWs = normalWs;

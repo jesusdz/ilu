@@ -28,7 +28,7 @@ VertexOutput VSMain(VertexInput IN, uint entityHandle : SV_InstanceID)
 	uint entityIndex = EntityId(entityHandle);
 	SEntity entityData = entities.Load<SEntity>(entityIndex * sizeof(SEntity));
 	SSpriteData sprite = spriteData.Load<SSpriteData>(entityData.spriteIndex * sizeof(SSpriteData));
-	float3 posOs = float3(IN.position.xy * sprite.worldSize, IN.position.z);
+	float3 posOs = float3(IN.position.xy * sprite.worldSize - sprite.worldOrigin, IN.position.z);
 	OUT.positionWs = mul(entityData.world, float4(posOs, 1.0f));
 	OUT.position = mul(globals.cameraProj, mul(globals.cameraView, OUT.positionWs));
 	OUT.entityHandle = entityHandle;

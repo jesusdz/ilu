@@ -14,6 +14,7 @@
 #define BINDING_NOISE2D           8
 #define BINDING_LIGHTS            9
 #define BINDING_LIGHT_GRID        10
+#define BINDING_LAYER_DATA        11
 
 #define BINDING_MATERIAL 0
 #define BINDING_ALBEDO   1

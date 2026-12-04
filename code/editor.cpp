@@ -2010,6 +2010,7 @@ static void EditorUpdateUI_Inspector()
 				UI_InputInt(ui, "Frame Count", &frameCount);
 				UI_InputInt(ui, "FPS",         &fps);
 				UI_Checkbox(ui, "Loop",        &loop);
+				UI_InputInt2(ui, "Origin", &sprite.origin);
 
 				sprite.pos  = { (u32)Max(0, pos.x),  (u32)Max(0, pos.y)  };
 				sprite.size = { (u32)Max(0, size.x), (u32)Max(0, size.y) };

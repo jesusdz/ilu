@@ -40,6 +40,8 @@ struct SEntity
 {
 	float4x4 world;
 	uint spriteIndex;
+	// Add SSpriteComponent (potentially)
+	uint frame;
 	bool flipX;
 };
 
@@ -48,14 +50,28 @@ struct SSpriteData
 	float2 uvOffset;
 	float2 uvSize;
 	float2 worldSize;
+	float2 worldOrigin;
+};
+
+struct SLayerData
+{
+	float2 origin;
+	float scale;
+	float z;
 };
 
 struct STileData
 {
-	float3 pos;
-	uint spriteIndex;
-	float scale;
+	uint cell;   // Signed 16-bit x (low) and y (high), world cells before the layer transform
+	uint packed; // spriteIndex: bits 0-15, layerIndex: 16-23, frame: 24-31
 };
+
+#define TILE_PACK_CELL(x, y)              ((uint(x) & 0xFFFF) | (uint(y) << 16))
+#define TILE_UNPACK_CELL(cell)            int2(int((cell) << 16) >> 16, int(cell) >> 16)
+#define TILE_PACK(spriteIndex, layerIndex, frame) (uint(spriteIndex) | (uint(layerIndex) << 16) | (uint(frame) << 24))
+#define TILE_UNPACK_SPRITE_INDEX(packed)  ((packed) & 0xFFFF)
+#define TILE_UNPACK_LAYER_INDEX(packed)   (((packed) >> 16) & 0xFF)
+#define TILE_UNPACK_FRAME(packed)         ((packed) >> 24)
 
 struct SMaterial
 {

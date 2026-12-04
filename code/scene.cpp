@@ -211,6 +211,27 @@ void AnimateSprites(Scene &scene, f32 deltaSeconds)
 		if (state.currentFrame >= sprite.frameCount)
 			state.currentFrame = sprite.frameCount - 1;
 	}
+
+	const ComponentPool &pool = scene.componentPools[ComponentType_Sprite];
+	for (u32 i = 0; i < pool.count; ++i)
+	{
+		SpriteComponent &component = scene.spriteComponents[i];
+		if (component.animSpriteId != component.spriteId) {
+			component.animSpriteId = component.spriteId;
+			component.animSeconds = 0.0f;
+		} else {
+			component.animSeconds += deltaSeconds;
+		}
+
+		component.animFrame = 0;
+		if (!Valid(component.spriteId)) continue;
+		const Sprite &sprite = GetSprite(component.spriteId);
+		if (sprite.frameCount <= 1 || sprite.fps == 0) continue;
+		const f32 totalDuration = (f32)sprite.frameCount / (f32)sprite.fps;
+		if (sprite.loop && component.animSeconds >= totalDuration)
+			component.animSeconds = fmodf(component.animSeconds, totalDuration);
+		component.animFrame = Min((u32)(component.animSeconds * (f32)sprite.fps), sprite.frameCount - 1);
+	}
 }
 
 

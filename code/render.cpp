@@ -346,10 +346,11 @@ static bool PointsAreInFrustum(const float3 *points, u32 pointCount, const Frust
 static void GetSpriteBounds(const Sprite &sprite, float2 bounds[4])
 {
 	const float2 size = float2{(f32)sprite.size.x, (f32)sprite.size.y} / ART_PIXELS_PER_METER;
-	bounds[0] = { 0, 0 };
-	bounds[1] = { size.x, 0 };
-	bounds[3] = { 0, size.y };
-	bounds[2] = { size.x, size.y };
+	const float2 origin = Float2(sprite.origin) / ART_PIXELS_PER_METER;
+	bounds[0] = float2{ 0, 0 } - origin;
+	bounds[1] = float2{ size.x, 0 } - origin;
+	bounds[3] = float2{ 0, size.y } - origin;
+	bounds[2] = float2{ size.x, size.y } - origin;
 }
 
 static bool EntityIsInFrustum3D(const Entity &entity, ID spriteId, const FrustumPlanes &frustum)
@@ -424,15 +425,17 @@ bool Intersects(float2 aMin, float2 aMax, float2 bMin, float2 bMax)
 static bool EntityIsInFrustum2D(const Entity &entity, ID spriteId, float2 rectMin, float2 rectMax)
 {
 	float2 halfSize = { 0.5f * entity.scale, 0.5f * entity.scale };
+	float2 origin = { 0.0f, 0.0f };
 
 	if (spriteId)
 	{
 		const Sprite &sprite = GetSprite(spriteId);
 		halfSize = 0.5f * float2{(f32)sprite.size.x, (f32)sprite.size.y} / ART_PIXELS_PER_METER;
+		origin = Float2(sprite.origin) / ART_PIXELS_PER_METER;
 	}
 
-	const float2 entityMin = entity.position.xy;// { entity.position.x - halfSize.x, entity.position.y - halfSize.y };
-	const float2 entityMax = entity.position.xy + 2.0f * halfSize;//{ entity.position.x + halfSize.x, entity.position.y + halfSize.y };
+	const float2 entityMin = entity.position.xy - origin;// { entity.position.x - halfSize.x, entity.position.y - halfSize.y };
+	const float2 entityMax = entityMin + 2.0f * halfSize;//{ entity.position.x + halfSize.x, entity.position.y + halfSize.y };
 
 	return Intersects(entityMin, entityMax, rectMin, rectMax);
 }
@@ -886,13 +889,11 @@ bool RenderGraphics(Engine &engine)
 		{
 			const float2 frameUvPos  = { (f32)sprite.pos.x / texture.size.x, (f32)sprite.pos.y / texture.size.y };
 			const float2 frameUvSize = { (f32)sprite.size.x / texture.size.x, (f32)sprite.size.y / texture.size.y };
-			const float frameOffsetU = sprite.frameCount > 1
-				? scene.spriteAnimStates[i].currentFrame * frameUvSize.x
-				: 0.0f;
 			const float2 worldSize = float2{(f32)sprite.size.x, (f32)sprite.size.y} / ART_PIXELS_PER_METER;
-			spriteDataPtr[i].uvOffset  = {frameUvPos.x + frameOffsetU, frameUvPos.y};
-			spriteDataPtr[i].uvSize    = frameUvSize;
-			spriteDataPtr[i].worldSize = worldSize;
+			spriteDataPtr[i].uvOffset    = frameUvPos;
+			spriteDataPtr[i].uvSize      = frameUvSize;
+			spriteDataPtr[i].worldSize   = worldSize;
+			spriteDataPtr[i].worldOrigin = Float2(sprite.origin) / ART_PIXELS_PER_METER;
 		}
 	}
 	}
@@ -926,6 +927,10 @@ bool RenderGraphics(Engine &engine)
 	const float2 cullMin = cameraMinMaxRect.xy;
 	const float2 cullMax = cameraMinMaxRect.zw;
 
+	static_assert(MAX_SPRITES <= 0x10000 && MAX_TILE_LAYERS <= 0x100, "STileData packs sprite and layer indices into 16 and 8 bits");
+	SLayerData *layerData = (SLayerData*)GetBufferPtr(gpu, gfx.layerDataBuffer[frameSlot]);
+	u32 layerCount = 0;
+
 	u32 tileCount = 0;
 	for (u32 roomIndex = 0; roomIndex < scene.roomCount; ++roomIndex)
 	{
@@ -951,13 +956,16 @@ bool RenderGraphics(Engine &engine)
 		{
 			Layer &layer = room.layers[i];
 
-			if (layer.initialized && layer.visible && !layer.isCollider)
+			if (layer.initialized && layer.visible && !layer.isCollider && layerCount < MAX_TILE_LAYERS)
 			{
 				currInstanceTileData = nullptr;
 
 				const float2 parallax = parallaxEnabled && !layer.isBackground ? GetParallaxOffset(scrollRatio, roomSize, layer.size, viewportSizeWorld) : float2{0.0f, 0.0f};
 				const f32 layerScale = layer.renderScale;
 				const float2 layerOrigin = layer.renderOffset + parallax;
+
+				const u32 layerIndex = layerCount++;
+				layerData[layerIndex] = { .origin = layerOrigin, .scale = layerScale, .z = -(float)i };
 
 				// Tiles are emitted row by row across the whole layer, not chunk by chunk:
 				// sprites larger than a cell overlap their neighbours, and which one ends
@@ -984,7 +992,8 @@ bool RenderGraphics(Engine &engine)
 
 						const Sprite &sprite = GetSprite(spriteId);
 						const float2 tileSize = layerScale * float2{(f32)sprite.size.x, (f32)sprite.size.y} / ART_PIXELS_PER_METER;
-						const float2 tileMin = layerOrigin + layerScale * Float2(room.origin + int2{x, y});
+						const int2 cell = room.origin + int2{x, y};
+						const float2 tileMin = layerOrigin + layerScale * Float2(cell);
 						const float2 tileMax = tileMin + tileSize;
 
 						// The cell range above is conservative; this trims the cells whose own
@@ -993,10 +1002,10 @@ bool RenderGraphics(Engine &engine)
 							continue;
 						}
 
-						tileData[tileCount].pos.xy = tileMin;
-						tileData[tileCount].pos.z = -(float)i;
-						tileData[tileCount].spriteIndex = GetSpriteIndex(scene, spriteId);
-						tileData[tileCount].scale = layerScale;
+						const u32 spriteIndex = GetSpriteIndex(scene, spriteId);
+						const u32 frame = sprite.frameCount > 1 ? Min(scene.spriteAnimStates[spriteIndex].currentFrame, 0xFFu) : 0;
+						tileData[tileCount].cell = TILE_PACK_CELL(cell.x, cell.y);
+						tileData[tileCount].packed = TILE_PACK(spriteIndex, layerIndex, frame);
 						tileCount++;
 
 						const Image image = GetTextureImage(gfx, sprite.textureId, gfx.pinkImage);
@@ -1054,6 +1063,7 @@ bool RenderGraphics(Engine &engine)
 			const SpriteComponent &sprite = GetSprite(scene, entity.id);
 			const u32 spriteIndex = sprite.spriteId ? GetSpriteIndex(scene, sprite.spriteId) : 0;
 			entities[i].spriteIndex = spriteIndex;
+			entities[i].frame = sprite.animFrame;
 			entities[i].flipX = sprite.flipX;
 		}
 	}

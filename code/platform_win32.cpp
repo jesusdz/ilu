@@ -352,7 +352,7 @@ static void ToggleFullscreen(HWND hWnd)
 	}
 }
 
-static void UpdateAndRender(Platform &platform);
+static bool UpdateAndRender(Platform &platform);
 
 static u32 capturedButtons = 0; // bitmask: bit i set means MOUSE_BUTTON_i is currently pressed
 
