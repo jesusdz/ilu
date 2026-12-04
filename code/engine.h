@@ -893,6 +893,7 @@ struct SpriteComponent
 
 	// Runtime
 	bool flipX;
+	bool animPaused;
 	ID animSpriteId; // The sprite animSeconds was started for: changing spriteId restarts it
 	f32 animSeconds;
 	u32 animFrame;

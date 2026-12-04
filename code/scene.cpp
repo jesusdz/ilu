@@ -219,7 +219,7 @@ void AnimateSprites(Scene &scene, f32 deltaSeconds)
 		if (component.animSpriteId != component.spriteId) {
 			component.animSpriteId = component.spriteId;
 			component.animSeconds = 0.0f;
-		} else {
+		} else if (!component.animPaused) {
 			component.animSeconds += deltaSeconds;
 		}
 

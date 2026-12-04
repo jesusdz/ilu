@@ -202,14 +202,25 @@ Sprite spr_playercrawl = {
  .origin = {4, 0},
 };
 
-Sprite spr_playercrawlidle = {
- .id = 1076,
+Sprite spr_playercrouch = {
+ .id = 1078,
  .textureId = 1023,
- .pos = {0, 112},
- .size = {24, 16},
- .frameCount = 4,
- .fps = 4,
- .loop = 1,
+ .pos = {0, 224},
+ .size = {24, 32},
+ .frameCount = 3,
+ .fps = 15,
+ .loop = 0,
+ .origin = {4, 0},
+};
+
+Sprite spr_playerstandup = {
+ .id = 1079,
+ .textureId = 1023,
+ .pos = {0, 256},
+ .size = {24, 32},
+ .frameCount = 3,
+ .fps = 15,
+ .loop = 0,
  .origin = {4, 0},
 };
 
@@ -219,18 +230,8 @@ Sprite spr_playerclimb = {
  .pos = {0, 128},
  .size = {16, 32},
  .frameCount = 8,
- .fps = 32,
+ .fps = 8,
  .loop = 1,
-};
-
-Sprite spr_playerclimbidle = {
- .id = 1078,
- .textureId = 1023,
- .pos = {0, 128},
- .size = {16, 32},
- .frameCount = 1,
- .fps = 0,
- .loop = 0,
 };
 
 Sprite spr_flower01 = {
@@ -418,9 +419,9 @@ Entity player = {
    .sprPlayerJump = 1037,
    .sprPlayerFall = 1036,
    .sprPlayerCrawl = 1075,
-   .sprPlayerCrawlIdle = 1076,
+   .sprPlayerCrouch = 1078,
+   .sprPlayerStandUp = 1079,
    .sprPlayerClimb = 1077,
-   .sprPlayerClimbIdle = 1078,
    .sndJump = 0,
   },
  },

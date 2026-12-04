@@ -20,6 +20,8 @@ enum PlayerState
 	PlayerAirborne,
 	PlayerClimbing,
 	PlayerCrawling,
+	PlayerCrouching,
+	PlayerStandingUp,
 };
 
 REFLEX(Script)
@@ -43,13 +45,13 @@ struct PlayerController
 	ID sprPlayerCrawl;
 
 	REFLEX(Sprite)
-	ID sprPlayerCrawlIdle;
+	ID sprPlayerCrouch;
+
+	REFLEX(Sprite)
+	ID sprPlayerStandUp;
 
 	REFLEX(Sprite)
 	ID sprPlayerClimb;
-
-	REFLEX(Sprite)
-	ID sprPlayerClimbIdle;
 
 	REFLEX(AudioClip)
 	ID sndJump;
@@ -59,6 +61,8 @@ struct PlayerController
 	f32 secondsSinceJump;
 	f32 secondsSinceJumpPress;
 	f32 secondsSinceGrounded;
+	f32 secondsCrouching;
+	f32 secondsStandingUp;
 };
 
 REFLEX(Script)
@@ -132,7 +136,7 @@ void OnTriggerEnter(Teleport &script)
 // Physics constants ///////////////////////////////////////////
 
 constexpr f32 kRunSpeed = 7.0f;
-constexpr f32 kClimbSpeed = 3.0f;
+constexpr f32 kClimbSpeed = 1.0f;
 constexpr f32 kJumpSpeed = 12.0f;
 constexpr f32 kJumpCutMultiplier = 0.35f;
 constexpr f32 kJumpCoyoteSeconds = 0.1f;
@@ -140,10 +144,13 @@ constexpr f32 kJumpBufferSeconds = 0.1f;
 constexpr f32 kJumpCooldownSeconds = 0.2f;
 constexpr f32 kCrawlSpeed = 1.0f;
 constexpr f32 kCrawlHeight = 0.9f;
+constexpr f32 kCrouchSeconds = 0.2f;
+constexpr f32 kStandUpSeconds = 0.2f;
 constexpr f32 kGravityRise = -30.0f;
 constexpr f32 kGravityFall = -50.0f;
 constexpr f32 kTerminalSpeed = -25.0f;
 constexpr f32 kSpeedEpsilon = 0.2f;
+constexpr f32 kMoveDownOffset = 0.8f;
 
 REFLEX()
 void Start(PlayerController &script)
@@ -280,12 +287,13 @@ static PlayerState SimulateWalking(PlayerController &script, const GameInput &in
 {
 	script.secondsSinceGrounded = 0.0f;
 
-	if (TryGrabLadder(script, input, pos, size)) {
+	if (input.move.y > 0.5f && TryGrabLadder(script, input, pos, size)) {
 		return PlayerClimbing;
 	}
 
 	if (input.move.y < -0.5f) {
-		return PlayerCrawling;
+		script.secondsCrouching = 0.0f;
+		return PlayerCrouching;
 	}
 
 	// Grounded state comes from last frame's collision resolution, before this frame moves the player
@@ -373,7 +381,8 @@ static PlayerState SimulateCrawling(PlayerController &script, const GameInput &i
 
 	const bool canStand = !IsColliderInBox(pos, standSize, COLLIDER_SOLID);
 	if (canStand && input.move.y >= -0.5f) {
-		return PlayerGrounded;
+		script.secondsStandingUp = 0.0f;
+		return PlayerStandingUp;
 	}
 
 	if (TryJump(script)) {
@@ -382,11 +391,11 @@ static PlayerState SimulateCrawling(PlayerController &script, const GameInput &i
 			if (below == COLLIDER_LADDER) {
 				if (canStand) {
 					script.speed = {};
-					pos.y -= 0.8f;
+					pos.y -= kMoveDownOffset;
 					return PlayerClimbing;
 				}
 			} else {
-				pos.y -= 0.8f;
+				pos.y -= kMoveDownOffset;
 			}
 		}
 	}
@@ -400,6 +409,56 @@ static PlayerState SimulateCrawling(PlayerController &script, const GameInput &i
 		return PlayerAirborne;
 	}
 	return PlayerCrawling;
+}
+
+static PlayerState SimulateCrouching(PlayerController &script, const GameInput &input, float2 &pos, float2 standSize, float2 crawlSize, f32 screenBottom)
+{
+	script.secondsSinceGrounded = 0.0f;
+	script.secondsCrouching += SIMULATE_SECONDS;
+
+	const bool canStand = !IsColliderInBox(pos, standSize, COLLIDER_SOLID);
+	if (canStand && input.move.y >= -0.5f) {
+		script.secondsStandingUp = 0.0f;
+		return PlayerStandingUp;
+	}
+
+	if (TryJump(script)) {
+		if (IsOnPlatform(pos, crawlSize)) {
+			const u32 below = GetColliderAtWorldPos(float2{pos.x + 0.5f * crawlSize.x, pos.y - 0.1f});
+			if (below == COLLIDER_LADDER) {
+				if (canStand) {
+					script.speed = {};
+					pos.y -= kMoveDownOffset;
+					return PlayerClimbing;
+				}
+			} else {
+				pos.y -= kMoveDownOffset;
+				return PlayerAirborne;
+			}
+		}
+	}
+
+	const float2 prevPos = pos;
+	MoveVertical(script, pos, crawlSize);
+	if (ApplyColliders(script, prevPos, pos, crawlSize, screenBottom) != PlayerGrounded) {
+		return IsColliderInBox(pos, standSize, COLLIDER_SOLID) ? PlayerCrawling : PlayerAirborne;
+	}
+
+	const PlayerState state = (script.secondsCrouching > kCrouchSeconds && Abs(input.move.x) > 0.5) ? PlayerCrawling : PlayerCrouching;
+	return state;
+}
+
+static PlayerState SimulateStandingUp(PlayerController &script, const GameInput &input, float2 &pos, float2 size, f32 screenBottom)
+{
+	GameInput still = input;
+	still.move.x = 0.0f;
+	const PlayerState state = SimulateWalking(script, still, pos, size, screenBottom);
+
+	script.secondsStandingUp += SIMULATE_SECONDS;
+	if (state == PlayerGrounded && script.secondsStandingUp < kStandUpSeconds) {
+		return PlayerStandingUp;
+	}
+	return state;
 }
 
 REFLEX()
@@ -438,6 +497,8 @@ void Simulate(PlayerController &script)
 		case PlayerAirborne: script.playerState = SimulateAirborne(script, input, pos, size, screenBottom); break;
 		case PlayerClimbing: script.playerState = SimulateClimbing(script, input, pos, size); break;
 		case PlayerCrawling: script.playerState = SimulateCrawling(script, input, pos, size, crawlSize, screenBottom); break;
+		case PlayerCrouching: script.playerState = SimulateCrouching(script, input, pos, size, crawlSize, screenBottom); break;
+		case PlayerStandingUp: script.playerState = SimulateStandingUp(script, input, pos, size, screenBottom); break;
 	}
 
 	script.secondsSinceJump += deltaSeconds;
@@ -451,18 +512,25 @@ void Simulate(PlayerController &script)
 
 	// Animation
 	const float2 speed = script.speed;
+	sprite.animPaused = false;
 	if ( script.playerState == PlayerClimbing )
 	{
 		const bool moving = input.move.x != 0.0f || input.move.y != 0.0f;
-		sprite.spriteId = moving ? script.sprPlayerClimb : script.sprPlayerClimbIdle;
+		sprite.spriteId = script.sprPlayerClimb;
+		sprite.animPaused = !moving;
 	}
 	else if ( script.playerState == PlayerCrawling )
 	{
-		if ( Abs(speed.x) < kSpeedEpsilon ) {
-			sprite.spriteId = script.sprPlayerCrawlIdle;
-		} else {
-			sprite.spriteId = script.sprPlayerCrawl;
-		}
+		sprite.spriteId = script.sprPlayerCrawl;
+		sprite.animPaused = Abs(speed.x) < kSpeedEpsilon;
+	}
+	else if ( script.playerState == PlayerCrouching )
+	{
+		sprite.spriteId = script.sprPlayerCrouch;
+	}
+	else if ( script.playerState == PlayerStandingUp )
+	{
+		sprite.spriteId = script.sprPlayerStandUp;
 	}
 	else if ( script.playerState == PlayerGrounded )
 	{
