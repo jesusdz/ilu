@@ -132,16 +132,18 @@ void OnTriggerEnter(Teleport &script)
 // Physics constants ///////////////////////////////////////////
 
 constexpr f32 kRunSpeed = 7.0f;
+constexpr f32 kClimbSpeed = 3.0f;
 constexpr f32 kJumpSpeed = 12.0f;
-constexpr f32 kGravityRise = -30.0f; // Lighter gravity while ascending so holding the button controls jump height
-constexpr f32 kGravityFall = -50.0f; // ~1.8x rise: stronger gravity while falling for a snappier landing
-constexpr f32 kTerminalSpeed = -25.0f; // Keeps a long fall under one tile per step so collision can't tunnel
-constexpr f32 kJumpCutMultiplier = 0.35f; // Kills upward speed quickly if the button is released early
+constexpr f32 kJumpCutMultiplier = 0.35f;
+constexpr f32 kJumpCoyoteSeconds = 0.1f;
+constexpr f32 kJumpBufferSeconds = 0.1f;
+constexpr f32 kJumpCooldownSeconds = 0.2f;
+constexpr f32 kCrawlSpeed = 1.0f;
+constexpr f32 kCrawlHeight = 0.9f;
+constexpr f32 kGravityRise = -30.0f;
+constexpr f32 kGravityFall = -50.0f;
+constexpr f32 kTerminalSpeed = -25.0f;
 constexpr f32 kSpeedEpsilon = 0.2f;
-constexpr f32 kClimbSpeed = 4.0f;
-constexpr f32 kCoyoteTime = 0.1f;
-constexpr f32 kCrawlSpeed = 1.0f; // Hands and knees step 6px per 6 frames of spr_playercrawl, so its fps must stay 16 * kCrawlSpeed
-constexpr f32 kCrawlHeight = 0.9f; // Under 1: IsColliderInBox includes the max edge, so a box one tile tall never fits a one-tile gap
 
 REFLEX()
 void Start(PlayerController &script)
@@ -161,24 +163,16 @@ static bool IsOnPlatform(float2 pos, float2 size)
 	return (below == COLLIDER_PLATFORM || below == COLLIDER_LADDER) && !IsColliderInBox(float2{pos.x, pos.y - 0.1f}, size, COLLIDER_SOLID);
 }
 
-static bool TryGrabLadder(PlayerController &script, const GameInput &input, float2 &pos, float2 size)
+static bool TryGrabLadder(PlayerController &script, const GameInput &input, float2 pos, float2 size)
 {
 	const f32 ladderX = pos.x + 0.5f * size.x;
 	const bool ladderAtBody = GetColliderAtWorldPos(float2{ladderX, pos.y + 0.5f * size.y}) == COLLIDER_LADDER;
-	const bool ladderBelow = GetColliderAtWorldPos(float2{ladderX, pos.y - 0.1f}) == COLLIDER_LADDER;
 
-	const bool onGround = script.playerState == PlayerGrounded;
-	const bool grabUp = input.action.press && input.move.y > 0.5f && ladderAtBody && script.speed.y <= 0.0f;
-	const bool grabDown = input.action.press && input.move.y < -0.5f && ladderBelow && onGround;
-	if (!grabUp && !grabDown) {
+	const bool grab = input.jump.press && ladderAtBody;
+	if (!grab) {
 		return false;
 	}
 
-	// A box one cell wide touches both neighbouring columns when aligned to the grid,
-	// so it sits a hair towards the free side or leaving the ladder would hit the wall.
-	const f32 snapX = Floor(ladderX) + 0.5f - 0.5f * size.x;
-	const bool leftBlocked = IsColliderInBox(float2{snapX - 0.01f, pos.y}, size, COLLIDER_SOLID);
-	pos.x = leftBlocked ? snapX + 0.01f : snapX - 0.01f;
 	script.speed = {};
 	return true;
 }
@@ -275,30 +269,30 @@ static PlayerState ApplyColliders(PlayerController &script, float2 prevPos, floa
 
 static bool TryJump(PlayerController &script)
 {
-	return script.secondsSinceJump > 0.2f && script.secondsSinceGrounded < kCoyoteTime && script.secondsSinceJumpPress < 0.1f;
+	const bool willJump = script.secondsSinceJump > kJumpCooldownSeconds && script.secondsSinceGrounded < kJumpCoyoteSeconds && script.secondsSinceJumpPress < kJumpBufferSeconds;
+	if ( willJump ) {
+		script.secondsSinceJumpPress = kJumpBufferSeconds;
+	}
+	return willJump;
 }
 
 static PlayerState SimulateWalking(PlayerController &script, const GameInput &input, float2 &pos, float2 size, f32 screenBottom)
 {
+	script.secondsSinceGrounded = 0.0f;
+
 	if (TryGrabLadder(script, input, pos, size)) {
 		return PlayerClimbing;
 	}
 
-	if (input.move.y < -0.5f && !IsOnPlatform(pos, size)) {
+	if (input.move.y < -0.5f) {
 		return PlayerCrawling;
 	}
-
-	script.secondsSinceGrounded = 0.0f;
 
 	// Grounded state comes from last frame's collision resolution, before this frame moves the player
 	if (TryJump(script)) {
 		script.secondsSinceJump = 0.0f;
-		script.secondsSinceGrounded = kCoyoteTime;
-		if (input.move.y < 0.0 && Abs(input.move.y) > Abs(2 * input.move.x) && IsOnPlatform(pos, size)) {
-			pos.y -= 0.1;
-		} else {
-			script.speed.y = kJumpSpeed;
-		}
+		script.secondsSinceGrounded = kJumpCoyoteSeconds;
+		script.speed.y = kJumpSpeed;
 		PlayAudioClip(script.sndJump);
 	}
 
@@ -319,7 +313,7 @@ static PlayerState SimulateAirborne(PlayerController &script, const GameInput &i
 
 	if (TryJump(script)) {
 		script.secondsSinceJump = 0.0f;
-		script.secondsSinceGrounded = kCoyoteTime;
+		script.secondsSinceGrounded = kJumpCoyoteSeconds;
 		script.speed.y = kJumpSpeed;
 		PlayAudioClip(script.sndJump);
 	}
@@ -350,45 +344,59 @@ static PlayerState SimulateClimbing(PlayerController &script, const GameInput &i
 	}
 
 	const f32 centerX = pos.x + 0.5f * size.x;
-	const u32 atFeet = GetColliderAtWorldPos(float2{centerX, pos.y});
 	const u32 atHead = GetColliderAtWorldPos(float2{centerX, pos.y + size.y});
 	const u32 atBody = GetColliderAtWorldPos(float2{centerX, pos.y + 0.5f * size.y});
-	const u32 belowFeet = GetColliderAtWorldPos(float2{centerX, Floor(pos.y) - 0.5f});
+	const u32 atFeet = GetColliderAtWorldPos(float2{centerX, pos.y});
+	//const u32 underFeet = GetColliderAtWorldPos(float2{centerX, pos.y});
+	const bool climbingUp = pos.y > prevPos.y;
 
+	if (atHead == COLLIDER_SOLID) {
+		pos.y = prevPos.y;
+	}
 	if (atFeet == COLLIDER_SOLID) {
 		pos.y = Ceil(pos.y);
 		return PlayerGrounded;
 	}
-	if (atHead == COLLIDER_SOLID) {
-		pos.y = prevPos.y;
-		return PlayerClimbing;
-	}
 	if (atFeet == COLLIDER_LADDER) {
+		if (atBody != COLLIDER_LADDER && climbingUp) {
+			pos.y = Ceil(pos.y);
+			return PlayerGrounded;
+		}
 		return PlayerClimbing;
-	}
-	if (belowFeet == COLLIDER_LADDER) {
-		pos.y = Floor(pos.y);
-		return PlayerGrounded;
 	}
 	return atBody == COLLIDER_LADDER ? PlayerClimbing : PlayerAirborne;
 }
 
 static PlayerState SimulateCrawling(PlayerController &script, const GameInput &input, float2 &pos, float2 standSize, float2 crawlSize, f32 screenBottom)
 {
+	script.secondsSinceGrounded = 0.0f;
+
 	const bool canStand = !IsColliderInBox(pos, standSize, COLLIDER_SOLID);
 	if (canStand && input.move.y >= -0.5f) {
 		return PlayerGrounded;
+	}
+
+	if (TryJump(script)) {
+		if (IsOnPlatform(pos, crawlSize)) {
+			const u32 below = GetColliderAtWorldPos(float2{pos.x + 0.5f * crawlSize.x, pos.y - 0.1f});
+			if (below == COLLIDER_LADDER) {
+				if (canStand) {
+					script.speed = {};
+					pos.y -= 0.8f;
+					return PlayerClimbing;
+				}
+			} else {
+				pos.y -= 0.8f;
+			}
+		}
 	}
 
 	const float2 prevPos = pos;
 
 	MoveHorizontal(script, input, pos, crawlSize, kCrawlSpeed);
 	MoveVertical(script, pos, crawlSize);
-	const PlayerState state = ApplyColliders(script, prevPos, pos, crawlSize, screenBottom);
-
-	if (state == PlayerGrounded) {
-		script.secondsSinceGrounded = 0.0f;
-	} else if (!IsColliderInBox(pos, standSize, COLLIDER_SOLID)) {
+	PlayerState state = ApplyColliders(script, prevPos, pos, crawlSize, screenBottom);
+	if (state != PlayerGrounded && !IsColliderInBox(pos, standSize, COLLIDER_SOLID)) {
 		return PlayerAirborne;
 	}
 	return PlayerCrawling;
@@ -417,6 +425,7 @@ void Simulate(PlayerController &script)
 	const float2 crawlSize = {size.x, kCrawlHeight};
 	float2 pos = player.position.xy + collider.offset;
 
+	// Jump buffer
 	if (input.jump.press) {
 		script.secondsSinceJumpPress = 0.0f;
 	} else {
