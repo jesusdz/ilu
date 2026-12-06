@@ -2551,6 +2551,25 @@ static void EditorUpdateUI_ContextMenu()
 				LOG(Debug, "Add trigger not implemented in 3D mode.\n");
 			}
 		}
+		if ( UI_MenuItem(ui, "Add rope") )
+		{
+			if ( EditorMode2D() )
+			{
+				const EntityDesc entityDesc = {
+					.name = InternString("rope"),
+					.roomId = FindRoomAt(engine.scene, editor.contextMenuWorldPos),
+					.pos = Float3(editor.contextMenuWorldPos, 0.0),
+					.scale = 1.0f,
+				};
+				const ID entityId = CreateEntity(engine, entityDesc);
+				AddComponent(engine, entityId, ComponentType_Rope);
+				EditorSelectEntity(entityId);
+			}
+			else
+			{
+				LOG(Debug, "Add rope not implemented in 3D mode.\n");
+			}
+		}
 		UI_EndMenu(ui);
 	}
 }

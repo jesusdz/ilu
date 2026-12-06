@@ -804,6 +804,7 @@ enum ComponentType
 	ComponentType_Light,
 	ComponentType_Model,
 	ComponentType_Particles,
+	ComponentType_Rope,
 	ComponentType_Script,
 	ComponentType_Sprite,
 	ComponentType_Trigger,
@@ -817,6 +818,7 @@ enum ComponentBits
 	Component_Light = (1<<ComponentType_Light),
 	Component_Model = (1<<ComponentType_Model),
 	Component_Particles = (1<<ComponentType_Particles),
+	Component_Rope = (1<<ComponentType_Rope),
 	Component_Script = (1<<ComponentType_Script),
 	Component_Sprite = (1<<ComponentType_Sprite),
 	Component_Trigger = (1<<ComponentType_Trigger),
@@ -831,6 +833,7 @@ const char *ComponentNames[] =
 	"Light",
 	"Model",
 	"Particles",
+	"Rope",
 	"Script",
 	"Sprite",
 	"Trigger",
@@ -843,6 +846,7 @@ const char *ComponentFieldNames[] =
 	"light",
 	"model",
 	"particles",
+	"rope",
 	"script",
 	"sprite",
 	"trigger",
@@ -974,6 +978,21 @@ struct ParticlesComponent
 	f32 emitAccum; // ???
 	f32 elapsedTime; // from 0 to duration
 	f32 culledSeconds; // Emission skipped since going out of view, prewarmed back on return
+};
+
+////////////////////////////////////////////////////////////////////////
+// Rope component
+
+REFLEX(Component)
+struct RopeComponent
+{
+	ID entityId;
+
+	// Descriptor
+	REFLEX()
+	u32 segmentCount;
+	REFLEX()
+	f32 segmentLength;
 };
 
 ////////////////////////////////////////////////////////////////////////
@@ -1338,6 +1357,8 @@ constexpr u32 MAX_PARTICLE_EFFECTS = 64;
 #define MAX_SCRIPT_COMPONENTS 1024
 #define MAX_CAMERA_REGION_COMPONENTS 256
 #define MAX_TRIGGER_COMPONENTS (MAX_ROOMS * 4)
+#define MAX_ROPE_COMPONENTS 256
+constexpr u32 MAX_ROPE_SEGMENTS = 32;
 
 constexpr u16 NO_COMPONENT = U16_MAX;
 
@@ -1378,6 +1399,7 @@ struct Scene
 	ScriptComponent scriptComponents[MAX_SCRIPT_COMPONENTS];
 	CameraRegionComponent cameraRegionComponents[MAX_CAMERA_REGION_COMPONENTS];
 	TriggerComponent triggerComponents[MAX_TRIGGER_COMPONENTS];
+	RopeComponent ropeComponents[MAX_ROPE_COMPONENTS];
 
 	u32 particleEffectCount;
 	ParticleEffect particleEffects[MAX_PARTICLE_EFFECTS];
@@ -1425,6 +1447,8 @@ struct BinEntityDesc
 	float2 cameraRegionSize;
 	float2 cameraRegionOffset;
 	float2 triggerSize;
+	u32 ropeSegmentCount;
+	f32 ropeSegmentLength;
 	BinScriptDesc script;
 };
 
@@ -1599,7 +1623,7 @@ struct AssetDescriptors
 ////////////////////////////////////////////////////////////////////////
 // Binary data
 
-constexpr u32 BinAssetsVersion = 35; // 35: sprite origin
+constexpr u32 BinAssetsVersion = 36; // 36: rope component
 
 #pragma pack(push, 1)
 

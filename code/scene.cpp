@@ -20,6 +20,7 @@ void InitializeScene(Engine &engine)
 	BIND_COMPONENT_POOL(Script, script);
 	BIND_COMPONENT_POOL(CameraRegion, cameraRegion);
 	BIND_COMPONENT_POOL(Trigger, trigger);
+	BIND_COMPONENT_POOL(Rope, rope);
 
 #undef BIND_COMPONENT_POOL
 
@@ -890,6 +891,17 @@ static TriggerComponent *AddTrigger(Scene &scene, ID entityId)
 	return trigger;
 }
 
+static RopeComponent *AddRope(Scene &scene, ID entityId)
+{
+	RopeComponent *rope = (RopeComponent*)AddComponentSlot(scene, entityId, ComponentType_Rope);
+	if ( rope )
+	{
+		rope->segmentCount = 8;
+		rope->segmentLength = 0.5f;
+	}
+	return rope;
+}
+
 ScriptComponent &GetScript(Scene &scene, ID entityId)
 {
 	ScriptComponent &script = *(ScriptComponent*)GetComponentSlot(scene, entityId, ComponentType_Script);
@@ -1046,6 +1058,10 @@ void AddComponent(Engine &engine, ID entityId, ComponentType type)
 
 		case ComponentType_Particles:
 			AddParticles(engine.scene, entityId);
+			break;
+
+		case ComponentType_Rope:
+			AddRope(engine.scene, entityId);
 			break;
 
 		case ComponentType_Script:
@@ -1287,6 +1303,14 @@ static EntityDesc EntityDescFromBin(const BinEntityDesc &desc, ComponentDescPool
 		if ( ComponentDesc *component = PushComponentDesc(components, ComponentType_Trigger) ) {
 			const TriggerComponent trigger = { .size = desc.triggerSize };
 			component->properties = MakePropertyDescArray(*ComponentReflexStruct(ComponentType_Trigger), &trigger, propertyPool);
+		}
+	}
+
+	if ( desc.components & Component_Rope )
+	{
+		if ( ComponentDesc *component = PushComponentDesc(components, ComponentType_Rope) ) {
+			const RopeComponent rope = { .segmentCount = desc.ropeSegmentCount, .segmentLength = desc.ropeSegmentLength };
+			component->properties = MakePropertyDescArray(*ComponentReflexStruct(ComponentType_Rope), &rope, propertyPool);
 		}
 	}
 

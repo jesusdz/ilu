@@ -1788,6 +1788,16 @@ static void BuildBinEntityDesc(BinEntityDesc &d, const EntityDesc &desc, DataStr
 				break;
 			}
 
+			case ComponentType_Rope:
+			{
+				RopeComponent rope = {};
+				ApplyPropertyDescArray(*ComponentReflexStruct(ComponentType_Rope), &rope, component.properties);
+				d.components |= Component_Rope;
+				d.ropeSegmentCount = rope.segmentCount;
+				d.ropeSegmentLength = rope.segmentLength;
+				break;
+			}
+
 			case ComponentType_Script:
 			{
 				const PropertyDescArray &properties = component.properties;
