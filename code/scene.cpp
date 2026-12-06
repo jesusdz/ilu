@@ -571,7 +571,7 @@ void SimulateRopes(Scene &scene, f32 deltaSeconds)
 {
 	constexpr f32 kDampingAt60Hz = 0.99f;
 	constexpr float2 a = float2{0.0f, -9.8f};
-	constexpr u32 kIterations = 20;
+	constexpr u32 kIterations = 5;
 	const f32 dt2 = deltaSeconds * deltaSeconds;
 	const f32 damping = Pow(kDampingAt60Hz, deltaSeconds * 60.0f);
 
@@ -612,6 +612,19 @@ void SimulateRopes(Scene &scene, f32 deltaSeconds)
 						rope.nodes[s+1] -= correction;
 					}
 				}
+			}
+		}
+
+		// Inextensibility pass
+		for (u32 n = 1; n < rope.nodeCount; ++n) // segments
+		{
+			const float2 delta = rope.nodes[n] - rope.nodes[n-1];
+			const f32 d = Length(delta);
+			if ( d > 0.0f )
+			{
+				const f32 err = d - rope.segmentLength;
+				const float2 correction = (err / d) * delta;
+				rope.nodes[n] -= correction;
 			}
 		}
 	}
