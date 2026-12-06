@@ -233,7 +233,7 @@ static void DrawRopeSegment(float2 a, float2 b, f32 z, f32 width, float4 color)
 	DrawImage(GetEngine().gfx.whiteImage, Float3(a - 0.5f * right, z), Float3(right, 0.0f), Float3(along, 0.0f), color);
 }
 
-static void GenerateRopes(const Scene &scene)
+static void GenerateRopes(const Scene &scene, bool interpolate, f32 interpolationAlpha)
 {
 	constexpr f32 kRopeWidth = 2.0f / ART_PIXELS_PER_METER;
 	constexpr float4 kRopeColor = { 0.45f, 0.3f, 0.15f, 1.0f };
@@ -245,11 +245,10 @@ static void GenerateRopes(const Scene &scene)
 		const Entity &entity = GetEntity(rope.entityId);
 		if ( !entity.visible || entity.activity != Activity_Active ) { continue; }
 
-		const u32 segmentCount = Min(rope.segmentCount, MAX_ROPE_SEGMENTS);
-		float2 a = entity.position.xy;
-		for (u32 s = 0; s < segmentCount; ++s)
+		float2 a = interpolate ? Lerp(rope.prevNodes[0], rope.nodes[0], interpolationAlpha) : rope.nodes[0];
+		for (u32 k = 1; k < rope.nodeCount; ++k)
 		{
-			const float2 b = a - float2{ 0.0f, rope.segmentLength };
+			const float2 b = interpolate ? Lerp(rope.prevNodes[k], rope.nodes[k], interpolationAlpha) : rope.nodes[k];
 			DrawRopeSegment(a, b, entity.position.z, kRopeWidth, kRopeColor);
 			a = b;
 		}
@@ -933,7 +932,7 @@ bool RenderGraphics(Engine &engine)
 	}
 
 	GenerateParticles(scene, is2D, interpolate, interpolationAlpha);
-	GenerateRopes(scene);
+	GenerateRopes(scene, interpolate, interpolationAlpha);
 
 	struct InstanceTileData
 	{

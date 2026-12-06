@@ -983,6 +983,9 @@ struct ParticlesComponent
 ////////////////////////////////////////////////////////////////////////
 // Rope component
 
+constexpr u32 MAX_ROPE_SEGMENTS = 32;
+constexpr u32 MAX_ROPE_NODES = MAX_ROPE_SEGMENTS + 1;
+
 REFLEX(Component)
 struct RopeComponent
 {
@@ -993,6 +996,11 @@ struct RopeComponent
 	u32 segmentCount;
 	REFLEX()
 	f32 segmentLength;
+
+	// Runtime
+	u32 nodeCount;
+	float2 nodes[MAX_ROPE_NODES];
+	float2 prevNodes[MAX_ROPE_NODES]; // Verlet velocity, and the render interpolation start
 };
 
 ////////////////////////////////////////////////////////////////////////
@@ -1358,7 +1366,6 @@ constexpr u32 MAX_PARTICLE_EFFECTS = 64;
 #define MAX_CAMERA_REGION_COMPONENTS 256
 #define MAX_TRIGGER_COMPONENTS (MAX_ROOMS * 4)
 #define MAX_ROPE_COMPONENTS 256
-constexpr u32 MAX_ROPE_SEGMENTS = 32;
 
 constexpr u16 NO_COMPONENT = U16_MAX;
 
@@ -1939,6 +1946,9 @@ void PlayParticles(Scene &scene, ID entityId);
 void StopParticles(Scene &scene, ID entityId);
 void StartParticles(Scene &scene);
 void ClearParticles(Scene &scene);
+
+void ResetRopes(Scene &scene);
+void SimulateRopes(Scene &scene, f32 deltaSeconds);
 
 
 ////////////////////////////////////////////////////////////////////////

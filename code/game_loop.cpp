@@ -326,6 +326,7 @@ void GameApplyStart(Engine &engine)
 
 		StartParticles(engine.scene);
 		ResetTriggers(engine.scene);
+		ResetRopes(engine.scene);
 		RunScriptHooks(engine, ScriptHook_Start);
 		SnapshotPositions(engine);
 		game.runState = GameStateRunning;
@@ -363,6 +364,7 @@ void GameLoop(Engine &engine, const Host &host)
 				RunScriptHooks(engine, ScriptHook_RoomEnter);
 			}
 
+			SimulateRopes(engine.scene, fixedStepSeconds);
 			RunScriptHooks(engine, ScriptHook_Simulate);
 			RunScriptHooks(engine, ScriptHook_Follow);
 			RunTriggerHooks(engine);
@@ -372,6 +374,10 @@ void GameLoop(Engine &engine, const Host &host)
 		}
 
 		RunScriptHooks(engine, ScriptHook_DrawFrame);
+	}
+	else
+	{
+		ResetRopes(engine.scene);
 	}
 
 	UpdateParticles(engine.scene, engine.time.deltaSeconds);

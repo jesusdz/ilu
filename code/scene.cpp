@@ -550,6 +550,73 @@ void ClearParticles(Scene &scene)
 	}
 }
 
+void ResetRopes(Scene &scene)
+{
+	const u32 ropeCount = scene.componentPools[ComponentType_Rope].count;
+	for (u32 i = 0; i < ropeCount; ++i)
+	{
+		RopeComponent &rope = scene.ropeComponents[i];
+		const float2 anchor = GetEntity(rope.entityId).position.xy;
+
+		rope.nodeCount = Min(rope.segmentCount, MAX_ROPE_SEGMENTS) + 1;
+		for (u32 k = 0; k < rope.nodeCount; ++k)
+		{
+			rope.nodes[k] = anchor - float2{ 0.0f, k * rope.segmentLength };
+			rope.prevNodes[k] = rope.nodes[k];
+		}
+	}
+}
+
+void SimulateRopes(Scene &scene, f32 deltaSeconds)
+{
+	constexpr f32 kDampingAt60Hz = 0.99f;
+	constexpr float2 a = float2{0.0f, -9.8f};
+	constexpr u32 kIterations = 20;
+	const f32 dt2 = deltaSeconds * deltaSeconds;
+	const f32 damping = Pow(kDampingAt60Hz, deltaSeconds * 60.0f);
+
+	const u32 ropeCount = scene.componentPools[ComponentType_Rope].count;
+	for (u32 i = 0; i < ropeCount; ++i)
+	{
+		RopeComponent &rope = scene.ropeComponents[i];
+		const Entity &entity = GetEntity(rope.entityId);
+		if ( entity.activity != Activity_Active ) { continue; }
+
+		rope.prevNodes[0] = entity.prevPosition.xy;
+		rope.nodes[0] = entity.position.xy;
+
+		// Motion pass
+		for (u32 n = 1; n < rope.nodeCount; ++n)
+		{
+			const float2 x = rope.nodes[n] + damping * (rope.nodes[n] - rope.prevNodes[n]) + a * dt2;
+			rope.prevNodes[n] = rope.nodes[n];
+			rope.nodes[n] = x;
+		}
+
+		// Constraint pass
+		for (u32 iteration = 0; iteration < kIterations; ++iteration)
+		{
+			for (u32 s = 0; s + 1 < rope.nodeCount; ++s) // segments
+			{
+				const float2 delta = rope.nodes[s+1] - rope.nodes[s];
+				const f32 d = Length(delta);
+				if ( d > 0.0f )
+				{
+					const f32 err = d - rope.segmentLength;
+					const float2 correction = (0.5f * err / d) * delta;
+
+					if (s == 0) {
+						rope.nodes[s+1] -= 2.0f * correction;
+					} else {
+						rope.nodes[s] += correction;
+						rope.nodes[s+1] -= correction;
+					}
+				}
+			}
+		}
+	}
+}
+
 
 
 ////////////////////////////////////////////////////////////////////////

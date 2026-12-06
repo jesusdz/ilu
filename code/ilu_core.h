@@ -2107,6 +2107,12 @@ float2 operator+=(float2& a, float2 b)
 	return a;
 }
 
+float2 operator-=(float2& a, float2 b)
+{
+	a = { .x = a.x - b.x, .y = a.y - b.y };
+	return a;
+}
+
 float3 operator+=(float3& a, float3 b)
 {
 	a = { .x = a.x + b.x, .y = a.y + b.y, .z = a.z + b.z };
@@ -2122,6 +2128,12 @@ float2 operator-(float2 a, float2 b)
 float2 operator*(f32 a, float2 b)
 {
 	const float2 res = { .x = a * b.x, .y = a * b.y };
+	return res;
+}
+
+float2 operator*(float2 a, f32 b)
+{
+	const float2 res = { .x = a.x * b, .y = a.y * b };
 	return res;
 }
 
