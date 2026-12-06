@@ -22,6 +22,7 @@ enum PlayerState
 	PlayerCrawling,
 	PlayerCrouching,
 	PlayerStandingUp,
+	PlayerSwinging,
 };
 
 REFLEX(Script)
@@ -63,6 +64,9 @@ struct PlayerController
 	f32 secondsSinceGrounded;
 	f32 secondsCrouching;
 	f32 secondsStandingUp;
+
+	ID ropeId;
+	u32 ropeNode;
 };
 
 REFLEX(Script)
@@ -176,6 +180,22 @@ static bool IsOnPlatform(float2 pos, float2 size)
 	const u32 below = GetColliderAtWorldPos(float2{pos.x + 0.5f * size.x, pos.y - 0.1f});
 	// Solid support wins over a platform under the center, as it does when landing
 	return (below == COLLIDER_PLATFORM || below == COLLIDER_LADDER) && !IsColliderInBox(float2{pos.x, pos.y - 0.1f}, size, COLLIDER_SOLID);
+}
+
+static bool TryGrabRope(PlayerController &script, const GameInput &input, float2 pos, float2 size)
+{
+	if (!input.jump.press) {
+		return false;
+	}
+
+	const float2 bodyPos = pos + 0.5f * size;
+	const f32 radius = 0.5f;
+	if (!FindRopeNode(bodyPos, radius, script.ropeId, script.ropeNode)) {
+		return false;
+	}
+
+	script.speed = {};
+	return true;
 }
 
 static bool TryGrabLadder(PlayerController &script, const GameInput &input, float2 pos, float2 size)
@@ -359,6 +379,10 @@ static PlayerState SimulateAirborne(PlayerController &script, const GameInput &i
 {
 	const float2 prevPos = pos;
 
+	if (TryGrabRope(script, input, pos, size)) {
+		return PlayerSwinging;
+	}
+
 	if (TryGrabLadder(script, input, pos, size)) {
 		return PlayerClimbing;
 	}
@@ -488,6 +512,24 @@ static PlayerState SimulateStandingUp(PlayerController &script, const GameInput 
 	return state;
 }
 
+static PlayerState SimulateSwinging(PlayerController &script, const GameInput &input, float2 &pos, float2 size)
+{
+	if (input.jump.press && input.move.y < -0.5f) {
+		script.secondsSinceJumpPress = kJumpBufferSeconds;
+		script.secondsSinceGrounded = kJumpCoyoteSeconds;
+		return PlayerAirborne;
+	}
+
+	if (input.jump.press) {
+		StartJump(script);
+		return PlayerAirborne;
+	}
+
+	pos = GetRopeNodePosition(script.ropeId, script.ropeNode) - 0.5f * size;
+
+	return PlayerSwinging;
+}
+
 REFLEX()
 void Simulate(PlayerController &script)
 {
@@ -526,6 +568,7 @@ void Simulate(PlayerController &script)
 		case PlayerCrawling: script.playerState = SimulateCrawling(script, input, pos, size, crawlSize, screenBottom); break;
 		case PlayerCrouching: script.playerState = SimulateCrouching(script, input, pos, size, crawlSize, screenBottom); break;
 		case PlayerStandingUp: script.playerState = SimulateStandingUp(script, input, pos, size, screenBottom); break;
+		case PlayerSwinging: script.playerState = SimulateSwinging(script, input, pos, size); break;
 	}
 
 	script.secondsSinceJump += deltaSeconds;
@@ -540,7 +583,7 @@ void Simulate(PlayerController &script)
 	// Animation
 	const float2 speed = script.speed;
 	sprite.animPaused = false;
-	if ( script.playerState == PlayerClimbing )
+	if ( script.playerState == PlayerClimbing || script.playerState == PlayerSwinging )
 	{
 		const bool moving = input.move.x != 0.0f || input.move.y != 0.0f;
 		sprite.spriteId = script.sprPlayerClimb;

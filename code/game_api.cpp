@@ -67,6 +67,43 @@ const CameraRegionComponent &GetCameraRegion(u32 index)
 }
 
 GAME_API
+bool FindRopeNode(float2 pos, f32 radius, ID &ropeId, u32 &node)
+{
+	const Scene &scene = GetEngine().scene;
+	f32 bestDistance = radius;
+	bool found = false;
+
+	const u32 ropeCount = scene.componentPools[ComponentType_Rope].count;
+	for (u32 i = 0; i < ropeCount; ++i)
+	{
+		const RopeComponent &rope = scene.ropeComponents[i];
+		if ( GetEntity(rope.entityId).activity != Activity_Active ) { continue; }
+
+		for (u32 k = 1; k < rope.nodeCount; ++k)
+		{
+			const f32 distance = Length(rope.nodes[k] - pos);
+			if ( distance <= bestDistance )
+			{
+				bestDistance = distance;
+				ropeId = rope.entityId;
+				node = k;
+				found = true;
+			}
+		}
+	}
+	return found;
+}
+
+GAME_API
+float2 GetRopeNodePosition(ID ropeId, u32 node)
+{
+	const Scene &scene = GetEngine().scene;
+	const RopeComponent &rope = *(const RopeComponent*)GetComponentSlot(scene, ropeId, ComponentType_Rope);
+	ASSERT( node < rope.nodeCount );
+	return rope.nodes[node];
+}
+
+GAME_API
 f32 GetScenePixelsPerMeter()
 {
 	return GetEngine().gfx.renderTargets.scenePixelsPerMeter;
