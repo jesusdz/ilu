@@ -67,7 +67,7 @@ const CameraRegionComponent &GetCameraRegion(u32 index)
 }
 
 GAME_API
-bool FindRopeNode(float2 pos, f32 radius, ID &ropeId, u32 &node)
+bool FindRopePoint(float2 pos, f32 radius, ID &ropeId, f32 &ropeDistance)
 {
 	const Scene &scene = GetEngine().scene;
 	f32 bestDistance = radius;
@@ -78,15 +78,21 @@ bool FindRopeNode(float2 pos, f32 radius, ID &ropeId, u32 &node)
 	{
 		const RopeComponent &rope = scene.ropeComponents[i];
 		if ( GetEntity(rope.entityId).activity != Activity_Active ) { continue; }
+		if ( rope.nodeCount < 2 || rope.segmentLength <= 0.0f ) { continue; }
 
-		for (u32 k = 1; k < rope.nodeCount; ++k)
+		for (u32 k = 0; k + 1 < rope.nodeCount; ++k)
 		{
-			const f32 distance = Length(rope.nodes[k] - pos);
+			const float2 a = rope.nodes[k];
+			const float2 ab = rope.nodes[k + 1] - a;
+			const f32 lengthSquared = Dot(ab, ab);
+			const f32 t = lengthSquared > 0.0f ? Clamp(Dot(pos - a, ab) / lengthSquared, 0.0f, 1.0f) : 0.0f;
+			const f32 along = Max((k + t) * rope.segmentLength, rope.segmentLength);
+			const f32 distance = Length(RopePointAt(rope, rope.nodes, along) - pos);
 			if ( distance <= bestDistance )
 			{
 				bestDistance = distance;
 				ropeId = rope.entityId;
-				node = k;
+				ropeDistance = along;
 				found = true;
 			}
 		}
@@ -95,37 +101,45 @@ bool FindRopeNode(float2 pos, f32 radius, ID &ropeId, u32 &node)
 }
 
 GAME_API
-float2 GetRopeNodePosition(ID ropeId, u32 node)
+f32 GetRopeSegmentLength(ID ropeId)
 {
-	const Scene &scene = GetEngine().scene;
-	const RopeComponent &rope = *(const RopeComponent*)GetComponentSlot(scene, ropeId, ComponentType_Rope);
-	ASSERT( node < rope.nodeCount );
-	return rope.nodes[node];
+	const RopeComponent &rope = *(const RopeComponent*)GetComponentSlot(GetEngine().scene, ropeId, ComponentType_Rope);
+	return rope.segmentLength;
 }
 
 GAME_API
-float2 GetRopeNodeVelocity(ID ropeId, u32 node)
+f32 GetRopeLength(ID ropeId)
 {
-	const Scene &scene = GetEngine().scene;
-	const RopeComponent &rope = *(const RopeComponent*)GetComponentSlot(scene, ropeId, ComponentType_Rope);
-	ASSERT( node < rope.nodeCount );
-	return (1.0f / SIMULATE_SECONDS) * (rope.nodes[node] - rope.prevNodes[node]);
+	const RopeComponent &rope = *(const RopeComponent*)GetComponentSlot(GetEngine().scene, ropeId, ComponentType_Rope);
+	return rope.nodeCount > 1 ? (rope.nodeCount - 1) * rope.segmentLength : 0.0f;
 }
 
 GAME_API
-void SetRopeNodeInvMass(ID ropeId, u32 node, f32 invMass)
+float2 GetRopePoint(ID ropeId, f32 distance)
+{
+	const RopeComponent &rope = *(const RopeComponent*)GetComponentSlot(GetEngine().scene, ropeId, ComponentType_Rope);
+	ASSERT( rope.nodeCount > 0 );
+	return RopePointAt(rope, rope.nodes, distance);
+}
+
+GAME_API
+float2 GetRopeVelocity(ID ropeId, f32 distance)
+{
+	const RopeComponent &rope = *(const RopeComponent*)GetComponentSlot(GetEngine().scene, ropeId, ComponentType_Rope);
+	ASSERT( rope.nodeCount > 0 );
+	const float2 point = RopePointAt(rope, rope.nodes, distance);
+	const float2 prevPoint = RopePointAt(rope, rope.prevNodes, distance);
+	return (1.0f / SIMULATE_SECONDS) * (point - prevPoint);
+}
+
+GAME_API
+void HoldRope(ID ropeId, f32 distance, f32 invMass, float2 acceleration)
 {
 	RopeComponent &rope = *(RopeComponent*)GetComponentSlot(GetEngine().scene, ropeId, ComponentType_Rope);
-	ASSERT( node > 0 && node < rope.nodeCount );
-	rope.invMasses[node] = invMass;
-}
-
-GAME_API
-void AddRopeNodeAcceleration(ID ropeId, u32 node, float2 acceleration)
-{
-	RopeComponent &rope = *(RopeComponent*)GetComponentSlot(GetEngine().scene, ropeId, ComponentType_Rope);
-	ASSERT( node > 0 && node < rope.nodeCount );
-	rope.accelerations[node] = rope.accelerations[node] + acceleration;
+	rope.gripped = true;
+	rope.gripDistance = distance;
+	rope.gripInvMass = invMass;
+	rope.gripAcceleration = rope.gripAcceleration + acceleration;
 }
 
 GAME_API

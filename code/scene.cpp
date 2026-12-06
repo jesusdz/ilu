@@ -550,6 +550,24 @@ void ClearParticles(Scene &scene)
 	}
 }
 
+static f32 RopeNodePosition(const RopeComponent &rope, f32 distance)
+{
+	if ( rope.nodeCount < 2 || rope.segmentLength <= 0.0f ) {
+		return 0.0f;
+	}
+	return Clamp(distance / rope.segmentLength, 0.0f, (f32)(rope.nodeCount - 1));
+}
+
+static float2 RopePointAt(const RopeComponent &rope, const float2 *points, f32 distance)
+{
+	if ( rope.nodeCount < 2 ) {
+		return points[0];
+	}
+	const f32 position = RopeNodePosition(rope, distance);
+	const u32 k = Min((u32)position, rope.nodeCount - 2);
+	return Lerp(points[k], points[k + 1], position - k);
+}
+
 void ResetRopes(Scene &scene)
 {
 	const u32 ropeCount = scene.componentPools[ComponentType_Rope].count;
@@ -564,8 +582,10 @@ void ResetRopes(Scene &scene)
 			rope.nodes[k] = anchor - float2{ 0.0f, k * rope.segmentLength };
 			rope.prevNodes[k] = rope.nodes[k];
 			rope.invMasses[k] = ( k == 0 ) ? 0.0f : 1.0f;
-			rope.accelerations[k] = {};
 		}
+
+		rope.gripped = false;
+		rope.gripAcceleration = {};
 	}
 }
 
@@ -581,27 +601,40 @@ void SimulateRopes(Scene &scene, f32 deltaSeconds)
 	for (u32 i = 0; i < ropeCount; ++i)
 	{
 		RopeComponent &rope = scene.ropeComponents[i];
+		const bool gripped = rope.gripped;
+		const float2 gripAcceleration = rope.gripAcceleration;
+		rope.gripped = false;
+		rope.gripAcceleration = {};
+
 		const Entity &entity = GetEntity(rope.entityId);
 		if ( entity.activity != Activity_Active ) { continue; }
 
-		rope.accelerations[0] = {};
+		f32 w[MAX_ROPE_NODES];
+		for (u32 n = 0; n < rope.nodeCount; ++n)
+		{
+			w[n] = rope.invMasses[n];
+		}
+
+		u32 gripNode = U32_MAX;
+		if ( gripped )
+		{
+			gripNode = (u32)Round(RopeNodePosition(rope, rope.gripDistance));
+			if ( w[gripNode] > 0.0f ) {
+				w[gripNode] = rope.gripInvMass;
+			}
+		}
+
 		rope.prevNodes[0] = entity.prevPosition.xy;
 		rope.nodes[0] = entity.position.xy;
 
 		// Motion pass
 		for (u32 n = 1; n < rope.nodeCount; ++n)
 		{
-			if ( rope.invMasses[n] == 0.0f ) { continue; }
-			const float2 accel = gravity + rope.accelerations[n];
+			if ( w[n] == 0.0f ) { continue; }
+			const float2 accel = ( n == gripNode ) ? gravity + gripAcceleration : gravity;
 			const float2 x = rope.nodes[n] + damping * (rope.nodes[n] - rope.prevNodes[n]) + accel * dt2;
 			rope.prevNodes[n] = rope.nodes[n];
 			rope.nodes[n] = x;
-		}
-
-		// Clear accelerations
-		for (u32 n = 1; n < rope.nodeCount; ++n)
-		{
-			rope.accelerations[n] = {};
 		}
 
 		// Constraint pass
@@ -611,8 +644,8 @@ void SimulateRopes(Scene &scene, f32 deltaSeconds)
 			{
 				const float2 delta = rope.nodes[s+1] - rope.nodes[s];
 				const f32 d = Length(delta);
-				const f32 w1 = rope.invMasses[s];
-				const f32 w2 = rope.invMasses[s+1];
+				const f32 w1 = w[s];
+				const f32 w2 = w[s+1];
 				if ( d > 0.0f && w1 + w2 > 0.0f )
 				{
 					const f32 err = d - rope.segmentLength;
@@ -626,7 +659,7 @@ void SimulateRopes(Scene &scene, f32 deltaSeconds)
 		// Inextensibility pass
 		for (u32 n = 1; n < rope.nodeCount; ++n) // segments
 		{
-			if ( rope.invMasses[n] == 0.0f ) { continue; }
+			if ( w[n] == 0.0f ) { continue; }
 			const float2 delta = rope.nodes[n] - rope.nodes[n-1];
 			const f32 d = Length(delta);
 			if ( d > 0.0f )

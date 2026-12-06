@@ -66,7 +66,7 @@ struct PlayerController
 	f32 secondsStandingUp;
 
 	ID ropeId;
-	u32 ropeNode;
+	f32 ropeDistance;
 };
 
 REFLEX(Script)
@@ -152,6 +152,9 @@ constexpr f32 kCrouchSeconds = 0.2f;
 constexpr f32 kStandUpSeconds = 0.2f;
 constexpr f32 kSwingAccel = 15.0f;
 constexpr f32 kPlayerRopeInvMass = 0.01f;
+constexpr f32 kRopeClimbSpeed = 1.5f;
+constexpr f32 kGroundOverSpeedDragAt60Hz = 0.8f;
+constexpr f32 kAirOverSpeedDragAt60Hz = 0.97f;
 constexpr f32 kGravityRise = -30.0f;
 constexpr f32 kGravityFall = -50.0f;
 constexpr f32 kTerminalSpeed = -25.0f;
@@ -192,21 +195,15 @@ static bool TryGrabRope(PlayerController &script, const GameInput &input, float2
 
 	const float2 bodyPos = pos + 0.5f * size;
 	const f32 radius = 0.5f;
-	if (!FindRopeNode(bodyPos, radius, script.ropeId, script.ropeNode)) {
+	if (!FindRopePoint(bodyPos, radius, script.ropeId, script.ropeDistance)) {
 		return false;
 	}
 
-	SetRopeNodeInvMass(script.ropeId, script.ropeNode, kPlayerRopeInvMass);
-	const float2 nodeVelocity = GetRopeNodeVelocity(script.ropeId, script.ropeNode);
-	AddRopeNodeAcceleration(script.ropeId, script.ropeNode, (script.speed - nodeVelocity) / GetDeltaSeconds());
+	const float2 ropeVelocity = GetRopeVelocity(script.ropeId, script.ropeDistance);
+	HoldRope(script.ropeId, script.ropeDistance, kPlayerRopeInvMass, (script.speed - ropeVelocity) / GetDeltaSeconds());
 
 	script.speed = {};
 	return true;
-}
-
-static void ReleaseRope(PlayerController &script)
-{
-	SetRopeNodeInvMass(script.ropeId, script.ropeNode, 1.0f);
 }
 
 static bool TryGrabLadder(PlayerController &script, const GameInput &input, float2 pos, float2 size)
@@ -263,7 +260,7 @@ static bool TryDropThrough(PlayerController &script, float2 &pos, float2 crawlSi
 	return true;
 }
 
-static void MoveHorizontal(PlayerController &script, const GameInput &input, float2 &pos, float2 size, f32 maxSpeed)
+static void MoveHorizontal(PlayerController &script, const GameInput &input, float2 &pos, float2 size, f32 maxSpeed, f32 overSpeedDragAt60Hz)
 {
 	const f32 deltaSeconds = SIMULATE_SECONDS;
 	const f32 accel = script.accel;
@@ -273,16 +270,22 @@ static void MoveHorizontal(PlayerController &script, const GameInput &input, flo
 
 	// X ///////////////////////////////////////////////////////////
 
-	if ((direction < 0.0f && speed.x > 0.0f) || (direction > 0.0f && speed.x < 0.0f) || !direction )
+	if (Abs(speed.x) > maxSpeed)
+	{
+		const f32 excess = (Abs(speed.x) - maxSpeed) * Pow(overSpeedDragAt60Hz, deltaSeconds * 60.0f);
+		speed.x = (speed.x > 0.0f ? 1.0f : -1.0f) * (maxSpeed + excess);
+	}
+	else if ((direction < 0.0f && speed.x > 0.0f) || (direction > 0.0f && speed.x < 0.0f) || !direction )
 	{
 		// Retune of the old per-frame 0.8 factor, kept identical at 60Hz but framerate independent
 		constexpr f32 kFrictionAt60Hz = 0.8f;
 		speed.x *= Pow(kFrictionAt60Hz, deltaSeconds * 60.0f);
 	}
 
+	const f32 speedLimit = Max(maxSpeed, Abs(speed.x));
 	speed.x = speed.x + direction * accel * deltaSeconds;
 
-	speed.x = Clamp(speed.x, -maxSpeed, maxSpeed);
+	speed.x = Clamp(speed.x, -speedLimit, speedLimit);
 
 	// Only without input: the first accelerating step advances less than the epsilon,
 	// so the player could never start moving.
@@ -380,7 +383,7 @@ static PlayerState SimulateWalking(PlayerController &script, const GameInput &in
 
 	const float2 prevPos = pos;
 
-	MoveHorizontal(script, input, pos, size, kRunSpeed);
+	MoveHorizontal(script, input, pos, size, kRunSpeed, kGroundOverSpeedDragAt60Hz);
 	MoveVertical(script, pos, size);
 	const Contacts contacts = ApplyColliders(script, prevPos, pos, size, screenBottom);
 	return contacts.ground ? PlayerGrounded : PlayerAirborne;
@@ -403,7 +406,7 @@ static PlayerState SimulateAirborne(PlayerController &script, const GameInput &i
 		StartJump(script);
 	}
 
-	MoveHorizontal(script, input, pos, size, kRunSpeed);
+	MoveHorizontal(script, input, pos, size, kRunSpeed, kAirOverSpeedDragAt60Hz);
 
 	if (script.speed.y > 0 && !input.jump.pressed) {
 		script.speed.y *= kJumpCutMultiplier;
@@ -475,7 +478,7 @@ static PlayerState SimulateCrawling(PlayerController &script, const GameInput &i
 
 	const float2 prevPos = pos;
 
-	MoveHorizontal(script, input, pos, crawlSize, kCrawlSpeed);
+	MoveHorizontal(script, input, pos, crawlSize, kCrawlSpeed, kGroundOverSpeedDragAt60Hz);
 	MoveVertical(script, pos, crawlSize);
 	const Contacts contacts = ApplyColliders(script, prevPos, pos, crawlSize, screenBottom);
 	if (!contacts.ground && !IsColliderInBox(pos, standSize, COLLIDER_SOLID)) {
@@ -526,30 +529,32 @@ static PlayerState SimulateStandingUp(PlayerController &script, const GameInput 
 static PlayerState SimulateSwinging(PlayerController &script, const GameInput &input, float2 &pos, float2 size)
 {
 	const Entity *rope = TryGetEntity(script.ropeId);
-	if (!rope) {
+	if (!rope || rope->activity != Activity_Active) {
 		return PlayerAirborne;
 	}
-	if (rope->activity != Activity_Active) {
-		ReleaseRope(script);
-		return PlayerAirborne;
-	}
+
+	const float2 ropeVelocity = GetRopeVelocity(script.ropeId, script.ropeDistance);
 
 	if (input.jump.press && input.move.y < -0.5f) {
 		script.secondsSinceJumpPress = kJumpBufferSeconds;
 		script.secondsSinceGrounded = kJumpCoyoteSeconds;
-		ReleaseRope(script);
+		script.speed = ropeVelocity;
 		return PlayerAirborne;
 	}
 
 	if (input.jump.press) {
 		StartJump(script);
-		ReleaseRope(script);
+		script.speed.x = ropeVelocity.x;
+		script.speed.y = Max(ropeVelocity.y, kJumpSpeed);
 		return PlayerAirborne;
 	}
 
-	AddRopeNodeAcceleration(script.ropeId, script.ropeNode, float2{input.move.x * kSwingAccel, 0.0f});
+	const f32 climb = -input.move.y * kRopeClimbSpeed * GetDeltaSeconds();
+	script.ropeDistance = Clamp(script.ropeDistance + climb, GetRopeSegmentLength(script.ropeId), GetRopeLength(script.ropeId));
 
-	pos = GetRopeNodePosition(script.ropeId, script.ropeNode) - 0.5f * size;
+	HoldRope(script.ropeId, script.ropeDistance, kPlayerRopeInvMass, float2{input.move.x * kSwingAccel, 0.0f});
+
+	pos = GetRopePoint(script.ropeId, script.ropeDistance) - 0.5f * size;
 
 	return PlayerSwinging;
 }

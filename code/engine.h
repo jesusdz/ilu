@@ -1002,7 +1002,11 @@ struct RopeComponent
 	float2 nodes[MAX_ROPE_NODES];
 	float2 prevNodes[MAX_ROPE_NODES]; // Verlet velocity, and the render interpolation start
 	f32 invMasses[MAX_ROPE_NODES];
-	float2 accelerations[MAX_ROPE_NODES]; // Pushed by scripts, applied and cleared by the next SimulateRopes
+
+	bool gripped; // Set by HoldRope for every step the rope is held, used and cleared by the next SimulateRopes
+	f32 gripDistance;
+	f32 gripInvMass;
+	float2 gripAcceleration;
 };
 
 ////////////////////////////////////////////////////////////////////////
