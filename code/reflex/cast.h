@@ -670,6 +670,10 @@ struct CParser
 	bool hasErrors;
 	bool hasFinished;
 
+	bool hasFailedMember;
+	cast_u32 failedMemberToken;
+	cast_u32 failedMemberStopToken;
+
 	CIdentifierList *identifiers;
 };
 
@@ -1675,6 +1679,14 @@ static CastStructDeclarationList *Cast_ParseStructDeclarationList( CParser &pars
 		}
 	}
 	while ( structDeclaration );
+
+	// A failed member backtracks out of the whole struct, so where it failed is only known here
+	if ( !parser.hasFailedMember && !CParser_IsNextToken(parser, TOKEN_RIGHT_BRACE) )
+	{
+		parser.hasFailedMember = true;
+		parser.failedMemberToken = parser.nextToken;
+		parser.failedMemberStopToken = parser.lastToken;
+	}
 	return firstDeclarationList;
 }
 
@@ -2238,6 +2250,7 @@ static CastTranslationUnit *Cast_ParseTranslationUnit( CParser &parser, CTokenLi
 	CastTranslationUnit *previousTranslationUnit = NULL;
 	while ( !CParser_HasFinished(parser) )
 	{
+		parser.hasFailedMember = false;
 		CastExternalDeclaration *externalDeclaration = Cast_ParseExternalDeclaration(parser, tokenList);
 		if ( externalDeclaration )
 		{
@@ -2268,7 +2281,17 @@ static CastTranslationUnit *Cast_ParseTranslationUnit( CParser &parser, CTokenLi
 			if ( isTagged || !CParser_SkipExternalDeclaration(parser) )
 			{
 				CToken lastToken = CParser_GetLastToken(parser);
-				Cast_SetError("Invalid grammar between lines: %u-%u\n", token.line, lastToken.line);
+				if ( parser.hasFailedMember )
+				{
+					const CToken &memberToken = parser.tokenList->tokens[parser.failedMemberToken];
+					const CToken &stopToken = parser.tokenList->tokens[parser.failedMemberStopToken];
+					Cast_SetError("Invalid grammar between lines: %u-%u. Cannot parse the struct member at line %u, stopped at <%.*s>\n",
+						token.line, lastToken.line, memberToken.line, (int)stopToken.lexeme.size, stopToken.lexeme.str);
+				}
+				else
+				{
+					Cast_SetError("Invalid grammar between lines: %u-%u\n", token.line, lastToken.line);
+				}
 				firstTranslationUnit = NULL;
 				break;
 			}
