@@ -2106,7 +2106,7 @@ bool InitializeGraphics(Engine &engine, Arena &globalArena)
 			.name = "GlobalBindGroup",
 			.counts = {
 				.uniformBufferCount = MAX_FRAMES_IN_FLIGHT,
-				.storageBufferCount = MAX_FRAMES_IN_FLIGHT * 5,
+				.storageBufferCount = MAX_FRAMES_IN_FLIGHT * 6,
 				.textureCount = 1000,
 				.samplerCount = MAX_FRAMES_IN_FLIGHT * 5,
 				.groupCount = MAX_FRAMES_IN_FLIGHT,
