@@ -150,7 +150,7 @@ constexpr f32 kGravityRise = -30.0f;
 constexpr f32 kGravityFall = -50.0f;
 constexpr f32 kTerminalSpeed = -25.0f;
 constexpr f32 kSpeedEpsilon = 0.2f;
-constexpr f32 kMoveDownOffset = 0.8f;
+constexpr f32 kMoveDownOffset = 0.5f;
 
 REFLEX()
 void Start(PlayerController &script)
@@ -161,6 +161,14 @@ void Start(PlayerController &script)
 	script.secondsSinceJump = 99.9f;
 	script.secondsSinceJumpPress = 99.9f;
 	script.secondsSinceGrounded = 99.9f;
+}
+
+static void MoveWithoutInterpolation(float2 &pos, float2 offset)
+{
+	pos += offset;
+	Entity &self = GetSelf();
+	self.prevPosition.x += offset.x;
+	self.prevPosition.y += offset.y;
 }
 
 static bool IsOnPlatform(float2 pos, float2 size)
@@ -181,6 +189,46 @@ static bool TryGrabLadder(PlayerController &script, const GameInput &input, floa
 	}
 
 	script.speed = {};
+	return true;
+}
+
+static bool TryJump(PlayerController &script)
+{
+	const bool willJump = script.secondsSinceJump > kJumpCooldownSeconds && script.secondsSinceGrounded < kJumpCoyoteSeconds && script.secondsSinceJumpPress < kJumpBufferSeconds;
+	if ( willJump ) {
+		script.secondsSinceJumpPress = kJumpBufferSeconds;
+	}
+	return willJump;
+}
+
+static void StartJump(PlayerController &script)
+{
+	script.secondsSinceJump = 0.0f;
+	script.secondsSinceGrounded = kJumpCoyoteSeconds;
+	script.speed.y = kJumpSpeed;
+	PlayAudioClip(script.sndJump);
+}
+
+static bool TryDropThrough(PlayerController &script, float2 &pos, float2 crawlSize, bool canStand, PlayerState &nextState)
+{
+	if (!TryJump(script) || !IsOnPlatform(pos, crawlSize)) {
+		return false;
+	}
+
+	const u32 below = GetColliderAtWorldPos(float2{pos.x + 0.5f * crawlSize.x, pos.y - 0.1f});
+	if (below == COLLIDER_LADDER) {
+		if (!canStand) {
+			return false;
+		}
+		script.speed = {};
+		MoveWithoutInterpolation(pos, float2{0.0f, -kMoveDownOffset});
+		nextState = PlayerClimbing;
+		return true;
+	}
+
+	MoveWithoutInterpolation(pos, float2{0.0f, -kMoveDownOffset});
+	script.secondsSinceGrounded = kJumpCoyoteSeconds;
+	nextState = PlayerAirborne;
 	return true;
 }
 
@@ -232,20 +280,27 @@ static void MoveVertical(PlayerController &script, float2 &pos, float2 size)
 
 }
 
-static PlayerState ApplyColliders(PlayerController &script, float2 prevPos, float2 &pos, float2 size, f32 screenBottom)
+struct Contacts
+{
+	bool ground;
+	bool ceiling;
+};
+
+static Contacts ApplyColliders(PlayerController &script, float2 prevPos, float2 &pos, float2 size, f32 screenBottom)
 {
 	float2 &speed = script.speed;
 
 	// Only landing on a surface grounds the player, hitting a ceiling does not
-	PlayerState state = PlayerAirborne;
+	Contacts contacts = {};
 	const f32 prevY = prevPos.y;
 
 	if (IsColliderInBox(pos, size, COLLIDER_SOLID)) {
 		if (prevY < pos.y) {
 			pos.y = prevY;
+			contacts.ceiling = true;
 		} else {
 			pos.y = Floor(prevY);
-			state = PlayerGrounded;
+			contacts.ground = true;
 		}
 		speed.y = 0.0f;
 	}
@@ -260,7 +315,7 @@ static PlayerState ApplyColliders(PlayerController &script, float2 prevPos, floa
 			if (prevY > pos.y) {
 				pos.y = Floor(prevY);
 				speed.y = 0.0f;
-				state = PlayerGrounded;
+				contacts.ground = true;
 			}
 		}
 	}
@@ -268,19 +323,10 @@ static PlayerState ApplyColliders(PlayerController &script, float2 prevPos, floa
 	if (pos.y < screenBottom) {
 		pos.y = screenBottom;
 		speed.y = 0;
-		state = PlayerGrounded;
+		contacts.ground = true;
 	}
 
-	return state;
-}
-
-static bool TryJump(PlayerController &script)
-{
-	const bool willJump = script.secondsSinceJump > kJumpCooldownSeconds && script.secondsSinceGrounded < kJumpCoyoteSeconds && script.secondsSinceJumpPress < kJumpBufferSeconds;
-	if ( willJump ) {
-		script.secondsSinceJumpPress = kJumpBufferSeconds;
-	}
-	return willJump;
+	return contacts;
 }
 
 static PlayerState SimulateWalking(PlayerController &script, const GameInput &input, float2 &pos, float2 size, f32 screenBottom)
@@ -298,17 +344,15 @@ static PlayerState SimulateWalking(PlayerController &script, const GameInput &in
 
 	// Grounded state comes from last frame's collision resolution, before this frame moves the player
 	if (TryJump(script)) {
-		script.secondsSinceJump = 0.0f;
-		script.secondsSinceGrounded = kJumpCoyoteSeconds;
-		script.speed.y = kJumpSpeed;
-		PlayAudioClip(script.sndJump);
+		StartJump(script);
 	}
 
 	const float2 prevPos = pos;
 
 	MoveHorizontal(script, input, pos, size, kRunSpeed);
 	MoveVertical(script, pos, size);
-	return ApplyColliders(script, prevPos, pos, size, screenBottom);
+	const Contacts contacts = ApplyColliders(script, prevPos, pos, size, screenBottom);
+	return contacts.ground ? PlayerGrounded : PlayerAirborne;
 }
 
 static PlayerState SimulateAirborne(PlayerController &script, const GameInput &input, float2 &pos, float2 size, f32 screenBottom)
@@ -319,11 +363,9 @@ static PlayerState SimulateAirborne(PlayerController &script, const GameInput &i
 		return PlayerClimbing;
 	}
 
+	// Coyote jump
 	if (TryJump(script)) {
-		script.secondsSinceJump = 0.0f;
-		script.secondsSinceGrounded = kJumpCoyoteSeconds;
-		script.speed.y = kJumpSpeed;
-		PlayAudioClip(script.sndJump);
+		StartJump(script);
 	}
 
 	MoveHorizontal(script, input, pos, size, kRunSpeed);
@@ -333,14 +375,20 @@ static PlayerState SimulateAirborne(PlayerController &script, const GameInput &i
 	}
 
 	MoveVertical(script, pos, size);
-	return ApplyColliders(script, prevPos, pos, size, screenBottom);
+	const Contacts contacts = ApplyColliders(script, prevPos, pos, size, screenBottom);
+	return contacts.ground ? PlayerGrounded : PlayerAirborne;
 }
 
 static PlayerState SimulateClimbing(PlayerController &script, const GameInput &input, float2 &pos, float2 size)
 {
+	if (input.jump.press && input.move.y < -0.5f) {
+		script.secondsSinceJumpPress = kJumpBufferSeconds;
+		script.secondsSinceGrounded = kJumpCoyoteSeconds;
+		return PlayerAirborne;
+	}
+
 	if (input.jump.press) {
-		script.speed.y = kJumpSpeed;
-		PlayAudioClip(script.sndJump);
+		StartJump(script);
 		return PlayerAirborne;
 	}
 
@@ -385,27 +433,17 @@ static PlayerState SimulateCrawling(PlayerController &script, const GameInput &i
 		return PlayerStandingUp;
 	}
 
-	if (TryJump(script)) {
-		if (IsOnPlatform(pos, crawlSize)) {
-			const u32 below = GetColliderAtWorldPos(float2{pos.x + 0.5f * crawlSize.x, pos.y - 0.1f});
-			if (below == COLLIDER_LADDER) {
-				if (canStand) {
-					script.speed = {};
-					pos.y -= kMoveDownOffset;
-					return PlayerClimbing;
-				}
-			} else {
-				pos.y -= kMoveDownOffset;
-			}
-		}
+	PlayerState dropState;
+	if (TryDropThrough(script, pos, crawlSize, canStand, dropState)) {
+		return dropState;
 	}
 
 	const float2 prevPos = pos;
 
 	MoveHorizontal(script, input, pos, crawlSize, kCrawlSpeed);
 	MoveVertical(script, pos, crawlSize);
-	PlayerState state = ApplyColliders(script, prevPos, pos, crawlSize, screenBottom);
-	if (state != PlayerGrounded && !IsColliderInBox(pos, standSize, COLLIDER_SOLID)) {
+	const Contacts contacts = ApplyColliders(script, prevPos, pos, crawlSize, screenBottom);
+	if (!contacts.ground && !IsColliderInBox(pos, standSize, COLLIDER_SOLID)) {
 		return PlayerAirborne;
 	}
 	return PlayerCrawling;
@@ -422,25 +460,14 @@ static PlayerState SimulateCrouching(PlayerController &script, const GameInput &
 		return PlayerStandingUp;
 	}
 
-	if (TryJump(script)) {
-		if (IsOnPlatform(pos, crawlSize)) {
-			const u32 below = GetColliderAtWorldPos(float2{pos.x + 0.5f * crawlSize.x, pos.y - 0.1f});
-			if (below == COLLIDER_LADDER) {
-				if (canStand) {
-					script.speed = {};
-					pos.y -= kMoveDownOffset;
-					return PlayerClimbing;
-				}
-			} else {
-				pos.y -= kMoveDownOffset;
-				return PlayerAirborne;
-			}
-		}
+	PlayerState dropState;
+	if (TryDropThrough(script, pos, crawlSize, canStand, dropState)) {
+		return dropState;
 	}
 
 	const float2 prevPos = pos;
 	MoveVertical(script, pos, crawlSize);
-	if (ApplyColliders(script, prevPos, pos, crawlSize, screenBottom) != PlayerGrounded) {
+	if (!ApplyColliders(script, prevPos, pos, crawlSize, screenBottom).ground) {
 		return IsColliderInBox(pos, standSize, COLLIDER_SOLID) ? PlayerCrawling : PlayerAirborne;
 	}
 
@@ -542,7 +569,7 @@ void Simulate(PlayerController &script)
 	}
 	else
 	{
-		if ( speed.y >= 0.0f ) {
+		if ( speed.y > 0.0f ) {
 			sprite.spriteId = script.sprPlayerJump;
 		} else {
 			sprite.spriteId = script.sprPlayerFall;
