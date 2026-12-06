@@ -1001,6 +1001,8 @@ struct RopeComponent
 	u32 nodeCount;
 	float2 nodes[MAX_ROPE_NODES];
 	float2 prevNodes[MAX_ROPE_NODES]; // Verlet velocity, and the render interpolation start
+	f32 invMasses[MAX_ROPE_NODES];
+	float2 accelerations[MAX_ROPE_NODES]; // Pushed by scripts, applied and cleared by the next SimulateRopes
 };
 
 ////////////////////////////////////////////////////////////////////////

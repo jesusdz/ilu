@@ -150,6 +150,8 @@ constexpr f32 kCrawlSpeed = 1.0f;
 constexpr f32 kCrawlHeight = 0.9f;
 constexpr f32 kCrouchSeconds = 0.2f;
 constexpr f32 kStandUpSeconds = 0.2f;
+constexpr f32 kSwingAccel = 15.0f;
+constexpr f32 kPlayerRopeInvMass = 0.01f;
 constexpr f32 kGravityRise = -30.0f;
 constexpr f32 kGravityFall = -50.0f;
 constexpr f32 kTerminalSpeed = -25.0f;
@@ -194,8 +196,17 @@ static bool TryGrabRope(PlayerController &script, const GameInput &input, float2
 		return false;
 	}
 
+	SetRopeNodeInvMass(script.ropeId, script.ropeNode, kPlayerRopeInvMass);
+	const float2 nodeVelocity = GetRopeNodeVelocity(script.ropeId, script.ropeNode);
+	AddRopeNodeAcceleration(script.ropeId, script.ropeNode, (script.speed - nodeVelocity) / GetDeltaSeconds());
+
 	script.speed = {};
 	return true;
+}
+
+static void ReleaseRope(PlayerController &script)
+{
+	SetRopeNodeInvMass(script.ropeId, script.ropeNode, 1.0f);
 }
 
 static bool TryGrabLadder(PlayerController &script, const GameInput &input, float2 pos, float2 size)
@@ -514,16 +525,29 @@ static PlayerState SimulateStandingUp(PlayerController &script, const GameInput 
 
 static PlayerState SimulateSwinging(PlayerController &script, const GameInput &input, float2 &pos, float2 size)
 {
+	const Entity *rope = TryGetEntity(script.ropeId);
+	if (!rope) {
+		return PlayerAirborne;
+	}
+	if (rope->activity != Activity_Active) {
+		ReleaseRope(script);
+		return PlayerAirborne;
+	}
+
 	if (input.jump.press && input.move.y < -0.5f) {
 		script.secondsSinceJumpPress = kJumpBufferSeconds;
 		script.secondsSinceGrounded = kJumpCoyoteSeconds;
+		ReleaseRope(script);
 		return PlayerAirborne;
 	}
 
 	if (input.jump.press) {
 		StartJump(script);
+		ReleaseRope(script);
 		return PlayerAirborne;
 	}
+
+	AddRopeNodeAcceleration(script.ropeId, script.ropeNode, float2{input.move.x * kSwingAccel, 0.0f});
 
 	pos = GetRopeNodePosition(script.ropeId, script.ropeNode) - 0.5f * size;
 

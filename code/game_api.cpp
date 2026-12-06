@@ -104,6 +104,31 @@ float2 GetRopeNodePosition(ID ropeId, u32 node)
 }
 
 GAME_API
+float2 GetRopeNodeVelocity(ID ropeId, u32 node)
+{
+	const Scene &scene = GetEngine().scene;
+	const RopeComponent &rope = *(const RopeComponent*)GetComponentSlot(scene, ropeId, ComponentType_Rope);
+	ASSERT( node < rope.nodeCount );
+	return (1.0f / SIMULATE_SECONDS) * (rope.nodes[node] - rope.prevNodes[node]);
+}
+
+GAME_API
+void SetRopeNodeInvMass(ID ropeId, u32 node, f32 invMass)
+{
+	RopeComponent &rope = *(RopeComponent*)GetComponentSlot(GetEngine().scene, ropeId, ComponentType_Rope);
+	ASSERT( node > 0 && node < rope.nodeCount );
+	rope.invMasses[node] = invMass;
+}
+
+GAME_API
+void AddRopeNodeAcceleration(ID ropeId, u32 node, float2 acceleration)
+{
+	RopeComponent &rope = *(RopeComponent*)GetComponentSlot(GetEngine().scene, ropeId, ComponentType_Rope);
+	ASSERT( node > 0 && node < rope.nodeCount );
+	rope.accelerations[node] = rope.accelerations[node] + acceleration;
+}
+
+GAME_API
 f32 GetScenePixelsPerMeter()
 {
 	return GetEngine().gfx.renderTargets.scenePixelsPerMeter;

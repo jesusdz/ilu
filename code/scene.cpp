@@ -563,6 +563,8 @@ void ResetRopes(Scene &scene)
 		{
 			rope.nodes[k] = anchor - float2{ 0.0f, k * rope.segmentLength };
 			rope.prevNodes[k] = rope.nodes[k];
+			rope.invMasses[k] = ( k == 0 ) ? 0.0f : 1.0f;
+			rope.accelerations[k] = {};
 		}
 	}
 }
@@ -570,7 +572,7 @@ void ResetRopes(Scene &scene)
 void SimulateRopes(Scene &scene, f32 deltaSeconds)
 {
 	constexpr f32 kDampingAt60Hz = 0.99f;
-	constexpr float2 a = float2{0.0f, -9.8f};
+	constexpr float2 gravity = float2{0.0f, -9.8f};
 	constexpr u32 kIterations = 5;
 	const f32 dt2 = deltaSeconds * deltaSeconds;
 	const f32 damping = Pow(kDampingAt60Hz, deltaSeconds * 60.0f);
@@ -582,15 +584,24 @@ void SimulateRopes(Scene &scene, f32 deltaSeconds)
 		const Entity &entity = GetEntity(rope.entityId);
 		if ( entity.activity != Activity_Active ) { continue; }
 
+		rope.accelerations[0] = {};
 		rope.prevNodes[0] = entity.prevPosition.xy;
 		rope.nodes[0] = entity.position.xy;
 
 		// Motion pass
 		for (u32 n = 1; n < rope.nodeCount; ++n)
 		{
-			const float2 x = rope.nodes[n] + damping * (rope.nodes[n] - rope.prevNodes[n]) + a * dt2;
+			if ( rope.invMasses[n] == 0.0f ) { continue; }
+			const float2 accel = gravity + rope.accelerations[n];
+			const float2 x = rope.nodes[n] + damping * (rope.nodes[n] - rope.prevNodes[n]) + accel * dt2;
 			rope.prevNodes[n] = rope.nodes[n];
 			rope.nodes[n] = x;
+		}
+
+		// Clear accelerations
+		for (u32 n = 1; n < rope.nodeCount; ++n)
+		{
+			rope.accelerations[n] = {};
 		}
 
 		// Constraint pass
@@ -600,17 +611,14 @@ void SimulateRopes(Scene &scene, f32 deltaSeconds)
 			{
 				const float2 delta = rope.nodes[s+1] - rope.nodes[s];
 				const f32 d = Length(delta);
-				if ( d > 0.0f )
+				const f32 w1 = rope.invMasses[s];
+				const f32 w2 = rope.invMasses[s+1];
+				if ( d > 0.0f && w1 + w2 > 0.0f )
 				{
 					const f32 err = d - rope.segmentLength;
-					const float2 correction = (0.5f * err / d) * delta;
-
-					if (s == 0) {
-						rope.nodes[s+1] -= 2.0f * correction;
-					} else {
-						rope.nodes[s] += correction;
-						rope.nodes[s+1] -= correction;
-					}
+					const f32 scale = err / (d * (w1 + w2));
+					rope.nodes[s] += (w1 * scale) * delta;
+					rope.nodes[s+1] -= (w2 * scale) * delta;
 				}
 			}
 		}
@@ -618,6 +626,7 @@ void SimulateRopes(Scene &scene, f32 deltaSeconds)
 		// Inextensibility pass
 		for (u32 n = 1; n < rope.nodeCount; ++n) // segments
 		{
+			if ( rope.invMasses[n] == 0.0f ) { continue; }
 			const float2 delta = rope.nodes[n] - rope.nodes[n-1];
 			const f32 d = Length(delta);
 			if ( d > 0.0f )
