@@ -272,7 +272,8 @@ static void MoveHorizontal(PlayerController &script, const GameInput &input, flo
 
 	if (Abs(speed.x) > maxSpeed)
 	{
-		const f32 excess = (Abs(speed.x) - maxSpeed) * Pow(overSpeedDragAt60Hz, deltaSeconds * 60.0f);
+		f32 excess = (Abs(speed.x) - maxSpeed) * Pow(overSpeedDragAt60Hz, deltaSeconds * 60.0f);
+		if ( excess < kSpeedEpsilon ) { excess = 0.0f; }
 		speed.x = (speed.x > 0.0f ? 1.0f : -1.0f) * (maxSpeed + excess);
 	}
 	else if ((direction < 0.0f && speed.x > 0.0f) || (direction > 0.0f && speed.x < 0.0f) || !direction )
@@ -373,6 +374,7 @@ static PlayerState SimulateWalking(PlayerController &script, const GameInput &in
 
 	if (input.move.y < -0.5f) {
 		script.secondsCrouching = 0.0f;
+		script.speed.x = 0.0f;
 		return PlayerCrouching;
 	}
 
