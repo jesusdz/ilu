@@ -562,6 +562,7 @@ struct UI
 	bool toolBarBegan;
 	UIWindow *activeMenu;
 	UIVertex *activeMenuVertexPtr;
+	UIID contextMenuId;
 
 	UIDragAndDrop dragAndDrop;
 
@@ -2315,12 +2316,13 @@ void UI_Combo(UI &ui, const char *text, const char **items, u32 itemCount, u32 *
 			panelSize.y += itemHeight;
 		}
 
-		UIWindow &comboPanel = UI_FindOrCreateWindow(ui, comboId, "$combo");
+		const UIID comboWindowId = HashStringFNV("$combo", 1);
+		UIWindow &comboPanel = UI_FindOrCreateWindow(ui, comboWindowId, "$combo");
 		UI_RaiseWindow(ui, comboPanel);
 		comboPanel.size = panelSize;
 		UI_PositionWindow(comboPanel, panelPos);
 
-		UI_BeginWindow(ui, comboId, UIWindowFlag_Border);
+		UI_BeginWindow(ui, comboWindowId, UIWindowFlag_Border);
 
 		float2 itemPos = panelPos + ui.style.borderSize;
 		const f32 itemWidth = panelSize.x - 2.0f*ui.style.borderSize.x;
@@ -4127,6 +4129,26 @@ void UI_EndToolBar(UI &ui)
 	UI_EndWindow(ui);
 }
 
+static bool UI_ShowMenuWindow(UI &ui, UIWindow &window, bool showMenu)
+{
+	window.wasMenuOpen = showMenu;
+	if ( showMenu )
+	{
+		UI_BeginWindow(ui, window.id, UIWindowFlag_None);
+		UI_RaiseWindow(ui, window);
+
+		// Add the rectangle background, save its vertices to modify the size later.
+		// UI_AddRectangle can emit nothing (scissor culled, or the vertex buffer is
+		// full), so only keep the pointer if the 6 vertices were really written.
+		UIVertex *rectVertexPtr = ui.vertexPtr;
+		const float2 tempSize = {0, 0};
+		UI_AddRectangle(ui, window.pos, tempSize );
+		ui.activeMenuVertexPtr = ui.vertexPtr == rectVertexPtr + 6 ? rectVertexPtr : nullptr;
+	}
+
+	return showMenu;
+}
+
 bool UI_BeginMenu(UI &ui, const char *name, bool *isOpen = nullptr)
 {
 	const UIID windowId = UI_MakeID(ui, name);
@@ -4187,21 +4209,7 @@ bool UI_BeginMenu(UI &ui, const char *name, bool *isOpen = nullptr)
 		}
 	}
 
-	const bool showMenu = ui.activeMenu == &window;
-	window.wasMenuOpen = showMenu;
-	if ( showMenu )
-	{
-		UI_BeginWindow(ui, windowId, UIWindowFlag_None);
-		UI_RaiseWindow(ui, window);
-
-		// Add the rectangle background, save its vertices to modify the size later.
-		// UI_AddRectangle can emit nothing (scissor culled, or the vertex buffer is
-		// full), so only keep the pointer if the 6 vertices were really written.
-		UIVertex *rectVertexPtr = ui.vertexPtr;
-		const float2 tempSize = {0, 0};
-		UI_AddRectangle(ui, window.pos, tempSize );
-		ui.activeMenuVertexPtr = ui.vertexPtr == rectVertexPtr + 6 ? rectVertexPtr : nullptr;
-	}
+	const bool showMenu = UI_ShowMenuWindow(ui, window, ui.activeMenu == &window);
 
 	if ( isOpen ) {
 		*isOpen = showMenu;
@@ -4232,20 +4240,41 @@ void UI_EndMenu(UI &ui)
 	UI_EndWindow(ui);
 }
 
-bool UI_BeginContextMenu(UI &ui, const char *name, bool *isOpen = nullptr)
+bool UI_BeginContextMenu(UI &ui, const char *name)
 {
-	const UIID windowId = UI_MakeID(ui, name);
-	UIWindow &window = UI_FindOrCreateWindow(ui, windowId, name);
+	const UIID menuId = UI_MakeID(ui, name);
+	const bool opening = UI_IsMousePress(ui, MOUSE_BUTTON_RIGHT) && UI_MouseInArea(ui, ui.lastWidgetPos, ui.lastWidgetSize);
+	if ( !opening && ui.contextMenuId != menuId ) {
+		return false;
+	}
 
-	if (UI_IsMousePress(ui, MOUSE_BUTTON_RIGHT) && UI_MouseInArea(ui, ui.lastWidgetPos, ui.lastWidgetSize))
+	const UIID windowId = HashStringFNV("$contextmenu", 1);
+	UIWindow &window = UI_FindOrCreateWindow(ui, windowId, "$contextmenu");
+
+	if ( opening )
 	{
+		ui.contextMenuId = menuId;
 		ui.activeMenu = &window;
 		window.wasMenuOpen = false;
 		const float2 pos = Float2(ui.input.lastMouseClickPos);
 		UI_SetNextWindowDisplacement(ui, pos);
 	}
+	else if ( UI_IsMousePress(ui, MOUSE_BUTTON_RIGHT) )
+	{
+		if ( ui.activeMenu == &window ) {
+			ui.activeMenu = nullptr;
+		}
+	}
+	else if ( window.wasMenuOpen )
+	{
+		ui.nextWindow.setMask &= ~UINextWindow_Displacement;
+	}
 
-	return UI_BeginMenu(ui, name, isOpen);
+	const bool showMenu = UI_ShowMenuWindow(ui, window, ui.activeMenu == &window);
+	if ( !showMenu ) {
+		ui.contextMenuId = 0;
+	}
+	return showMenu;
 }
 
 void UI_EndContextMenu(UI &ui)
