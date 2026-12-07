@@ -1330,6 +1330,7 @@ static void EditorUpdateUI_SpriteSheet()
 			if ( UI_Image(ui, texture.image, float2{32, 32}, flags) )
 			{
 				sheet.textureId = textureId;
+				sheet.view.scroll = {};
 			}
 		}
 		UI_EndLayout(ui);
@@ -1356,62 +1357,26 @@ static void EditorUpdateUI_SpriteSheet()
 
 			// One cell is the smallest region that can be picked: sprite offsets snap to
 			// it and sprite sizes are whole multiples of it
-			static const char *gridSizes[] = { "16", "32", "64" };
+			static const char *gridSizes[] = { "1", "2", "4", "8", "16", "32", "64" };
+			static const u32 gridValues[] = { 1, 2, 4, 8, 16, 32, 64 };
 
-			static u32 gridEnum = 0;
+			static u32 gridEnum = 4;
 			UI_Combo(ui, "Grid size", gridSizes, ARRAY_COUNT(gridSizes), &gridEnum);
-			const u32 grid =
-				gridEnum == 0 ? 16 :
-				gridEnum == 1 ? 32 :
-				64;
+			const u32 grid = gridValues[gridEnum];
 
-			constexpr f32 maxPreviewHeight = 320.0f;
+			static const char *zoomNames[] = { "1x", "2x", "4x", "8x" };
+			static const f32 zoomValues[] = { 1.0f, 2.0f, 4.0f, 8.0f };
 
-			const UIWindow &window = UI_GetCurrentWindow(ui);
-			const float2 textureSize = Float2(texture.size);
-			const float2 available = { UI_GetContainerSize(window).x, maxPreviewHeight };
-
-			const float2 imagePos = UI_GetCursorPos(ui);
-			const float2 imageSize = textureSize;
-
-			UI_Image(ui, texture.image, imageSize);
-
-			// Cell under the cursor, clamped so a whole cell always fits inside the
-			// texture and the sprite never samples past the edge of its sheet
-			const float2 maxLocal = Max(float2{0, 0}, textureSize - float2{(f32)grid, (f32)grid});
-			const float2 local = Min(Max(Float2(UI_MousePos(ui)) - imagePos, float2{0, 0}), maxLocal);
-			const uint2 cell = { AlignDown((u32)local.x, grid), AlignDown((u32)local.y, grid) };
+			u32 zoomEnum = 0;
+			while ( zoomEnum + 1 < ARRAY_COUNT(zoomValues) && zoomValues[zoomEnum] < sheet.view.zoom ) {
+				zoomEnum++;
+			}
+			UI_Combo(ui, "Zoom", zoomNames, ARRAY_COUNT(zoomNames), &zoomEnum);
+			sheet.view.zoom = zoomValues[zoomEnum];
 
 			static bool spritesheetDrag = false;
 			static uint2 spriteRelPos = {};
 			static uint2 spriteSize = {};
-			if (UI_LastWidgetPressed(ui)) {
-				// The offset is decided here and stays put for the rest of the drag
-				spritesheetDrag = true;
-				spriteRelPos = cell;
-			}
-			if (spritesheetDrag)
-			{
-				// Dragging only resizes, growing from the anchor cell towards the cursor
-				spriteSize = {
-					cell.x > spriteRelPos.x ? cell.x - spriteRelPos.x + grid : grid,
-					cell.y > spriteRelPos.y ? cell.y - spriteRelPos.y + grid : grid,
-				};
-
-				if (UI_IsMouseRelease(ui)) {
-					spritesheetDrag = false;
-				}
-			}
-
-			// The outline goes into a draw list of its own, pushed after UI_Image popped
-			// the one binding the texture. Sibling draw lists are drawn in push order,
-			// so this one lands on top of the image instead of under it.
-			const float2 spritePos = imagePos + Float2(spriteRelPos);
-			UI_PushDrawList(ui, ui.fontAtlas);
-			UI_PushColor(ui, ui.style.accentColor);
-			UI_AddBorder(ui, spritePos, Float2(spriteSize), 1);
-			UI_PopColor(ui);
-			UI_PopDrawList(ui);
 
 			if ( spriteSize.x > 0 && spriteSize.y > 0 )
 			{
@@ -1440,6 +1405,49 @@ static void EditorUpdateUI_SpriteSheet()
 					}
 				}
 			}
+
+			const UIWindow &window = UI_GetCurrentWindow(ui);
+			const float2 textureSize = Float2(texture.size);
+			const float2 cursorPos = UI_GetCursorPos(ui);
+			const float2 available = {
+				UI_GetContainerSize(window).x,
+				Max(window.containerPos.y + window.containerSize.y - cursorPos.y, 64.0f),
+			};
+
+			UI_ImageView(ui, texture.image, textureSize, available, sheet.view, UIWidgetFlag_Outline);
+
+			// Cell under the cursor, clamped so a whole cell always fits inside the
+			// texture and the sprite never samples past the edge of its sheet
+			const float2 maxLocal = Max(float2{0, 0}, textureSize - float2{(f32)grid, (f32)grid});
+			const float2 local = Min(Max(UI_ImageViewToImage(sheet.view, Float2(UI_MousePos(ui))), float2{0, 0}), maxLocal);
+			const uint2 cell = { AlignDown((u32)local.x, grid), AlignDown((u32)local.y, grid) };
+
+			if (UI_LastWidgetPressed(ui)) {
+				// The offset is decided here and stays put for the rest of the drag
+				spritesheetDrag = true;
+				spriteRelPos = cell;
+			}
+			if (spritesheetDrag)
+			{
+				// Dragging only resizes, growing from the anchor cell towards the cursor
+				spriteSize = {
+					cell.x > spriteRelPos.x ? cell.x - spriteRelPos.x + grid : grid,
+					cell.y > spriteRelPos.y ? cell.y - spriteRelPos.y + grid : grid,
+				};
+
+				if (UI_IsMouseRelease(ui)) {
+					spritesheetDrag = false;
+				}
+			}
+
+			// The outline goes into a draw list of its own, pushed after UI_Image popped
+			// the one binding the texture. Sibling draw lists are drawn in push order,
+			// so this one lands on top of the image instead of under it.
+			UI_PushImageViewDrawList(ui, sheet.view);
+			UI_PushColor(ui, ui.style.accentColor);
+			UI_AddBorder(ui, UI_ImageViewToScreen(sheet.view, Float2(spriteRelPos)), sheet.view.zoom * Float2(spriteSize), 1);
+			UI_PopColor(ui);
+			UI_PopDrawList(ui);
 		}
 	}
 	else

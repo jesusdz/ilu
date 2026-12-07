@@ -1795,6 +1795,8 @@ static void BuildBinEntityDesc(BinEntityDesc &d, const EntityDesc &desc, DataStr
 				d.components |= Component_Rope;
 				d.ropeSegmentCount = rope.segmentCount;
 				d.ropeSegmentLength = rope.segmentLength;
+				d.ropeSprite = rope.spriteId;
+				d.ropeSpritePerSegment = rope.spritePerSegment;
 				break;
 			}
 

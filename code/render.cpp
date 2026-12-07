@@ -37,7 +37,7 @@ static void DebugDrawAppendBatch(Graphics &gfx, Image image, u32 vertexCount)
 	batch.vertexCount = vertexCount;
 }
 
-static void DrawImage(Image image, float2 worldPos, float2 worldSize, float2 uvPos, float2 uvSize, float4 color)
+static void DrawImage(Image image, float2 uvPos, float2 uvSize, float2 worldPos, float2 worldSize, float4 color)
 {
 	Engine &engine = GetEngine();
 	Graphics &gfx = engine.gfx;
@@ -59,10 +59,10 @@ static void DrawImage(Image image, float2 worldPos, float2 worldSize, float2 uvP
 
 static void DrawImage(Image image, float2 worldPos, float2 worldSize, float4 color)
 {
-	DrawImage(image, worldPos, worldSize, {0, 0}, {1, 1}, color);
+	DrawImage(image, {0, 0}, {1, 1}, worldPos, worldSize, color);
 }
 
-static void DrawImage(Image image, float3 worldPos, float3 right, float3 up, float4 color)
+static void DrawImage(Image image, float2 uvPos, float2 uvSize, float3 worldPos, float3 right, float3 up, float4 color)
 {
 	Engine &engine = GetEngine();
 	Graphics &gfx = engine.gfx;
@@ -71,15 +71,22 @@ static void DrawImage(Image image, float3 worldPos, float3 right, float3 up, flo
 
 	const rgba rgbaColor = Rgba(color);
 	DebugDrawVertex *v = gfx.debugDrawVerticesCPU + gfx.debugDrawVertexCount;
-	v[0] = DebugDrawVertex{ worldPos,              float2{0, 1}, rgbaColor };
-	v[1] = DebugDrawVertex{ worldPos + right + up, float2{1, 0}, rgbaColor };
-	v[2] = DebugDrawVertex{ worldPos + up,         float2{0, 0}, rgbaColor };
-	v[3] = DebugDrawVertex{ worldPos,              float2{0, 1}, rgbaColor };
-	v[4] = DebugDrawVertex{ worldPos + right,      float2{1, 1}, rgbaColor };
-	v[5] = DebugDrawVertex{ worldPos + right + up, float2{1, 0}, rgbaColor };
+	v[0] = DebugDrawVertex{ worldPos,              uvPos + uvSize * float2{0, 1}, rgbaColor };
+	v[1] = DebugDrawVertex{ worldPos + right + up, uvPos + uvSize * float2{1, 0}, rgbaColor };
+	v[2] = DebugDrawVertex{ worldPos + up,         uvPos + uvSize * float2{0, 0}, rgbaColor };
+	v[3] = DebugDrawVertex{ worldPos,              uvPos + uvSize * float2{0, 1}, rgbaColor };
+	v[4] = DebugDrawVertex{ worldPos + right,      uvPos + uvSize * float2{1, 1}, rgbaColor };
+	v[5] = DebugDrawVertex{ worldPos + right + up, uvPos + uvSize * float2{1, 0}, rgbaColor };
 	gfx.debugDrawVertexCount += 6;
 
 	DebugDrawAppendBatch(gfx, image, 6);
+}
+
+static void DrawImage(Image image, float3 worldPos, float3 right, float3 up, float4 color)
+{
+	constexpr float2 uvPos = {0.0f, 0.0f};
+	constexpr float2 uvSize = {1.0f, 1.0f};
+	DrawImage(image, uvPos, uvSize, worldPos, right, up, color);
 }
 
 
@@ -98,7 +105,7 @@ void DrawSprite(ID spriteId, float2 worldPos, float4 color)
 	ASSERT( gfx.debugDrawVertexCount + 6 <= MAX_DEBUG_DRAW_VERTICES );
 
 	const Image image = GetTextureImage(gfx, sprite.textureId, gfx.pinkImage);
-	DrawImage(image, worldPos, worldSize, uvPos, uvSize, color);
+	DrawImage(image, uvPos, uvSize, worldPos, worldSize, color);
 }
 
 
@@ -222,21 +229,23 @@ static void GenerateParticles(const Scene &scene, bool is2D, bool interpolate, f
 }
 
 
-static void DrawRopeSegment(float2 a, float2 b, f32 z, f32 width, float4 color)
+static void DrawRopeSegment(Image image, float2 uvPos, float2 uvSize, float2 top, float2 bottom, f32 z, f32 width, float4 color)
 {
-	const float2 along = b - a;
-	const f32 length = Length(along);
+	const float2 up = top - bottom;
+	const f32 length = Length(up);
 	if ( length <= 0.0f ) {
 		return;
 	}
-	const float2 right = (width / length) * float2{ along.y, -along.x };
-	DrawImage(GetEngine().gfx.whiteImage, Float3(a - 0.5f * right, z), Float3(right, 0.0f), Float3(along, 0.0f), color);
+	const float2 right = (width / length) * float2{ up.y, -up.x };
+	DrawImage(image, uvPos, uvSize, Float3(bottom - 0.5f * right, z), Float3(right, 0.0f), Float3(up, 0.0f), color);
 }
 
 static void GenerateRopes(const Scene &scene, bool interpolate, f32 interpolationAlpha)
 {
-	constexpr f32 kRopeWidth = 2.0f / ART_PIXELS_PER_METER;
-	constexpr float4 kRopeColor = { 0.45f, 0.3f, 0.15f, 1.0f };
+	Graphics &gfx = GetEngine().gfx;
+
+	constexpr f32 kLineWidth = 2.0f / ART_PIXELS_PER_METER;
+	constexpr float4 kLineColor = { 0.45f, 0.3f, 0.15f, 1.0f };
 
 	const u32 ropeCount = scene.componentPools[ComponentType_Rope].count;
 	for (u32 i = 0; i < ropeCount; ++i)
@@ -245,11 +254,34 @@ static void GenerateRopes(const Scene &scene, bool interpolate, f32 interpolatio
 		const Entity &entity = GetEntity(rope.entityId);
 		if ( !entity.visible || entity.activity != Activity_Active ) { continue; }
 
+		Image image = gfx.whiteImage;
+		float2 uvPos = { 0.0f, 0.0f };
+		float2 uvSize = { 1.0f, 1.0f };
+		f32 width = kLineWidth;
+		float4 color = kLineColor;
+
+		if ( rope.spriteId )
+		{
+			const Sprite &sprite = GetSprite(rope.spriteId);
+			const Texture &texture = GetTexture(sprite.textureId);
+			image = GetTextureImage(gfx, sprite.textureId, gfx.pinkImage);
+			uvPos = { (f32)sprite.pos.x / texture.size.x, (f32)sprite.pos.y / texture.size.y };
+			uvSize = { (f32)sprite.size.x / texture.size.x, (f32)sprite.size.y / texture.size.y };
+			width = (f32)sprite.size.x / ART_PIXELS_PER_METER;
+			color = { 1.0f, 1.0f, 1.0f, 1.0f };
+		}
+
+		const bool spriteSpansRope = rope.spriteId && !rope.spritePerSegment && rope.nodeCount > 1;
+		if ( spriteSpansRope ) {
+			uvSize.y /= (f32)(rope.nodeCount - 1);
+		}
+
 		float2 a = interpolate ? Lerp(rope.prevNodes[0], rope.nodes[0], interpolationAlpha) : rope.nodes[0];
 		for (u32 k = 1; k < rope.nodeCount; ++k)
 		{
 			const float2 b = interpolate ? Lerp(rope.prevNodes[k], rope.nodes[k], interpolationAlpha) : rope.nodes[k];
-			DrawRopeSegment(a, b, entity.position.z, kRopeWidth, kRopeColor);
+			const float2 segmentUvPos = spriteSpansRope ? float2{ uvPos.x, uvPos.y + (k - 1) * uvSize.y } : uvPos;
+			DrawRopeSegment(image, segmentUvPos, uvSize, a, b, entity.position.z, width, color);
 			a = b;
 		}
 	}

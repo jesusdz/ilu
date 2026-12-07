@@ -2579,6 +2579,102 @@ bool UI_Image(UI &ui, Image image, float2 proposedImageSize = float2{32, 32}, UI
 	return clicked;
 }
 
+struct UIImageView
+{
+	f32 zoom;
+	f32 shownZoom;
+	float2 scroll;
+	bool panning;
+	float2 panStartMouse;
+	float2 panStartScroll;
+	float2 viewPos;
+	float2 viewSize;
+};
+
+float2 UI_ImageViewToImage(const UIImageView &view, float2 screenPos)
+{
+	return (screenPos - view.viewPos + view.scroll) / view.zoom;
+}
+
+float2 UI_ImageViewToScreen(const UIImageView &view, float2 imagePos)
+{
+	return view.viewPos + view.zoom * imagePos - view.scroll;
+}
+
+bool UI_ImageView(UI &ui, Image image, float2 imageSize, float2 maxViewSize, UIImageView &view, UIWidgetFlags flags = UIWidgetFlag_None)
+{
+	const float2 borderSize = { 1, 1 };
+	constexpr f32 kMaxZoom = 8.0f;
+
+	view.zoom = Max(view.zoom, 1.0f);
+	const float2 viewPos = UI_GetCursorPos(ui) + borderSize;
+	const float2 mouse = Float2(UI_MousePos(ui));
+	const bool hovered = UI_WidgetHovered(ui, viewPos, view.viewSize);
+	const bool ctrl = KeyPressed(ui.input.keyboard, K_CONTROL);
+
+	if ( hovered && ctrl && UI_MouseScroll(ui).y != 0 && view.shownZoom == view.zoom )
+	{
+		const f32 zoom = Clamp(UI_MouseScroll(ui).y < 0 ? 2.0f * view.zoom : 0.5f * view.zoom, 1.0f, kMaxZoom);
+		const float2 anchor = (mouse - viewPos + view.scroll) / view.zoom;
+		view.scroll = zoom * anchor - (mouse - viewPos);
+		view.zoom = zoom;
+		view.shownZoom = zoom;
+		view.panning = false;
+	}
+
+	const float2 zoomedSize = view.zoom * imageSize;
+	const float2 viewSize = Max(float2{1, 1}, Min(zoomedSize, maxViewSize - 2.0f * borderSize));
+	const float2 maxScroll = Max(float2{0, 0}, zoomedSize - viewSize);
+
+	if ( view.shownZoom > 0.0f && view.shownZoom != view.zoom ) {
+		const float2 center = (view.scroll + 0.5f * view.viewSize) / view.shownZoom;
+		view.scroll = view.zoom * center - 0.5f * viewSize;
+		view.panning = false;
+	}
+	view.shownZoom = view.zoom;
+
+	if ( UI_IsMousePress(ui, MOUSE_BUTTON_MIDDLE) && UI_WidgetHovered(ui, viewPos, viewSize) ) {
+		view.panning = true;
+		view.panStartMouse = mouse;
+		view.panStartScroll = view.scroll;
+	}
+	if ( view.panning )
+	{
+		view.scroll = view.panStartScroll - (mouse - view.panStartMouse);
+		if ( UI_IsMouseRelease(ui, MOUSE_BUTTON_MIDDLE) ) {
+			view.panning = false;
+		}
+	}
+	if ( !ctrl && UI_WidgetHovered(ui, viewPos, viewSize) ) {
+		view.scroll = view.scroll + ui.style.scrollSpeed * Float2(UI_MouseScroll(ui));
+	}
+	view.scroll = Min(Max(view.scroll, float2{0, 0}), maxScroll);
+
+	view.viewPos = viewPos;
+	view.viewSize = viewSize;
+
+	const float4 uvRect = {
+		view.scroll.x / zoomedSize.x, view.scroll.y / zoomedSize.y,
+		viewSize.x / zoomedSize.x, viewSize.y / zoomedSize.y,
+	};
+	return UI_Image(ui, image, viewSize, flags, uvRect);
+}
+
+void UI_PushImageViewDrawList(UI &ui, const UIImageView &view)
+{
+	const rect parent = UI_GetDrawList(ui).scissorRect;
+	const int2 viewMin = { (i32)view.viewPos.x, (i32)view.viewPos.y };
+	const int2 viewMax = { (i32)(view.viewPos.x + view.viewSize.x), (i32)(view.viewPos.y + view.viewSize.y) };
+	const int2 parentMax = { parent.pos.x + (i32)parent.size.x, parent.pos.y + (i32)parent.size.y };
+	const int2 clipMin = { Max(viewMin.x, parent.pos.x), Max(viewMin.y, parent.pos.y) };
+	const int2 clipMax = { Min(viewMax.x, parentMax.x), Min(viewMax.y, parentMax.y) };
+	const rect scissor = {
+		.pos = clipMin,
+		.size = { (u32)Max(clipMax.x - clipMin.x, 0), (u32)Max(clipMax.y - clipMin.y, 0) },
+	};
+	UI_PushDrawList(ui, scissor, ui.fontAtlas);
+}
+
 void UI_Text(UI &ui, const char *label, const char *format, ...)
 {
 	UI_VSPRINTF(format, text);

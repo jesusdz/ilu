@@ -78,7 +78,8 @@ bool FindRopePoint(float2 pos, f32 radius, ID &ropeId, f32 &ropeDistance)
 	{
 		const RopeComponent &rope = scene.ropeComponents[i];
 		if ( GetEntity(rope.entityId).activity != Activity_Active ) { continue; }
-		if ( rope.nodeCount < 2 || rope.segmentLength <= 0.0f ) { continue; }
+		const f32 segmentLength = RopeSegmentLength(rope);
+		if ( rope.nodeCount < 2 || segmentLength <= 0.0f ) { continue; }
 
 		for (u32 k = 0; k + 1 < rope.nodeCount; ++k)
 		{
@@ -86,7 +87,7 @@ bool FindRopePoint(float2 pos, f32 radius, ID &ropeId, f32 &ropeDistance)
 			const float2 ab = rope.nodes[k + 1] - a;
 			const f32 lengthSquared = Dot(ab, ab);
 			const f32 t = lengthSquared > 0.0f ? Clamp(Dot(pos - a, ab) / lengthSquared, 0.0f, 1.0f) : 0.0f;
-			const f32 along = Max((k + t) * rope.segmentLength, rope.segmentLength);
+			const f32 along = Max((k + t) * segmentLength, segmentLength);
 			const f32 distance = Length(RopePointAt(rope, rope.nodes, along) - pos);
 			if ( distance <= bestDistance )
 			{
@@ -104,14 +105,14 @@ GAME_API
 f32 GetRopeSegmentLength(ID ropeId)
 {
 	const RopeComponent &rope = *(const RopeComponent*)GetComponentSlot(GetEngine().scene, ropeId, ComponentType_Rope);
-	return rope.segmentLength;
+	return RopeSegmentLength(rope);
 }
 
 GAME_API
 f32 GetRopeLength(ID ropeId)
 {
 	const RopeComponent &rope = *(const RopeComponent*)GetComponentSlot(GetEngine().scene, ropeId, ComponentType_Rope);
-	return rope.nodeCount > 1 ? (rope.nodeCount - 1) * rope.segmentLength : 0.0f;
+	return rope.nodeCount > 1 ? (rope.nodeCount - 1) * RopeSegmentLength(rope) : 0.0f;
 }
 
 GAME_API

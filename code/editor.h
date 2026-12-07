@@ -143,6 +143,7 @@ struct EditorSpriteSheet
 {
 	ID textureId;
 	ID spriteId;
+	UIImageView view;
 };
 
 constexpr u32 EditorNoLayer = U32_MAX;

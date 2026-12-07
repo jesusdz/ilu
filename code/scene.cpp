@@ -550,12 +550,22 @@ void ClearParticles(Scene &scene)
 	}
 }
 
+static f32 RopeSegmentLength(const RopeComponent &rope)
+{
+	if ( rope.spriteId && !rope.spritePerSegment && rope.nodeCount > 1 ) {
+		const Sprite &sprite = GetSprite(rope.spriteId);
+		return (f32)sprite.size.y / ART_PIXELS_PER_METER / (rope.nodeCount - 1);
+	}
+	return rope.segmentLength;
+}
+
 static f32 RopeNodePosition(const RopeComponent &rope, f32 distance)
 {
-	if ( rope.nodeCount < 2 || rope.segmentLength <= 0.0f ) {
+	const f32 segmentLength = RopeSegmentLength(rope);
+	if ( rope.nodeCount < 2 || segmentLength <= 0.0f ) {
 		return 0.0f;
 	}
-	return Clamp(distance / rope.segmentLength, 0.0f, (f32)(rope.nodeCount - 1));
+	return Clamp(distance / segmentLength, 0.0f, (f32)(rope.nodeCount - 1));
 }
 
 static float2 RopePointAt(const RopeComponent &rope, const float2 *points, f32 distance)
@@ -577,9 +587,10 @@ void ResetRopes(Scene &scene)
 		const float2 anchor = GetEntity(rope.entityId).position.xy;
 
 		rope.nodeCount = Min(rope.segmentCount, MAX_ROPE_SEGMENTS) + 1;
+		const f32 segmentLength = RopeSegmentLength(rope);
 		for (u32 k = 0; k < rope.nodeCount; ++k)
 		{
-			rope.nodes[k] = anchor - float2{ 0.0f, k * rope.segmentLength };
+			rope.nodes[k] = anchor - float2{ 0.0f, k * segmentLength };
 			rope.prevNodes[k] = rope.nodes[k];
 			rope.invMasses[k] = ( k == 0 ) ? 0.0f : 1.0f;
 		}
@@ -608,6 +619,8 @@ void SimulateRopes(Scene &scene, f32 deltaSeconds)
 
 		const Entity &entity = GetEntity(rope.entityId);
 		if ( entity.activity != Activity_Active ) { continue; }
+
+		const f32 segmentLength = RopeSegmentLength(rope);
 
 		f32 w[MAX_ROPE_NODES];
 		for (u32 n = 0; n < rope.nodeCount; ++n)
@@ -648,7 +661,7 @@ void SimulateRopes(Scene &scene, f32 deltaSeconds)
 				const f32 w2 = w[s+1];
 				if ( d > 0.0f && w1 + w2 > 0.0f )
 				{
-					const f32 err = d - rope.segmentLength;
+					const f32 err = d - segmentLength;
 					const f32 scale = err / (d * (w1 + w2));
 					rope.nodes[s] += (w1 * scale) * delta;
 					rope.nodes[s+1] -= (w2 * scale) * delta;
@@ -664,7 +677,7 @@ void SimulateRopes(Scene &scene, f32 deltaSeconds)
 			const f32 d = Length(delta);
 			if ( d > 0.0f )
 			{
-				const f32 err = d - rope.segmentLength;
+				const f32 err = d - segmentLength;
 				const float2 correction = (err / d) * delta;
 				rope.nodes[n] -= correction;
 			}
@@ -1020,6 +1033,7 @@ static RopeComponent *AddRope(Scene &scene, ID entityId)
 	{
 		rope->segmentCount = 8;
 		rope->segmentLength = 0.5f;
+		rope->spritePerSegment = 1;
 	}
 	return rope;
 }
@@ -1431,7 +1445,7 @@ static EntityDesc EntityDescFromBin(const BinEntityDesc &desc, ComponentDescPool
 	if ( desc.components & Component_Rope )
 	{
 		if ( ComponentDesc *component = PushComponentDesc(components, ComponentType_Rope) ) {
-			const RopeComponent rope = { .segmentCount = desc.ropeSegmentCount, .segmentLength = desc.ropeSegmentLength };
+			const RopeComponent rope = { .segmentCount = desc.ropeSegmentCount, .segmentLength = desc.ropeSegmentLength, .spriteId = desc.ropeSprite, .spritePerSegment = desc.ropeSpritePerSegment };
 			component->properties = MakePropertyDescArray(*ComponentReflexStruct(ComponentType_Rope), &rope, propertyPool);
 		}
 	}

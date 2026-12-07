@@ -996,6 +996,10 @@ struct RopeComponent
 	u32 segmentCount;
 	REFLEX()
 	f32 segmentLength;
+	REFLEX(Sprite)
+	ID spriteId;
+	REFLEX(Bool)
+	u8 spritePerSegment;
 
 	// Runtime
 	u32 nodeCount;
@@ -1462,6 +1466,8 @@ struct BinEntityDesc
 	float2 triggerSize;
 	u32 ropeSegmentCount;
 	f32 ropeSegmentLength;
+	ID ropeSprite;
+	u8 ropeSpritePerSegment;
 	BinScriptDesc script;
 };
 
@@ -1636,7 +1642,7 @@ struct AssetDescriptors
 ////////////////////////////////////////////////////////////////////////
 // Binary data
 
-constexpr u32 BinAssetsVersion = 36; // 36: rope component
+constexpr u32 BinAssetsVersion = 38; // 38: rope spritePerSegment
 
 #pragma pack(push, 1)
 

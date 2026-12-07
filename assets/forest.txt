@@ -39,6 +39,7 @@ Sprite spr_tilesheet_png = {
  .frameCount = 1,
  .fps = 0,
  .loop = 0,
+ .origin = {0, 0},
 };
 
 Sprite spr_tilesheet_png_1 = {
@@ -49,6 +50,7 @@ Sprite spr_tilesheet_png_1 = {
  .frameCount = 1,
  .fps = 0,
  .loop = 0,
+ .origin = {0, 0},
 };
 
 Sprite spr_tilesheet_png_2 = {
@@ -59,6 +61,7 @@ Sprite spr_tilesheet_png_2 = {
  .frameCount = 1,
  .fps = 0,
  .loop = 0,
+ .origin = {0, 0},
 };
 
 Sprite spr_tilesheet_png_3 = {
@@ -69,6 +72,7 @@ Sprite spr_tilesheet_png_3 = {
  .frameCount = 1,
  .fps = 0,
  .loop = 0,
+ .origin = {0, 0},
 };
 
 Sprite spr_tilesheet_png_4 = {
@@ -79,6 +83,7 @@ Sprite spr_tilesheet_png_4 = {
  .frameCount = 1,
  .fps = 0,
  .loop = 0,
+ .origin = {0, 0},
 };
 
 Sprite spr_tilesheet_png_5 = {
@@ -89,6 +94,7 @@ Sprite spr_tilesheet_png_5 = {
  .frameCount = 1,
  .fps = 0,
  .loop = 0,
+ .origin = {0, 0},
 };
 
 Sprite spr_tilesheet_png_6 = {
@@ -99,6 +105,7 @@ Sprite spr_tilesheet_png_6 = {
  .frameCount = 4,
  .fps = 4,
  .loop = 1,
+ .origin = {0, 0},
 };
 
 Sprite spr_tilesheet_png_9 = {
@@ -109,6 +116,7 @@ Sprite spr_tilesheet_png_9 = {
  .frameCount = 1,
  .fps = 0,
  .loop = 0,
+ .origin = {0, 0},
 };
 
 Sprite spr_tilesheet_png_10 = {
@@ -119,6 +127,7 @@ Sprite spr_tilesheet_png_10 = {
  .frameCount = 1,
  .fps = 0,
  .loop = 0,
+ .origin = {0, 0},
 };
 
 Sprite spr_new = {
@@ -129,6 +138,7 @@ Sprite spr_new = {
  .frameCount = 1,
  .fps = 0,
  .loop = 0,
+ .origin = {0, 0},
 };
 
 Sprite spr_tilesheet_png_13 = {
@@ -139,6 +149,7 @@ Sprite spr_tilesheet_png_13 = {
  .frameCount = 1,
  .fps = 0,
  .loop = 0,
+ .origin = {0, 0},
 };
 
 Sprite spr_tilesheet_png_14 = {
@@ -149,6 +160,7 @@ Sprite spr_tilesheet_png_14 = {
  .frameCount = 1,
  .fps = 0,
  .loop = 0,
+ .origin = {0, 0},
 };
 
 Sprite spr_playerrun = {
@@ -159,6 +171,7 @@ Sprite spr_playerrun = {
  .frameCount = 12,
  .fps = 12,
  .loop = 1,
+ .origin = {0, 0},
 };
 
 Sprite spr_playeridle = {
@@ -169,6 +182,7 @@ Sprite spr_playeridle = {
  .frameCount = 4,
  .fps = 4,
  .loop = 1,
+ .origin = {0, 0},
 };
 
 Sprite spr_playerfall = {
@@ -179,6 +193,7 @@ Sprite spr_playerfall = {
  .frameCount = 3,
  .fps = 12,
  .loop = 0,
+ .origin = {0, 0},
 };
 
 Sprite spr_playerjump = {
@@ -189,6 +204,7 @@ Sprite spr_playerjump = {
  .frameCount = 2,
  .fps = 12,
  .loop = 0,
+ .origin = {0, 0},
 };
 
 Sprite spr_playercrawl = {
@@ -232,6 +248,7 @@ Sprite spr_playerclimb = {
  .frameCount = 8,
  .fps = 8,
  .loop = 1,
+ .origin = {0, 0},
 };
 
 Sprite spr_flower01 = {
@@ -242,6 +259,7 @@ Sprite spr_flower01 = {
  .frameCount = 1,
  .fps = 0,
  .loop = 0,
+ .origin = {0, 0},
 };
 
 Sprite spr_tilesheet_png_15 = {
@@ -252,6 +270,7 @@ Sprite spr_tilesheet_png_15 = {
  .frameCount = 1,
  .fps = 0,
  .loop = 0,
+ .origin = {0, 0},
 };
 
 Sprite spr_tilesheet_png_16 = {
@@ -262,6 +281,7 @@ Sprite spr_tilesheet_png_16 = {
  .frameCount = 1,
  .fps = 0,
  .loop = 0,
+ .origin = {0, 0},
 };
 
 Sprite spr_tilesheet_png_17 = {
@@ -272,6 +292,7 @@ Sprite spr_tilesheet_png_17 = {
  .frameCount = 1,
  .fps = 0,
  .loop = 0,
+ .origin = {0, 0},
 };
 
 Sprite spr_tilesheet_png_18 = {
@@ -282,6 +303,7 @@ Sprite spr_tilesheet_png_18 = {
  .frameCount = 1,
  .fps = 0,
  .loop = 0,
+ .origin = {0, 0},
 };
 
 Sprite spr_tilesheet_png = {
@@ -292,6 +314,7 @@ Sprite spr_tilesheet_png = {
  .frameCount = 1,
  .fps = 0,
  .loop = 0,
+ .origin = {0, 0},
 };
 
 Sprite spr_tilesheet_png = {
@@ -302,6 +325,7 @@ Sprite spr_tilesheet_png = {
  .frameCount = 1,
  .fps = 0,
  .loop = 0,
+ .origin = {0, 0},
 };
 
 Sprite spr_tilesheet_png = {
@@ -312,6 +336,7 @@ Sprite spr_tilesheet_png = {
  .frameCount = 1,
  .fps = 0,
  .loop = 0,
+ .origin = {0, 0},
 };
 
 Sprite spr_tilesheet_png = {
@@ -322,6 +347,7 @@ Sprite spr_tilesheet_png = {
  .frameCount = 1,
  .fps = 0,
  .loop = 0,
+ .origin = {0, 0},
 };
 
 Sprite spr_tilesheet_png = {
@@ -332,6 +358,7 @@ Sprite spr_tilesheet_png = {
  .frameCount = 1,
  .fps = 0,
  .loop = 0,
+ .origin = {0, 0},
 };
 
 Sprite spr_tilesheet_png = {
@@ -342,6 +369,29 @@ Sprite spr_tilesheet_png = {
  .frameCount = 1,
  .fps = 0,
  .loop = 0,
+ .origin = {0, 0},
+};
+
+Sprite spr_tilesheet_png = {
+ .id = 1080,
+ .textureId = 1000,
+ .pos = {144, 0},
+ .size = {5, 48},
+ .frameCount = 1,
+ .fps = 0,
+ .loop = 0,
+ .origin = {0, 0},
+};
+
+Sprite spr_tilesheet_png = {
+ .id = 1081,
+ .textureId = 1000,
+ .pos = {153, 0},
+ .size = {4, 64},
+ .frameCount = 1,
+ .fps = 0,
+ .loop = 0,
+ .origin = {0, 0},
 };
 
 
@@ -398,7 +448,7 @@ ParticleEffect fireflies_fx = {
 Entity player = {
  .id = 1027,
  .roomId = 0,
- .pos = {2.000000, 1.000000, 0.000000},
+ .pos = {8.731791, -6.000000, 0.000000},
  .scale = 1.000000,
  .collider = {
   .size = {0.450000, 1.700000},
@@ -754,6 +804,32 @@ Entity fireflies = {
  .sprite = {
   .spriteId = 0,
   .layerId = 1062,
+ },
+};
+
+Entity rope = {
+ .id = 1082,
+ .roomId = 1021,
+ .pos = {15.100000, 8.000000, 0.000000},
+ .scale = 1.000000,
+ .rope = {
+  .segmentCount = 8,
+  .segmentLength = 0.500000,
+  .spriteId = 1080,
+  .spritePerSegment = 0,
+ },
+};
+
+Entity rope = {
+ .id = 1083,
+ .roomId = 1021,
+ .pos = {15.725005, 7.696298, 0.000000},
+ .scale = 1.000000,
+ .rope = {
+  .segmentCount = 8,
+  .segmentLength = 0.500000,
+  .spriteId = 1081,
+  .spritePerSegment = 0,
  },
 };
 
