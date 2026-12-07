@@ -53,6 +53,9 @@ VertexOutput VSMain(VertexInput IN, uint instanceID : SV_InstanceID)
 	float4 posWs = float4(posOs + disp, 1.0);
 	float3 normalWs = IN.normal;
 
+	float2 uvOffset = sprite.uvOffset + float2(frame * sprite.uvSize.x, 0.0);
+	float2 uvSize = sprite.uvSize;
+
 #elif USE_ENTITY_RENDERING
 
 	uint entityIndex = EntityId(instanceID);
@@ -63,6 +66,9 @@ VertexOutput VSMain(VertexInput IN, uint instanceID : SV_InstanceID)
 	float3 normalWs = mul(entityData.world, float4(IN.normal, 0.0)).xyz;
 	uint frame = entityData.frame;
 
+	float2 uvOffset = sprite.uvOffset + float2(frame * sprite.uvSize.x, 0.0);
+	float2 uvSize = sprite.uvSize;
+
 	if (entityData.flipX)
 		texCoord.x = 1.0 - texCoord.x;
 
@@ -70,14 +76,27 @@ VertexOutput VSMain(VertexInput IN, uint instanceID : SV_InstanceID)
 	OUT.isSelected = instanceID == globals.selectedEntity;
 #endif
 
+#elif USE_QUAD_RENDERING
+
+	STexQuad quad = texQuads.Load<STexQuad>(instanceID * sizeof(STexQuad));
+	float4 posWs = float4(quad.origin + IN.position.x * float3(quad.right, 0.0) + IN.position.y * float3(quad.up, 
+	0.0), 1.0);
+	float3 normalWs = IN.normal;
+
+	float2 uvOffset = quad.uvOffset;
+	float2 uvSize = quad.uvSize;
+
+#if USE_ENTITY_SELECTION
+	OUT.isSelected = false;
+#endif
+
 #else
 #error "Need to specify the type of geometry being rendered"
 #endif
 
 	OUT.position = mul(globals.cameraProj, mul(globals.cameraView, posWs));
-	float2 uvOffset = sprite.uvOffset + float2(frame * sprite.uvSize.x, 0.0);
-	OUT.texCoord = uvOffset + texCoord * sprite.uvSize;
-	OUT.uvRect = float4(uvOffset, uvOffset + sprite.uvSize);
+	OUT.texCoord = uvOffset + texCoord * uvSize;
+	OUT.uvRect = float4(uvOffset, uvOffset + uvSize);
 	OUT.depth = posWs.z;
 	OUT.positionWs = posWs.xyz;
 	OUT.normalWs = normalWs;

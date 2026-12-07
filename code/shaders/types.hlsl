@@ -60,6 +60,16 @@ struct SLayerData
 	float z;
 };
 
+struct STexQuad
+{
+	float2 uvOffset;
+	float2 uvSize;
+	float2 right;
+	float2 up;
+	float3 origin;
+	uint entityIndex;
+};
+
 struct STileData
 {
 	uint cell;   // Signed 16-bit x (low) and y (high), world cells before the layer transform

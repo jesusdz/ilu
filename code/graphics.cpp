@@ -108,6 +108,8 @@ static ShaderSourceDesc shaderSourceDescs[] = {
 	{ .type = ShaderTypeFragment, .filename = "shading_2d.hlsl",     .entryPoint = "PSMain",      .name = "fs_shading_2d", .defines = "-D USE_ENTITY_RENDERING 1" },
 	{ .type = ShaderTypeVertex,   .filename = "shading_2d.hlsl",     .entryPoint = "VSMain",      .name = "vs_shading_2d_tile", .defines = "-D USE_TILE_RENDERING 1" },
 	{ .type = ShaderTypeFragment, .filename = "shading_2d.hlsl",     .entryPoint = "PSMain",      .name = "fs_shading_2d_tile", .defines = "-D USE_TILE_RENDERING 1" },
+	{ .type = ShaderTypeVertex,   .filename = "shading_2d.hlsl",     .entryPoint = "VSMain",      .name = "vs_shading_2d_quad", .defines = "-D USE_QUAD_RENDERING 1" },
+	{ .type = ShaderTypeFragment, .filename = "shading_2d.hlsl",     .entryPoint = "PSMain",      .name = "fs_shading_2d_quad", .defines = "-D USE_QUAD_RENDERING 1" },
 	{ .type = ShaderTypeVertex,   .filename = "sky.hlsl",            .entryPoint = "VSMain",      .name = "vs_sky" },
 	{ .type = ShaderTypeFragment, .filename = "sky.hlsl",            .entryPoint = "PSMain",      .name = "fs_sky" },
 	{ .type = ShaderTypeVertex,   .filename = "shadowmap.hlsl",      .entryPoint = "VSMain",      .name = "vs_shadowmap" },
@@ -1260,6 +1262,29 @@ static const ShaderAndPipelineDesc pipelineDescs[] =
 		}
 	},
 	{
+		.vsName = "vs_shading_2d_quad",
+		.fsName = "fs_shading_2d_quad",
+		.renderPass = "scene_renderpass",
+		.index = Pipeline_Shading2DQuad,
+		.desc = {
+			.name = "pipeline_shading_2d_quad",
+			.vsFunction = "VSMain",
+			.fsFunction = "PSMain",
+			.vertexBufferCount = 1,
+			.vertexBuffers = { { .stride = 32 }, },
+			.vertexAttributeCount = 3,
+			.vertexAttributes = {
+				{ .bufferIndex = 0, .location = 0, .offset = 0, .format = FormatFloat3, },
+				{ .bufferIndex = 0, .location = 1, .offset = 12, .format = FormatFloat3, },
+				{ .bufferIndex = 0, .location = 2, .offset = 24, .format = FormatFloat2, },
+			},
+			.depthTest = true,
+			.depthWrite = true,
+			.depthCompareOp = CompareOpGreaterOrEqual,
+			.blending = true,
+		}
+	},
+	{
 		.vsName = "vs_shadowmap",
 		.fsName = "fs_shadowmap",
 		.renderPass = "shadowmap_renderpass",
@@ -2061,6 +2086,17 @@ bool InitializeGraphics(Engine &engine, Arena &globalArena)
 			HeapType_Dynamic);
 	}
 
+	// Create tex quad buffer
+	for (u32 i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i)
+	{
+		const u32 bufferSize = MAX_TEX_QUADS * sizeof(STexQuad);
+		gfx.texQuadBuffer[i] = CreateBuffer(
+			gpu,
+			bufferSize,
+			BufferUsageStorageBuffer,
+			HeapType_Dynamic);
+	}
+
 	// Create light buffers
 	for (u32 i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i)
 	{
@@ -2106,7 +2142,7 @@ bool InitializeGraphics(Engine &engine, Arena &globalArena)
 			.name = "GlobalBindGroup",
 			.counts = {
 				.uniformBufferCount = MAX_FRAMES_IN_FLIGHT,
-				.storageBufferCount = MAX_FRAMES_IN_FLIGHT * 6,
+				.storageBufferCount = MAX_FRAMES_IN_FLIGHT * 7,
 				.textureCount = 1000,
 				.samplerCount = MAX_FRAMES_IN_FLIGHT * 5,
 				.groupCount = MAX_FRAMES_IN_FLIGHT,
@@ -2161,6 +2197,7 @@ bool InitializeGraphics(Engine &engine, Arena &globalArena)
 		{ .set = 0, .binding = BINDING_LIGHTS, .type = ShaderBindingTypeStorageBuffer, .stageFlags = ShaderStageFragment | ShaderStageCompute },
 		{ .set = 0, .binding = BINDING_LIGHT_GRID, .type = ShaderBindingTypeStorageBuffer, .stageFlags = ShaderStageFragment },
 		{ .set = 0, .binding = BINDING_LAYER_DATA, .type = ShaderBindingTypeStorageBuffer, .stageFlags = ShaderStageVertex },
+		{ .set = 0, .binding = BINDING_TEX_QUADS, .type = ShaderBindingTypeStorageBuffer, .stageFlags = ShaderStageVertex },
 	};
 	gfx.globalBindGroupLayout = CreateBindGroupLayout(gpu, globalShaderBindings, ARRAY_COUNT(globalShaderBindings));
 
@@ -2318,6 +2355,7 @@ BindGroupDesc GlobalBindGroupDesc(const Graphics &gfx, u32 frameSlot)
 			{ .index = BINDING_LIGHTS, .buffer = gfx.lightBuffer[frameSlot] },
 			{ .index = BINDING_LIGHT_GRID, .buffer = gfx.lightGridBuffer[frameSlot] },
 			{ .index = BINDING_LAYER_DATA, .buffer = gfx.layerDataBuffer[frameSlot] },
+			{ .index = BINDING_TEX_QUADS, .buffer = gfx.texQuadBuffer[frameSlot] },
 		},
 	};
 	return bindGroupDesc;

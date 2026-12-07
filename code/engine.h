@@ -577,6 +577,7 @@ enum PipelineIndex
 	Pipeline_Shading,
 	Pipeline_Shading2D,
 	Pipeline_Shading2DTile,
+	Pipeline_Shading2DQuad,
 	Pipeline_Shadowmap,
 	Pipeline_Sky,
 	Pipeline_Grid2D,
@@ -632,6 +633,7 @@ struct ShaderSourceDesc
 #define MAX_DYNAMIC_BIND_GROUPS 4096
 #define MAX_DEBUG_DRAW_BATCHES 64
 #define MAX_PARTICLE_BATCHES 64
+#define MAX_TEX_QUADS 4096
 
 struct Graphics
 {
@@ -687,6 +689,7 @@ struct Graphics
 	Buffer spriteDataBuffer[MAX_FRAMES_IN_FLIGHT];
 	Buffer tileDataBuffer[MAX_FRAMES_IN_FLIGHT];
 	Buffer layerDataBuffer[MAX_FRAMES_IN_FLIGHT];
+	Buffer texQuadBuffer[MAX_FRAMES_IN_FLIGHT];
 	Buffer lightBuffer[MAX_FRAMES_IN_FLIGHT];
 	Buffer lightGridBuffer[MAX_FRAMES_IN_FLIGHT];
 

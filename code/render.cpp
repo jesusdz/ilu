@@ -229,7 +229,39 @@ static void GenerateParticles(const Scene &scene, bool is2D, bool interpolate, f
 }
 
 
-static void DrawRopeSegment(Image image, float2 uvPos, float2 uvSize, float2 top, float2 bottom, f32 z, f32 width, float4 color)
+struct TexQuadBatch
+{
+	u32 firstQuad;
+	u32 quadCount;
+	Image image;
+};
+
+struct TexQuadList
+{
+	STexQuad *quads;
+	u32 count;
+	TexQuadBatch *batches;
+	u32 batchCount;
+};
+
+static void PushTexQuad(TexQuadList &list, Image image, const STexQuad &quad)
+{
+	if ( list.count >= MAX_TEX_QUADS ) {
+		return;
+	}
+
+	TexQuadBatch *batch = list.batchCount > 0 ? &list.batches[list.batchCount - 1] : nullptr;
+	if ( !batch || batch->image != image )
+	{
+		batch = &list.batches[list.batchCount++];
+		*batch = { .firstQuad = list.count, .quadCount = 0, .image = image };
+	}
+
+	list.quads[list.count++] = quad;
+	batch->quadCount++;
+}
+
+static void PushRopeSegment(TexQuadList &list, Image image, float2 uvPos, float2 uvSize, float2 top, float2 bottom, f32 z, f32 width)
 {
 	const float2 up = top - bottom;
 	const f32 length = Length(up);
@@ -237,15 +269,23 @@ static void DrawRopeSegment(Image image, float2 uvPos, float2 uvSize, float2 top
 		return;
 	}
 	const float2 right = (width / length) * float2{ up.y, -up.x };
-	DrawImage(image, uvPos, uvSize, Float3(bottom - 0.5f * right, z), Float3(right, 0.0f), Float3(up, 0.0f), color);
+
+	const STexQuad quad = {
+		.uvOffset = uvPos,
+		.uvSize = uvSize,
+		.right = right,
+		.up = up,
+		.origin = Float3(bottom - 0.5f * right, z),
+		.entityIndex = 0,
+	};
+	PushTexQuad(list, image, quad);
 }
 
-static void GenerateRopes(const Scene &scene, bool interpolate, f32 interpolationAlpha)
+static void GenerateRopes(const Scene &scene, TexQuadList &texQuads, bool interpolate, f32 interpolationAlpha)
 {
 	Graphics &gfx = GetEngine().gfx;
 
 	constexpr f32 kLineWidth = 2.0f / ART_PIXELS_PER_METER;
-	constexpr float4 kLineColor = { 0.45f, 0.3f, 0.15f, 1.0f };
 
 	const u32 ropeCount = scene.componentPools[ComponentType_Rope].count;
 	for (u32 i = 0; i < ropeCount; ++i)
@@ -258,7 +298,6 @@ static void GenerateRopes(const Scene &scene, bool interpolate, f32 interpolatio
 		float2 uvPos = { 0.0f, 0.0f };
 		float2 uvSize = { 1.0f, 1.0f };
 		f32 width = kLineWidth;
-		float4 color = kLineColor;
 
 		if ( rope.spriteId )
 		{
@@ -268,7 +307,6 @@ static void GenerateRopes(const Scene &scene, bool interpolate, f32 interpolatio
 			uvPos = { (f32)sprite.pos.x / texture.size.x, (f32)sprite.pos.y / texture.size.y };
 			uvSize = { (f32)sprite.size.x / texture.size.x, (f32)sprite.size.y / texture.size.y };
 			width = (f32)sprite.size.x / ART_PIXELS_PER_METER;
-			color = { 1.0f, 1.0f, 1.0f, 1.0f };
 		}
 
 		const bool spriteSpansRope = rope.spriteId && !rope.spritePerSegment && rope.nodeCount > 1;
@@ -281,7 +319,7 @@ static void GenerateRopes(const Scene &scene, bool interpolate, f32 interpolatio
 		{
 			const float2 b = interpolate ? Lerp(rope.prevNodes[k], rope.nodes[k], interpolationAlpha) : rope.nodes[k];
 			const float2 segmentUvPos = spriteSpansRope ? float2{ uvPos.x, uvPos.y + (k - 1) * uvSize.y } : uvPos;
-			DrawRopeSegment(image, segmentUvPos, uvSize, a, b, entity.position.z, width, color);
+			PushRopeSegment(texQuads, image, segmentUvPos, uvSize, a, b, entity.position.z, width);
 			a = b;
 		}
 	}
@@ -964,7 +1002,13 @@ bool RenderGraphics(Engine &engine)
 	}
 
 	GenerateParticles(scene, is2D, interpolate, interpolationAlpha);
-	GenerateRopes(scene, interpolate, interpolationAlpha);
+
+	Scratch texQuadScratch(MAX_TEX_QUADS * sizeof(TexQuadBatch));
+	TexQuadList texQuads = {
+		.quads = (STexQuad*)GetBufferPtr(gpu, gfx.texQuadBuffer[frameSlot]),
+		.batches = PushArray(texQuadScratch.arena, TexQuadBatch, MAX_TEX_QUADS),
+	};
+	GenerateRopes(scene, texQuads, interpolate, interpolationAlpha);
 
 	struct InstanceTileData
 	{
@@ -1381,6 +1425,34 @@ bool RenderGraphics(Engine &engine)
 				SetBindGroup(commandList, 2, textureBindGroup);
 				DrawIndexed(commandList, spriteIndexCount, spriteFirstIndex, spriteFirstVertex, EntityDrawId(scene, entity.id), 1);
 				EndDebugGroup(commandList);
+			}
+		}
+
+		{
+			RENDER_BLOCK(TexQuads);
+
+			const u32 indexCount = gfx.spriteIndices.size / sizeof(Index);
+			const u32 firstIndex = gfx.spriteIndices.offset / sizeof(Index);
+			const i32 firstVertex = gfx.spriteVertices.offset / sizeof(Vertex);
+
+			SetPipeline(commandList, gfx.pipelines[Pipeline_Shading2DQuad]);
+			SetBindGroup(commandList, 0, gfx.globalBindGroups[frameSlot]);
+			SetVertexBuffer(commandList, vertexBuffer);
+			SetIndexBuffer(commandList, indexBuffer);
+
+			for (u32 i = 0; i < texQuads.batchCount; ++i)
+			{
+				const TexQuadBatch &batch = texQuads.batches[i];
+				const BindGroupDesc textureBindGroupDesc = {
+					.layout = GetPipelineBindGroupLayout(gpu, gfx.pipelines[Pipeline_Shading2DQuad], 2),
+					.bindings = {
+						{ .index = 0, .image = batch.image },
+					},
+				};
+				const BindGroup textureBindGroup = GetOrCreateDynamicBindGroup(gfx, textureBindGroupDesc);
+
+				SetBindGroup(commandList, 2, textureBindGroup);
+				DrawIndexed(commandList, indexCount, firstIndex, firstVertex, batch.firstQuad, batch.quadCount);
 			}
 		}
 

@@ -12,6 +12,7 @@ ByteAddressBuffer entities              : REGISTER_T(BIND_GROUP_GLOBAL, BINDING_
 ByteAddressBuffer spriteData            : REGISTER_T(BIND_GROUP_GLOBAL, BINDING_SPRITE_DATA);
 ByteAddressBuffer tileData              : REGISTER_T(BIND_GROUP_GLOBAL, BINDING_TILE_DATA);
 ByteAddressBuffer layerData             : REGISTER_T(BIND_GROUP_GLOBAL, BINDING_LAYER_DATA);
+ByteAddressBuffer texQuads              : REGISTER_T(BIND_GROUP_GLOBAL, BINDING_TEX_QUADS);
 Texture2D<float4> shadowmap             : REGISTER_T(BIND_GROUP_GLOBAL, BINDING_SHADOWMAP);
 SamplerComparisonState shadowmapSampler : REGISTER_S(BIND_GROUP_GLOBAL, BINDING_SHADOWMAP_SAMPLER);
 Texture2D<float4> noise2D               : REGISTER_T(BIND_GROUP_GLOBAL, BINDING_NOISE2D);
