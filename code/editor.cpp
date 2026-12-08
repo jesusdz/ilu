@@ -2337,8 +2337,9 @@ static ID EditorInstantiatePrefabAtMouse(ID prefabId)
 	const Mouse &mouse = GetWindow().mouse;
 	const Camera &camera = editor.camera[ProjectionOrthographic];
 	const float2 worldPos = Floor(GetWorld2DCoord(engine, camera, mouse.pos));
+	const ID roomId = FindRoomAt(engine.scene, worldPos);
 
-	return InstantiatePrefab(engine, prefabId, Float3(worldPos, 0.0));
+	return InstantiatePrefab(engine, prefabId, roomId, Float3(worldPos, 0.0));
 }
 
 static void EditorUpdateUI_DragAndDropLost()

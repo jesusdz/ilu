@@ -30,6 +30,7 @@ struct ScriptHookInfo
 // The function name each hook is looked up by and the entities it runs for,
 // in ScriptHookType order
 static constexpr ScriptHookInfo sScriptHooks[] = {
+	{ "Register",       ScriptHookScope_AllEntities },
 	{ "Start",          ScriptHookScope_AllEntities },
 	{ "Commit",         ScriptHookScope_AllEntities },
 	{ "OnRoomEnter",    ScriptHookScope_ActiveOnly },
@@ -129,6 +130,24 @@ static void FreeScriptData(Engine &engine, byte *data, u32 size)
 
 static void RunScriptHook(Engine &engine, ID entityId, ScriptComponent &component, ScriptHookType hook, ID otherId = {})
 {
+	// Set before the hook runs, which may add or remove components and move this one
+	if ( hook == ScriptHook_Register ) {
+		if ( component.registered ) {
+			return;
+		}
+		component.registered = true;
+	} else if ( hook == ScriptHook_Start ) {
+		if ( component.started || !component.registered ) {
+			return;
+		}
+		component.started = true;
+	} else if ( !component.started ) {
+		return;
+	} else if ( hook == ScriptHook_Stop ) {
+		component.started = false;
+		component.registered = false;
+	}
+
 	const Script &script = scriptRegistry.scripts[component.structIndex];
 
 	if ( ScriptHook hookFn = script.hooks[hook] )
@@ -169,19 +188,11 @@ void RegisterScripts(Engine &engine)
 	// A reload rebuilds the registry, so every component re-resolves its index by name. A
 	// struct whose size changed gets a fresh block, but one that only moved its members
 	// around keeps its data and reads it back under the new layout.
-	// Global changes are applied from a single point
-	u32 commitCount = 0;
-	for (u32 i = 0; i < scriptRegistry.scriptCount; ++i) {
-		commitCount += scriptRegistry.scripts[i].hooks[ScriptHook_Commit] ? 1 : 0;
-	}
-	if ( commitCount > 1 ) {
-		LOG(Warning, "RegisterScripts: %u scripts define Commit, only the GameController should.\n", commitCount);
-	}
-
 	Scene &scene = engine.scene;
 	for (u32 i = 0; i < scene.componentPools[ComponentType_Script].count; ++i)
 	{
 		ScriptComponent &component = scene.scriptComponents[i];
+		component.registered = false;
 
 		if ( !component.name ) { // Added, but no script dropped on it yet
 			continue;
@@ -228,21 +239,16 @@ void SetScript(Engine &engine, ScriptComponent &component, const char *scriptNam
 		return;
 	}
 
-	if ( engine.game.runState == GameStateRunning ) {
-		RunScriptHook(engine, component.entityId, component, ScriptHook_Stop);
-	}
+	RunScriptHook(engine, component.entityId, component, ScriptHook_Stop);
 
 	FreeScriptData(engine, component.data, component.dataSize);
 
 	const u32 dataSize = ScriptDataSize(scriptRegistry.scripts[structIndex]);
+	component.registered = false;
 	component.name = InternString(scriptName);
 	component.structIndex = (u16)structIndex;
 	component.dataSize = dataSize;
 	component.data = AllocScriptData(engine, dataSize);
-
-	if ( engine.game.runState == GameStateRunning ) {
-		RunScriptHook(engine, component.entityId, component, ScriptHook_Start);
-	}
 }
 
 void RemoveScript(Engine &engine, ID entityId)
@@ -255,9 +261,7 @@ void RemoveScript(Engine &engine, ID entityId)
 
 	ScriptComponent &component = GetScript(scene, entityId);
 
-	if ( engine.game.runState == GameStateRunning ) {
-		RunScriptHook(engine, entityId, component, ScriptHook_Stop);
-	}
+	RunScriptHook(engine, entityId, component, ScriptHook_Stop);
 
 	FreeScriptData(engine, component.data, component.dataSize);
 

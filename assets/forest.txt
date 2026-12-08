@@ -445,42 +445,6 @@ ParticleEffect fireflies_fx = {
 
 // Entities ////////////////////////////////////////////////////////////
 
-Entity player = {
- .id = 1027,
- .roomId = 0,
- .pos = {3.533581, 1.000000, 0.000000},
- .scale = 1.000000,
- .collider = {
-  .size = {0.450000, 1.700000},
-  .offset = {0.250000, 0.000000},
- },
- .light = {
-  .type = LightType_Point,
-  .color = {1.000000, 0.584102, 0.268750},
-  .intensity = 2.000000,
-  .radius = 10.000000,
-  .zOffset = 1.000000,
- },
- .script = {
-  .name = "PlayerController",
-  .properties = {
-   .sprPlayerIdle = 1032,
-   .sprPlayerRun = 1024,
-   .sprPlayerJump = 1037,
-   .sprPlayerFall = 1036,
-   .sprPlayerCrawl = 1075,
-   .sprPlayerCrouch = 1078,
-   .sprPlayerStandUp = 1079,
-   .sprPlayerClimb = 1077,
-   .sndJump = 0,
-  },
- },
- .sprite = {
-  .spriteId = 1032,
-  .layerId = 1022,
- },
-};
-
 Entity fire = {
  .id = 1043,
  .roomId = 1021,
@@ -607,9 +571,6 @@ Entity CameraController = {
  .scale = 1.000000,
  .script = {
   .name = "CameraController",
-  .properties = {
-   .playerId = 1027,
-  },
  },
 };
 
@@ -621,8 +582,7 @@ Entity GameController = {
  .script = {
   .name = "GameController",
   .properties = {
-   .startRoom = 1021,
-   .playerId = 1027,
+   .playerPrefab = 1089,
   },
  },
 };
@@ -818,6 +778,10 @@ Entity rope = {
   .spriteId = 1080,
   .spritePerSegment = 0,
  },
+ .sprite = {
+  .spriteId = 0,
+  .layerId = 1022,
+ },
 };
 
 Entity rope = {
@@ -830,6 +794,10 @@ Entity rope = {
   .segmentLength = 0.500000,
   .spriteId = 1081,
   .spritePerSegment = 0,
+ },
+ .sprite = {
+  .spriteId = 0,
+  .layerId = 1022,
  },
 };
 
@@ -851,8 +819,67 @@ Entity moonlight = {
  },
 };
 
+Entity RoomInfo = {
+ .id = 1090,
+ .roomId = 1086,
+ .pos = {-19.000000, 2.000000, 0.000000},
+ .scale = 1.000000,
+ .script = {
+  .name = "RoomInfo",
+  .properties = {
+   .isMenu = 1,
+  },
+ },
+ .sprite = {
+  .spriteId = 0,
+  .layerId = 1087,
+ },
+};
+
 
 // Prefabs /////////////////////////////////////////////////////////////
+
+Prefab player = {
+ .id = 1089,
+ .entities = {
+  {
+   .id = 0,
+   .name = "player",
+   .roomId = 0,
+   .pos = {0.000000, 0.000000, 0.000000},
+   .scale = 1.000000,
+   .collider = {
+    .size = {0.450000, 1.700000},
+    .offset = {0.250000, 0.000000},
+   },
+   .light = {
+    .type = LightType_Point,
+    .color = {1.000000, 0.584102, 0.268750},
+    .intensity = 2.000000,
+    .radius = 10.000000,
+    .zOffset = 1.000000,
+   },
+   .script = {
+    .name = "PlayerController",
+    .properties = {
+     .sprPlayerIdle = 1032,
+     .sprPlayerRun = 1024,
+     .sprPlayerJump = 1037,
+     .sprPlayerFall = 1036,
+     .sprPlayerCrawl = 1075,
+     .sprPlayerCrouch = 1078,
+     .sprPlayerStandUp = 1079,
+     .sprPlayerClimb = 1077,
+     .sndJump = 0,
+    },
+   },
+   .sprite = {
+    .spriteId = 1032,
+    .layerId = 1022,
+   },
+  },
+ },
+};
 
 
 // Rooms ///////////////////////////////////////////////////////////////
@@ -1069,6 +1096,28 @@ Room room_2 = {
    .tiles = {
     {41, -1, 1017}, 
    },
+  },
+ },
+};
+
+Room MenuMain = {
+ .id = 1086,
+ .layers = {
+  {
+   .id = 1087,
+   .name = "Layer",
+   .isBase = 1,
+   .visible = 1,
+   .isCollider = 0,
+   .isBackground = 0,
+  },
+  {
+   .id = 1088,
+   .name = "Colliders",
+   .isBase = 0,
+   .visible = 1,
+   .isCollider = 1,
+   .isBackground = 0,
   },
  },
 };

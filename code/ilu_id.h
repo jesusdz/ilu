@@ -47,6 +47,8 @@ struct ID
 	explicit operator bool() const;
 };
 
+constexpr ID NullID = {};
+
 struct IDSlot
 {
 	void *object;

@@ -3,15 +3,34 @@ constexpr f32 LOW_SCENE_WIDTH = 320;
 constexpr f32 LOW_SCENE_HEIGHT = 180;
 
 REFLEX(Script)
+struct RoomInfo
+{
+	REFLEX()
+	bool isMenu;
+};
+
+REFLEX(Script)
 struct GameController
 {
-	REFLEX(Room)
-	ID startRoom;
+	REFLEX(Prefab)
+	ID playerPrefab;
 
-	REFLEX(Entity)
 	ID playerId;
 
+	bool didEnterRoom;
+	RoomInfo roomInfo;
 	float2 nextSpawnPosition;
+};
+
+REFLEX(Script)
+struct CameraController
+{
+	Camera camera;
+	f32 cameraTargetY;
+
+	bool cutToTarget;
+	float2 boundsMin;
+	float2 boundsMax;
 };
 
 enum PlayerState
@@ -70,67 +89,81 @@ struct PlayerController
 };
 
 REFLEX(Script)
-struct CameraController
-{
-	REFLEX(Entity)
-	ID playerId;
-
-	Camera camera;
-	f32 cameraTargetY;
-
-	bool cutToTarget;
-	float2 boundsMin;
-	float2 boundsMax;
-};
-
-REFLEX(Script)
 struct Teleport
 {
 	REFLEX(Entity)
 	ID teleportId;
 };
 
-// Singletons. Also assigned every step, as a hot-reload resets them and may move script data.
+// Singletons. Assigned in Register, which also runs after a hot-reload resets them and may move script data.
 static GameController *sGameController = nullptr;
-#define gGameController (*sGameController)
-
 static CameraController *sCameraController = nullptr;
+#define gGameController (*sGameController)
 #define gCameraController (*sCameraController)
+REFLEX()
+void Register(GameController &script) { sGameController = &script; }
+REFLEX()
+void Register(CameraController &script) { sCameraController = &script; }
+
 
 REFLEX()
-void Start(GameController &script)
+void Start(GameController &controller)
 {
-	sGameController = &script;
-	const ID roomId = script.startRoom ? script.startRoom : GetDefaultRoomId();
+	const ID roomId = GetDefaultRoomId();
 	SetRoom(roomId);
-	script.nextSpawnPosition = FindSpawnPosition(roomId);
-}
-
-// The single place where game-wide changes requested during the last step are applied.
-// Rooms are the engine's (SetRoom), so for now it only keeps the singleton current.
-REFLEX()
-void Commit(GameController &script)
-{
-	sGameController = &script;
+	controller.nextSpawnPosition = FindSpawnPosition(roomId);
 }
 
 REFLEX()
-void OnRoomEnter(GameController &script)
+void Stop(GameController &controller)
 {
-	sGameController = &script;
+	RemoveEntity(controller.playerId);
+}
 
-	if ( Entity *player = TryGetEntity(script.playerId) ) {
-		EntityTeleport(*player, float3{script.nextSpawnPosition.x, script.nextSpawnPosition.y, player->position.z});
-	}
-	if ( sCameraController ) { // Null for the first step after a hot-reload
+REFLEX()
+void OnRoomEnter(RoomInfo &roomInfo)
+{
+	gGameController.roomInfo = roomInfo;
+}
+
+REFLEX()
+void OnRoomEnter(GameController &controller)
+{
+	gGameController.didEnterRoom = true;
+}
+
+REFLEX()
+void Commit(GameController &controller)
+{
+	Room &room = GetRoom();
+
+	if ( gGameController.didEnterRoom )
+	{
+		gGameController.didEnterRoom = false;
+		const bool isPlayingRoom = !gGameController.roomInfo.isMenu;
+		gGameController.roomInfo = {};
+
+		if ( isPlayingRoom )
+		{
+			if (!controller.playerId)
+			{
+				const float3 spawnPos = Float3(FindSpawnPosition(room.id), 0.0);
+				controller.playerId = InstantiatePrefab(controller.playerPrefab, spawnPos);
+			}
+
+			if ( Entity *player = TryGetEntity(controller.playerId) ) {
+				EntityTeleport(*player, float3{controller.nextSpawnPosition.x, controller.nextSpawnPosition.y, player->position.z});
+			}
+		}
+
 		gCameraController.cutToTarget = true;
 	}
 }
 
 REFLEX()
-void OnTriggerEnter(Teleport &script)
+void OnTriggerEnter(Teleport &t)
 {
-	const Entity *target = TryGetEntity(script.teleportId);
+	const Entity *target = TryGetEntity(t.teleportId);
 	if ( target && GetOther().id == gGameController.playerId ) {
 		SetRoom(target->roomId);
 		gGameController.nextSpawnPosition = target->position.xy;
@@ -661,7 +694,6 @@ void Simulate(PlayerController &script)
 REFLEX()
 void Start(CameraController &script)
 {
-	sCameraController = &script;
 	const f32 fovyDeg = GAME_CAMERA_FOVY;
 	const f32 zcam = GameCameraDistance();
 
@@ -682,14 +714,10 @@ void Start(CameraController &script)
 REFLEX()
 void Follow(CameraController &script)
 {
-	sCameraController = &script;
-
-	const ID roomId = GetCurrentRoomId();
-
-	Entity &player = GetEntity(script.playerId);
+	Entity &player = GetEntity(gGameController.playerId);
 	const float2 playerPos = player.position.xy;
 
-	const Room &room = GetRoom(roomId);
+	const Room &room = GetRoom();
 
 	const f32 visHalfWidth = 0.5f * LOW_SCENE_WIDTH / ART_PIXELS_PER_METER;
 	const f32 visHalfHeight = 0.5f * LOW_SCENE_HEIGHT / ART_PIXELS_PER_METER;

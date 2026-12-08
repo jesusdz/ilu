@@ -1652,7 +1652,7 @@ void CompactPrefabs(Scene &scene)
 // Spawns every entity in the prefab, offset by atPosition, as freshly created entities
 // unrelated to the template. Returns the first one, since there is no hierarchy yet to
 // name a single root.
-ID InstantiatePrefab(Engine &engine, ID prefabId, float3 atPosition)
+ID InstantiatePrefab(Engine &engine, ID prefabId, ID roomId, float3 atPosition)
 {
 	const Prefab &prefab = GetPrefab(prefabId);
 
@@ -1662,7 +1662,7 @@ ID InstantiatePrefab(Engine &engine, ID prefabId, float3 atPosition)
 		EntityDesc entityDesc = prefab.entities[i];
 		entityDesc.id = {}; // Each instance is a new entity, not the template's own
 		entityDesc.pos = entityDesc.pos + atPosition;
-		entityDesc.roomId = FindRoomAt(engine.scene, entityDesc.pos.xy);
+		entityDesc.roomId = roomId;
 
 		const ID entityId = CreateEntity(engine, entityDesc);
 		if (i == 0) {

@@ -51,6 +51,7 @@ inline ReflexID PropertyIDType(const ReflexMember &member)
 	if ( flags & ReflexMetaFlag_AudioClip )      return ReflexID_AudioClip;
 	if ( flags & ReflexMetaFlag_Entity )         return ReflexID_Entity;
 	if ( flags & ReflexMetaFlag_Room )           return ReflexID_Room;
+	if ( flags & ReflexMetaFlag_Prefab )         return ReflexID_Prefab;
 	return ReflexID_Null;
 }
 
@@ -274,9 +275,10 @@ constexpr u32 SCRIPT_DATA_MEMORY = MB(1);
 constexpr u32 PROPERTY_POOL_MEMORY = MB(1);
 constexpr u32 DESC_POOL_MEMORY = MB(1);
 
-// Per step: Commit -> Simulate -> Follow -> triggers. Per frame: DrawFrame.
+// Per step: Start -> RoomEnter -> Commit -> Simulate -> Follow -> triggers. Per frame: DrawFrame.
 enum ScriptHookType
 {
+	ScriptHook_Register,  // Before Start, and again after each engine load: binds the game's static pointers
 	ScriptHook_Start,
 	ScriptHook_Commit,    // Applies global changes requested last step. GameController only
 	ScriptHook_RoomEnter,
@@ -1025,7 +1027,9 @@ struct ScriptComponent
 	ID entityId;
 	const char *name; // Interned, and what a reload re-resolves structIndex from
 	u16 structIndex;  // NULL_SCRIPT until a script is assigned, and again if a reload drops it
-	u32 dataSize;     // Which bucket data returns to, still known once the script is gone
+	bool started;
+	bool registered;  // Cleared by every engine load, so Register binds the new DLL's statics again
+	u32 dataSize;   // Which bucket data returns to, still known once the script is gone
 	byte *data;
 };
 
@@ -1595,7 +1599,7 @@ struct Game
 	ID currentEntity;
 	ID otherEntity; // The entity entering or exiting, during a trigger hook
 
-	ID roomId;        // Only changed in GameLoop, after Commit
+	ID roomId;        // Only changed in GameLoop, before Commit
 	ID nextRoomId;
 	ID teleportedEntity; // Set by EntityTeleport, cleared by the next trigger pass
 };
@@ -2047,7 +2051,7 @@ ID CreatePrefab(Engine &engine, const PrefabDesc &desc);
 ID CreatePrefab(Engine &engine, const BinPrefabDesc &desc);
 void RemovePrefab(Scene &scene, ID prefabId);
 void CompactPrefabs(Scene &scene);
-ID InstantiatePrefab(Engine &engine, ID prefabId, float3 atPosition);
+ID InstantiatePrefab(Engine &engine, ID prefabId, ID roomId, float3 atPosition);
 
 
 ////////////////////////////////////////////////////////////////////////

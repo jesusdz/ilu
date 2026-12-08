@@ -312,6 +312,7 @@ void GameApplyStop(Engine &engine)
 void GameApplyStart(Engine &engine)
 {
 	Game &game = engine.game;
+	Scene &scene = engine.scene;
 
 	if (game.runState == GameStateStarting)
 	{
@@ -319,14 +320,14 @@ void GameApplyStart(Engine &engine)
 		game.accumulatedSeconds = 0.0f;
 		game.stepCount = 0;
 
-		// Start requests the first room, applied on the first step
 		game.roomId = {};
-		game.nextRoomId = {};
+		game.nextRoomId = scene.defaultRoomId;
 		game.teleportedEntity = {};
 
 		StartParticles(engine.scene);
 		ResetTriggers(engine.scene);
 		ResetRopes(engine.scene);
+		RunScriptHooks(engine, ScriptHook_Register);
 		RunScriptHooks(engine, ScriptHook_Start);
 		SnapshotPositions(engine);
 		game.runState = GameStateRunning;
@@ -342,6 +343,9 @@ void GameLoop(Engine &engine, const Host &host)
 	{
 		constexpr f32 fixedStepSeconds = SIMULATE_SECONDS;
 
+		// Also here just in case a DLL hot-reload happens
+		RunScriptHooks(engine, ScriptHook_Register);
+
 		InputAccumulate(game.accumulatedInput, *host.gamepad, host.window->keyboard, host.window->touches);
 
 		game.accumulatedSeconds += engine.time.deltaSeconds;
@@ -352,8 +356,7 @@ void GameLoop(Engine &engine, const Host &host)
 			GameSetInput(game, game.accumulatedInput, *host.window);
 			SnapshotPositions(engine);
 
-			RunScriptHooks(engine, ScriptHook_Commit);
-
+			RunScriptHooks(engine, ScriptHook_Start);
 			if ( game.nextRoomId )
 			{
 				game.roomId = game.nextRoomId;
@@ -363,12 +366,14 @@ void GameLoop(Engine &engine, const Host &host)
 				UpdateEntityActivity(engine);
 				RunScriptHooks(engine, ScriptHook_RoomEnter);
 			}
-
+			RunScriptHooks(engine, ScriptHook_Commit);
 			SimulateRopes(engine.scene, fixedStepSeconds);
 			RunScriptHooks(engine, ScriptHook_Simulate);
 			RunScriptHooks(engine, ScriptHook_Follow);
 			RunTriggerHooks(engine);
+
 			InputConsume(game.accumulatedInput);
+
 			game.accumulatedSeconds -= fixedStepSeconds;
 			game.stepCount++;
 		}

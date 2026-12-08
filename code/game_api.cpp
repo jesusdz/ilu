@@ -182,6 +182,12 @@ void SetRoom(ID roomId)
 	GetGame().nextRoomId = roomId;
 }
 
+GAME_API
+Room &GetRoom()
+{
+	return GetRoom(GetGame().roomId);
+}
+
 // Nullable counterpart to GetEntity, which asserts. Game code holds an ID across frames
 // and has to cope with the entity going away.
 GAME_API
@@ -207,5 +213,29 @@ void PlayMusic(ID musicId)
 {
 	Engine &engine = GetEngine();
 	MusicPlay(engine, musicId);
+}
+
+GAME_API
+ID InstantiatePrefab(ID prefabId, ID roomId = {}, float3 atPosition = {})
+{
+	if ( !Valid(prefabId) ) {
+		LOG(Warning, "InstantiatePrefab: prefab ID %u does not exist.\n", prefabId.slot);
+		return {};
+	}
+	Engine &engine = GetEngine();
+	return InstantiatePrefab(engine, prefabId, roomId, atPosition);
+}
+
+GAME_API
+ID InstantiatePrefab(ID prefabId, float3 atPosition = {})
+{
+	return InstantiatePrefab(prefabId, NullID, atPosition);
+}
+
+GAME_API
+void RemoveEntity(ID entity)
+{
+	Engine &engine = GetEngine();
+	RemoveEntity(engine, entity);
 }
 
