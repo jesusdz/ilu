@@ -239,3 +239,9 @@ void RemoveEntity(ID entity)
 	RemoveEntity(engine, entity);
 }
 
+GAME_API
+void ShowFog(bool show)
+{
+	GetGame().showFog = show;
+}
+

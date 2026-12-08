@@ -148,10 +148,13 @@ void Commit(GameController &controller)
 			} else {
 				controller.playerId = InstantiatePrefab(controller.playerPrefab, Float3(controller.nextSpawnPosition, 0.0));
 			}
+
+			ShowFog(true);
 		}
 		else
 		{
 			RemoveEntity(controller.playerId);
+			ShowFog(false);
 		}
 
 		gCameraController.cutToTarget = true;

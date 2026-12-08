@@ -1493,7 +1493,7 @@ bool RenderGraphics(Engine &engine)
 #endif
 
 		// Fog
-		if ( engine.game.runState == GameStateRunning )
+		if ( engine.game.runState == GameStateRunning && engine.game.showFog )
 		{
 			RENDER_BLOCK(Fog);
 

@@ -1595,6 +1595,7 @@ struct Game
 	u32 stepCount;
 	float3 prevCameraPosition;
 	bool cutInterpolation; // The next frame renders without interpolating, cleared by the renderer
+	bool showFog;          // Set by game code through ShowFog, reset on every start
 
 	ID currentEntity;
 	ID otherEntity; // The entity entering or exiting, during a trigger hook
