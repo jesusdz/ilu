@@ -216,7 +216,7 @@ void PlayMusic(ID musicId)
 }
 
 GAME_API
-ID InstantiatePrefab(ID prefabId, ID roomId = {}, float3 atPosition = {})
+ID InstantiatePrefab(ID prefabId, ID roomId, float3 atPosition = {})
 {
 	if ( !Valid(prefabId) ) {
 		LOG(Warning, "InstantiatePrefab: prefab ID %u does not exist.\n", prefabId.slot);

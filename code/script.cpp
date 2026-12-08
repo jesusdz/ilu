@@ -273,22 +273,36 @@ void RunScriptHooks(Engine &engine, ScriptHookType hook)
 	Scene &scene = engine.scene;
 	Game &game = engine.game;
 	const ScriptHookScope scope = sScriptHooks[hook].scope;
-	for (u32 i = 0; i < scene.componentPools[ComponentType_Script].count; ++i)
+
+	// Hooks can remove scripts, which swaps the last one into the hole, so the pass walks the
+	// entities that had one when it began. Scripts added meanwhile wait for their Start anyway.
+	Scratch scratch;
+	const u32 count = scene.componentPools[ComponentType_Script].count;
+	ID *entityIds = PushArray(scratch.arena, ID, count);
+	for (u32 i = 0; i < count; ++i) {
+		entityIds[i] = scene.scriptComponents[i].entityId;
+	}
+
+	for (u32 i = 0; i < count; ++i)
 	{
-		const ID entityId = scene.scriptComponents[i].entityId;
+		const ID entityId = entityIds[i];
+		if ( !HasComponents(scene, entityId, Component_Script) ) {
+			continue;
+		}
+
 		const u16 entityIndex = GetEntityIndex(scene, entityId);
 		const Activity activity = scene.entities[entityIndex].activity;
 
 		if ( scope == ScriptHookScope_AllEntities || activity == Activity_Active )
 		{
-			RunScriptHook(engine, entityId, scene.scriptComponents[i], hook);
+			RunScriptHook(engine, entityId, GetScript(scene, entityId), hook);
 		}
 		else if ( scope == ScriptHookScope_ActiveAndSleepyThrottled && activity == Activity_Sleepy &&
 		          (game.stepCount + entityIndex) % SLEEPY_STEP_INTERVAL == 0 )
 		{
 			const f32 stepSeconds = game.deltaSeconds;
 			game.deltaSeconds = SLEEPY_STEP_INTERVAL * SIMULATE_SECONDS;
-			RunScriptHook(engine, entityId, scene.scriptComponents[i], hook);
+			RunScriptHook(engine, entityId, GetScript(scene, entityId), hook);
 			game.deltaSeconds = stepSeconds;
 		}
 	}

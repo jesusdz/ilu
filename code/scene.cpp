@@ -432,8 +432,8 @@ void UpdateParticles(Scene &scene, f32 deltaSeconds)
 
 		if ( particles.culledSeconds > 0.0f )
 		{
-			// Only the time spent culled: what was emitted before that is still alive,
-			// and replaying it would double the density at the edge of the view
+			// Only the time spent culled, or owed by PlayParticles' prewarm: what was emitted
+			// before that is still alive, and replaying it would double the density at the edge of the view
 			if ( EmitsContinuously(effect) ) {
 				PrewarmParticles(scene, particles.entityId, effect, Min(particles.culledSeconds, effect.lifetime.max));
 			}
@@ -497,7 +497,9 @@ void PlayParticles(Scene &scene, ID entityId)
 				{
 					// Past the longest lifetime everything emitted earlier is dead, so this
 					// window is the whole steady state. The burst would be dead too.
-					PrewarmParticles(scene, entityId, effect, effect.lifetime.max);
+					// Owed rather than spawned: UpdateParticles pays it once the emitter is
+					// Active and in view, so emitters outside the current room cost nothing.
+					particles.culledSeconds = effect.lifetime.max;
 				}
 				else
 				{

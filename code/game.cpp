@@ -129,31 +129,29 @@ void OnRoomEnter(RoomInfo &roomInfo)
 REFLEX()
 void OnRoomEnter(GameController &controller)
 {
-	gGameController.didEnterRoom = true;
+	controller.didEnterRoom = true;
 }
 
 REFLEX()
 void Commit(GameController &controller)
 {
-	Room &room = GetRoom();
-
-	if ( gGameController.didEnterRoom )
+	if ( controller.didEnterRoom )
 	{
-		gGameController.didEnterRoom = false;
-		const bool isPlayingRoom = !gGameController.roomInfo.isMenu;
-		gGameController.roomInfo = {};
+		controller.didEnterRoom = false;
+		const bool isPlayingRoom = !controller.roomInfo.isMenu;
+		controller.roomInfo = {};
 
 		if ( isPlayingRoom )
 		{
-			if (!controller.playerId)
-			{
-				const float3 spawnPos = Float3(FindSpawnPosition(room.id), 0.0);
-				controller.playerId = InstantiatePrefab(controller.playerPrefab, spawnPos);
-			}
-
 			if ( Entity *player = TryGetEntity(controller.playerId) ) {
 				EntityTeleport(*player, float3{controller.nextSpawnPosition.x, controller.nextSpawnPosition.y, player->position.z});
+			} else {
+				controller.playerId = InstantiatePrefab(controller.playerPrefab, Float3(controller.nextSpawnPosition, 0.0));
 			}
+		}
+		else
+		{
+			RemoveEntity(controller.playerId);
 		}
 
 		gCameraController.cutToTarget = true;
@@ -714,10 +712,19 @@ void Start(CameraController &script)
 REFLEX()
 void Follow(CameraController &script)
 {
-	Entity &player = GetEntity(gGameController.playerId);
-	const float2 playerPos = player.position.xy;
-
 	const Room &room = GetRoom();
+
+	const Entity *playerPtr = TryGetEntity(gGameController.playerId);
+	if ( !playerPtr )
+	{
+		const float4 roomBounds = RoomInnerBounds(room);
+		script.camera.position.xy = 0.5f * (roomBounds.xy + roomBounds.zw);
+		SetCamera(script.camera);
+		script.cutToTarget = false;
+		return;
+	}
+	const Entity &player = *playerPtr;
+	const float2 playerPos = player.position.xy;
 
 	const f32 visHalfWidth = 0.5f * LOW_SCENE_WIDTH / ART_PIXELS_PER_METER;
 	const f32 visHalfHeight = 0.5f * LOW_SCENE_HEIGHT / ART_PIXELS_PER_METER;
