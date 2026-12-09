@@ -15,9 +15,13 @@ struct GameController
 	REFLEX(Prefab)
 	ID playerPrefab;
 
+	REFLEX(Sprite)
+	ID debugSprite;
+
 	ID playerId;
 
 	bool didEnterRoom;
+	bool isMenu;
 	RoomInfo roomInfo;
 	float2 nextSpawnPosition;
 };
@@ -138,7 +142,8 @@ void Commit(GameController &controller)
 	if ( controller.didEnterRoom )
 	{
 		controller.didEnterRoom = false;
-		const bool isPlayingRoom = !controller.roomInfo.isMenu;
+		controller.isMenu = controller.roomInfo.isMenu;
+		const bool isPlayingRoom = !controller.isMenu;
 		controller.roomInfo = {};
 
 		if ( isPlayingRoom )
@@ -164,9 +169,14 @@ void Commit(GameController &controller)
 REFLEX()
 void DrawFrame(GameController &controller)
 {
-	//GuiRect({8, 8}, {32, 16}, {1, 0, 0, 1}); // plain: no bloom
-	//GuiRect({8, 28}, {32, 16}, {1, 1, 1, 1}, 4.0f); // HDR: should glow
-	//GuiRect({ART_WIDTH - 40.0f, ART_HEIGHT - 24.0f}, {32, 16}, {0, 1, 0, 1}); // bottom-right corner
+	if ( controller.isMenu )
+	{
+		GuiRect({8, 8}, {32, 16}, {1, 0, 0, 1}); // plain: no bloom
+		GuiRect({8, 28}, {32, 16}, {1, 1, 1, 1}, 4.0f); // HDR: should glow
+		GuiRect({ART_WIDTH - 40.0f, ART_HEIGHT - 24.0f}, {32, 16}, {0, 1, 0, 1}); // bottom-right corner
+
+		GuiSprite(controller.debugSprite, {100.0f, 80.0f});
+	}
 }
 
 REFLEX()

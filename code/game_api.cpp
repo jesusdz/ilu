@@ -245,3 +245,31 @@ void ShowFog(bool show)
 	GetGame().showFog = show;
 }
 
+GAME_API
+void GuiRect(float2 pos, float2 size, float4 color, f32 intensity = 1.0f)
+{
+	GuiScreenQuad(GetEngine().gfx.whiteImage, {0, 0}, {1, 1}, pos, size, color, intensity);
+}
+
+GAME_API
+void GuiSprite(ID spriteId, float2 pos, u32 frame = 0, float4 color = {1, 1, 1, 1}, f32 intensity = 1.0f)
+{
+	if ( !Valid(spriteId) ) {
+		return;
+	}
+
+	Graphics &gfx = GetEngine().gfx;
+	const Sprite &sprite = GetSprite(spriteId);
+	const Texture &texture = GetTexture(sprite.textureId);
+	const Image image = GetTextureImage(gfx, sprite.textureId, gfx.pinkImage);
+
+	const u32 lastFrame = sprite.frameCount > 0 ? sprite.frameCount - 1 : 0;
+	const float2 uvSize = { (f32)sprite.size.x / texture.size.x, (f32)sprite.size.y / texture.size.y };
+	const float2 uvPos = {
+		(f32)sprite.pos.x / texture.size.x + Min(frame, lastFrame) * uvSize.x,
+		(f32)sprite.pos.y / texture.size.y,
+	};
+	const float2 size = { (f32)sprite.size.x, (f32)sprite.size.y };
+	GuiScreenQuad(image, uvPos, uvSize, pos, size, color, intensity);
+}
+

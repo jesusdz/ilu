@@ -2141,7 +2141,6 @@ void DrawSprite(ID spriteId, float2 worldPos, float4 pcolor);
 void DrawBox(float2 pos, float2 size, float4 color);
 void DrawBox(float3 pos, float2 size, float4 color);
 void DrawBoxOutline(float2 pos, float2 size, float4 color);
-void GuiRect(float2 pos, float2 size, float4 color, f32 intensity = 1.0f);
 void DrawParticles(const Scene &scene);
 
 

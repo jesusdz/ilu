@@ -177,11 +177,6 @@ static void GuiScreenQuad(Image image, float2 uvPos, float2 uvSize, float2 pos, 
 	GuiAppendBatch(gfx, image, DrawSpace_Screen, 6);
 }
 
-void GuiRect(float2 pos, float2 size, float4 color, f32 intensity)
-{
-	GuiScreenQuad(GetEngine().gfx.whiteImage, {0, 0}, {1, 1}, pos, size, color, intensity);
-}
-
 static void GenerateParticles(const Scene &scene, bool is2D, bool interpolate, f32 interpolationAlpha)
 {
 	PROFILE_BLOCK(GenerateParticles);

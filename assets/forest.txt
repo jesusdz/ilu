@@ -4,7 +4,7 @@
 Scene scene = {
  .projectionType = ProjectionPerspective,
  .ambientLight = {0.132129, 0.263956, 0.515625},
- .defaultRoomId = 1021,
+ .defaultRoomId = 1086,
 };
 
 
@@ -583,6 +583,7 @@ Entity GameController = {
   .name = "GameController",
   .properties = {
    .playerPrefab = 1089,
+   .debugSprite = 1012,
   },
  },
 };
