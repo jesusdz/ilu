@@ -774,10 +774,8 @@ static ButtonState DPadStateFromEvent(ButtonState prevState, i32 expectedValue, 
 	return state;
 }
 
-static bool InitializeGamepad(Platform &platform)
+static bool TryOpenGamepad()
 {
-	LOG(Info, "Input system initialization:\n");
-
 	gamepadFd = -1;
 
 	char path[MAX_PATH_LENGTH] = {};
@@ -802,7 +800,12 @@ static bool InitializeGamepad(Platform &platform)
 					continue;
 				}
 
-				if ( ioctl(fd, EVIOCGNAME(sizeof(name)), name) != -1 )
+				u8 keyBits[KEY_MAX / 8 + 1] = {};
+				const bool isGamepad =
+					ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(keyBits)), keyBits) != -1 &&
+					( keyBits[BTN_GAMEPAD/8] & (1 << ( BTN_GAMEPAD % 8 )) );
+
+				if ( isGamepad && ioctl(fd, EVIOCGNAME(sizeof(name)), name) != -1 )
 				{
 					LOG(Info, "- Device path: %s\n", path);
 					LOG(Info, "- Device name: %s\n", name);
@@ -822,20 +825,40 @@ static bool InitializeGamepad(Platform &platform)
 	return found;
 }
 
+static bool InitializeGamepad(Platform &platform)
+{
+	LOG(Info, "Input system initialization:\n");
+
+	return TryOpenGamepad();
+}
+
 static void UpdateGamepad(Platform &platform)
 {
 	Gamepad &gamepad = platform.gamepad;
 
+	// Update button states
+	for (u32 i = 0; i < ARRAY_COUNT(gamepad.buttons); ++i) {
+		if (gamepad.buttons[i] == BUTTON_STATE_PRESS) {
+			gamepad.buttons[i] = BUTTON_STATE_PRESSED;
+		} else if (gamepad.buttons[i] == BUTTON_STATE_RELEASE) {
+			gamepad.buttons[i] = BUTTON_STATE_IDLE;
+		}
+	}
+
+	// Try reconnect if disconnected
+	if (gamepadFd == -1)
+	{
+		static u32 framesUntilRescan = 0;
+		if (framesUntilRescan == 0)
+		{
+			TryOpenGamepad();
+			framesUntilRescan = 60;
+		}
+		framesUntilRescan--;
+	}
+
 	if (gamepadFd != -1)
 	{
-		// Update button states
-		for (u32 i = 0; i < ARRAY_COUNT(gamepad.buttons); ++i) {
-			if (gamepad.buttons[i] == BUTTON_STATE_PRESS) {
-				gamepad.buttons[i] = BUTTON_STATE_PRESSED;
-			} else if (gamepad.buttons[i] == BUTTON_STATE_RELEASE) {
-			}
-		}
-
 		ssize_t size = 0;
 		input_event event;
 
@@ -886,7 +909,22 @@ static void UpdateGamepad(Platform &platform)
 			}
 		}
 
-		if (errno != EAGAIN)
+		if (errno == ENODEV)
+		{
+			LOG(Info, "Gamepad disconnected\n");
+			close(gamepadFd);
+			gamepadFd = -1;
+			for (u32 i = 0; i < ARRAY_COUNT(gamepad.buttons); ++i) {
+				if (gamepad.buttons[i] != BUTTON_STATE_IDLE) {
+					gamepad.buttons[i] = BUTTON_STATE_RELEASE;
+				}
+			}
+			gamepad.leftTrigger = 0.0f;
+			gamepad.rightTrigger = 0.0f;
+			gamepad.leftAxis = {};
+			gamepad.rightAxis = {};
+		}
+		else if (errno != EAGAIN)
 		{
 			LOG(Warning, "Error reading gamepad input\n");
 		}
