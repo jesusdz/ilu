@@ -1,4 +1,4 @@
-.PHONY: default build_and_run build_and_debug ilu dll reflex data clean directories unit_test_ilu main_interpreter main_spirv main_atof main_cast main_alsa main_gamepad
+.PHONY: default build_and_run build_and_debug ilu dll reflex strgen data clean directories unit_test_ilu main_interpreter main_spirv main_atof main_cast main_alsa main_gamepad
 
 UNAME_S := $(shell uname -s)
 
@@ -38,8 +38,9 @@ BUILD_MISC_TOOL= ${CXX} ${CXXFLAGS} -o ${BUILD_DIR}/$@ code/misc/$@.cpp
 ilu: dll
 	${CXX} ${CXXFLAGS} -o ${BUILD_DIR}/ilu ${PLATFORM_LANG} code/platform.cpp ${VULKAN_INCLUDE} ${PLATFORM_LIBS}
 
-dll: directories ${BUILD_DIR}/reflex
+dll: directories ${BUILD_DIR}/reflex ${BUILD_DIR}/strgen
 	${BUILD_DIR}/reflex code/engine.h code/game.cpp > code/reflex.generated.h
+	${BUILD_DIR}/strgen assets/strings_en.txt > code/strings.generated.h
 	${CXX} ${CXXFLAGS} ${SHARED_FLAGS} -o ${BUILD_DIR}/engine.so code/engine.cpp ${VULKAN_INCLUDE}
 
 # `reflex` always rebuilds the tool, ${BUILD_DIR}/reflex only builds it when missing
@@ -48,6 +49,12 @@ reflex: directories
 
 ${BUILD_DIR}/reflex: | directories
 	${CXX} ${CXXFLAGS} -o ${BUILD_DIR}/reflex code/reflex/reflex.cpp
+
+strgen: directories
+	${CXX} ${CXXFLAGS} -o ${BUILD_DIR}/strgen code/strgen/strgen.cpp
+
+${BUILD_DIR}/strgen: | directories
+	${CXX} ${CXXFLAGS} -o ${BUILD_DIR}/strgen code/strgen/strgen.cpp
 
 unit_test_ilu: directories
 	${CXX} ${CXXFLAGS} -o ${BUILD_DIR}/unit_test_ilu code/tests/unit_test_ilu.cpp

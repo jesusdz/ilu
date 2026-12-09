@@ -36,6 +36,7 @@ if [%target%] == [] goto ilu
 if "%target%" == "unit_test_ilu" goto unit_test_ilu
 if "%target%" == "main_cast" goto main_cast
 if "%target%" == "reflex" goto reflex
+if "%target%" == "strgen" goto strgen
 if "%target%" == "ilu" goto ilu
 if "%target%" == "dll" goto dll
 if "%target%" == "main_d3d12" goto main_d3d12
@@ -62,6 +63,18 @@ exit /b 0
 
 
 REM ######################################################
+REM Strgen
+REM ######################################################
+: strgen
+
+pushd %BuildDir%
+cl %CommonCompilerFlags% ..\code\strgen\strgen.cpp /link %CommonLinkerFlags% || (popd & exit /b 1)
+popd
+exit /b 0
+
+
+
+REM ######################################################
 REM ilu
 REM ######################################################
 : ilu
@@ -80,13 +93,17 @@ REM DLL
 REM ######################################################
 : dll
 
+if not exist %BuildDir%\strgen.exe (
+	call :strgen
+	if errorlevel 1 exit /b 1
+)
 if not exist %BuildDir%\reflex.exe (
 	call :reflex
 	if errorlevel 1 exit /b 1
 )
 pushd %BuildDir%
-reflex.exe ..\code\engine.h ..\code\game.cpp > ..\code\reflex.generated.h
-if errorlevel 1 (popd & exit /b 1)
+reflex.exe ..\code\engine.h ..\code\game.cpp > ..\code\reflex.generated.h || (echo reflex failed, see code\reflex.generated.h & popd & exit /b 1)
+strgen.exe ..\assets\strings_en.txt > ..\code\strings.generated.h || (echo strgen failed, see code\strings.generated.h & popd & exit /b 1)
 cl %CommonCompilerFlags% %VulkanInclude% /LD ..\code\engine.cpp /Feengine.dll || (popd & exit /b 1)
 popd
 exit /b 0

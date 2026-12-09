@@ -881,10 +881,10 @@ void Follow(CameraController &script)
 	script.cutToTarget = false;
 }
 
-constexpr const char *MainMenuOptions[] = {
-	"New game",
-	"Continue",
-	"Options",
+constexpr StringId MainMenuOptions[] = {
+	Str_NewGame,
+	Str_Continue,
+	Str_Options,
 };
 
 REFLEX()
@@ -907,20 +907,18 @@ void Simulate(MainMenu &menu)
 REFLEX()
 void DrawFrame(MainMenu &menu)
 {
-	GuiRect({8, 8}, {32, 16}, {1, 0, 0, 1}); // plain: no bloom
-	GuiRect({8, 28}, {32, 16}, {1, 1, 1, 1}, 4.0f); // HDR: should glow
-	GuiRect({ART_WIDTH - 40.0f, ART_HEIGHT - 24.0f}, {32, 16}, {0, 1, 0, 1}); // bottom-right corner
-
 	for (i32 i = 0; i < ARRAY_COUNT(MainMenuOptions); ++i)
 	{
 		const f32 intensity = menu.selectedItem == i ? 3.0f : 0.2f;
-		const char *text = MainMenuOptions[i];
+		const char *text = Tr(MainMenuOptions[i]);
 		const f32 textWidth = GuiTextWidth(text);
 		const f32 itemX = 0.5f * (ART_WIDTH - textWidth);
 		const f32 itemY = 60.0f + 25.0f * i;
 		const float2 itemPos = float2{itemX, itemY};
 		GuiText(text, itemPos, {1, 1, 1, 1}, intensity);
-	}
 
-	GuiSprite(menu.debugSprite, {50.0f, 50.0f});
+		if ( menu.selectedItem == i ) {
+			GuiSprite(menu.debugSprite, itemPos - float2{24.0f, 0.0f});
+		}
+	}
 }

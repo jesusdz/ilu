@@ -1,0 +1,4 @@
+// Menu
+NewGame   "New game"
+Continue  "Continue"
+Options   "Options"

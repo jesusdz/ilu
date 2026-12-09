@@ -125,6 +125,7 @@ static void EngineStartup(Host &host)
 	engine.descArena = PushSubArena(GlobalArena, DESC_POOL_MEMORY, "Descriptor pools");
 	engine.entityDescPool.arena = &engine.descArena;
 	engine.componentDescPool.arena = &engine.descArena;
+	engine.localization.arena = PushSubArena(GlobalArena, KB(128), "Strings");
 
 #if USE_DATA_BUILD
 	bool buildAssets = false;
@@ -219,6 +220,9 @@ ENGINE_API bool EngineInitializeSystems(Host &host)
 		LOG(Error, "InitializeAudio failed!\n");
 		return false;
 	}
+
+	// Localization
+	LocalizationSetLanguage(engine.localization, LanguageEnglish);
 
 	return true;
 }
@@ -329,6 +333,7 @@ ENGINE_API void EngineFrame(Host &host)
 		GameApplyStop(engine);
 		SceneApplyChanges(engine);
 		GraphicsApplyChanges(engine, host);
+		LocalizationApplyChanges(engine, host);
 		GameApplyStart(engine);
 
 #if USE_UI
@@ -439,6 +444,7 @@ ENGINE_API void EngineCleanupSystems(Host &host)
 #include "data.cpp"
 #include "audio.cpp"
 #include "properties.cpp"
+#include "localization.cpp"
 
 // Game
 #include "game_loop.cpp"

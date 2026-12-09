@@ -310,3 +310,9 @@ f32 GuiTextHeight()
 	return FontTextHeight(GetEngine().gfx.guiFont);
 }
 
+GAME_API
+const char *Tr(StringId id)
+{
+	return LocalizedString(GetEngine().localization, id);
+}
+
