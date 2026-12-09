@@ -822,7 +822,7 @@ Entity moonlight = {
 Entity RoomInfo = {
  .id = 1090,
  .roomId = 1086,
- .pos = {-19.000000, 2.000000, 0.000000},
+ .pos = {-28.000000, 2.000000, 0.000000},
  .scale = 1.000000,
  .script = {
   .name = "RoomInfo",
@@ -1118,6 +1118,9 @@ Room MenuMain = {
    .visible = 1,
    .isCollider = 1,
    .isBackground = 0,
+   .tiles = {
+    {-30, 0, 1}, {-11, 11, 1}, 
+   },
   },
  },
 };

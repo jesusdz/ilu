@@ -130,8 +130,9 @@ static ShaderSourceDesc shaderSourceDescs[] = {
 	{ .type = ShaderTypeCompute,  .filename = "light_binning.hlsl",  .entryPoint = "CSMain",      .name = "light_binning" },
 	{ .type = ShaderTypeCompute,  .filename = "compute.hlsl",        .entryPoint = "main_clear",  .name = "compute_clear" },
 	{ .type = ShaderTypeCompute,  .filename = "compute.hlsl",        .entryPoint = "main_update", .name = "compute_update" },
-	{ .type = ShaderTypeVertex,   .filename = "debug_draw.hlsl",     .entryPoint = "VSMain",      .name = "vs_debug_draw" },
-	{ .type = ShaderTypeFragment, .filename = "debug_draw.hlsl",     .entryPoint = "PSMain",      .name = "fs_debug_draw" },
+	{ .type = ShaderTypeVertex,   .filename = "gui.hlsl",            .entryPoint = "VSWorld",     .name = "vs_gui_world" },
+	{ .type = ShaderTypeVertex,   .filename = "gui.hlsl",            .entryPoint = "VSScreen",    .name = "vs_gui_screen" },
+	{ .type = ShaderTypeFragment, .filename = "gui.hlsl",            .entryPoint = "PSMain",      .name = "fs_gui" },
 	{ .type = ShaderTypeVertex,   .filename = "particles.hlsl",      .entryPoint = "VSMain",      .name = "vs_particles" },
 	{ .type = ShaderTypeFragment, .filename = "particles.hlsl",      .entryPoint = "PSMain",      .name = "fs_particles" },
 	{ .type = ShaderTypeVertex,   .filename = "fog.hlsl",            .entryPoint = "VSMain",      .name = "vs_fog" },
@@ -1477,21 +1478,44 @@ static const ShaderAndPipelineDesc pipelineDescs[] =
 	},
 #endif // USE_EDITOR
 	{
-		.vsName = "vs_debug_draw",
-		.fsName = "fs_debug_draw",
-		.renderPass = "scene_renderpass",
-		.index = Pipeline_DebugDraw,
+		.vsName = "vs_gui_world",
+		.fsName = "fs_gui",
+		.renderPass = "effects_renderpass",
+		.index = Pipeline_GuiWorld,
 		.desc = {
-			.name = "pipeline_debug_draw",
-			.vsFunction = "VSMain",
+			.name = "pipeline_gui_world",
+			.vsFunction = "VSWorld",
 			.fsFunction = "PSMain",
 			.vertexBufferCount = 1,
-			.vertexBuffers = { { .stride = 24 }, },
-			.vertexAttributeCount = 3,
+			.vertexBuffers = { { .stride = 28 }, },
+			.vertexAttributeCount = 4,
 			.vertexAttributes = {
 				{ .bufferIndex = 0, .location = 0, .offset = 0,  .format = FormatFloat3, },
 				{ .bufferIndex = 0, .location = 1, .offset = 12, .format = FormatFloat2, },
 				{ .bufferIndex = 0, .location = 2, .offset = 20, .format = FormatRGBA8, },
+				{ .bufferIndex = 0, .location = 3, .offset = 24, .format = FormatFloat, },
+			},
+			.depthTest = false,
+			.blending = true,
+		}
+	},
+	{
+		.vsName = "vs_gui_screen",
+		.fsName = "fs_gui",
+		.renderPass = "effects_renderpass",
+		.index = Pipeline_GuiScreen,
+		.desc = {
+			.name = "pipeline_gui_screen",
+			.vsFunction = "VSScreen",
+			.fsFunction = "PSMain",
+			.vertexBufferCount = 1,
+			.vertexBuffers = { { .stride = 28 }, },
+			.vertexAttributeCount = 4,
+			.vertexAttributes = {
+				{ .bufferIndex = 0, .location = 0, .offset = 0,  .format = FormatFloat3, },
+				{ .bufferIndex = 0, .location = 1, .offset = 12, .format = FormatFloat2, },
+				{ .bufferIndex = 0, .location = 2, .offset = 20, .format = FormatRGBA8, },
+				{ .bufferIndex = 0, .location = 3, .offset = 24, .format = FormatFloat, },
 			},
 			.depthTest = false,
 			.blending = true,
@@ -1982,20 +2006,20 @@ bool InitializeGraphics(Engine &engine, Arena &globalArena)
 	gfx.globalVertexArena = MakeBufferArena( gfx, CreateVertexBuffer(gfx, MB(4)) );
 	gfx.globalIndexArena = MakeBufferArena( gfx, CreateIndexBuffer(gfx, MB(4)) );
 
-#define MAX_DEBUG_DRAW_VERTICES (6 * 16384)
+#define MAX_GUI_VERTICES (6 * 16384)
 
-	// Create debug draw vertex buffers
+	// Create gui vertex buffers
 	for (u32 i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i)
 	{
-		gfx.debugDrawVertexBuffer[i] = CreateBuffer(
+		gfx.guiVertexBuffer[i] = CreateBuffer(
 			gpu,
-			sizeof(DebugDrawVertex) * MAX_DEBUG_DRAW_VERTICES,
+			sizeof(GuiVertex) * MAX_GUI_VERTICES,
 			BufferUsageVertexBuffer,
 			HeapType_Dynamic);
 
-		gfx.debugDrawVertices[i] = (DebugDrawVertex*)GetBufferPtr(gpu, gfx.debugDrawVertexBuffer[i]);
+		gfx.guiVertices[i] = (GuiVertex*)GetBufferPtr(gpu, gfx.guiVertexBuffer[i]);
 	}
-	gfx.debugDrawVerticesCPU = PushArray(globalArena, DebugDrawVertex, MAX_DEBUG_DRAW_VERTICES);
+	gfx.guiVerticesCPU = PushArray(globalArena, GuiVertex, MAX_GUI_VERTICES);
 
 	for (u32 i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i)
 	{

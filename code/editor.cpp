@@ -217,7 +217,7 @@ static u32 EditorEntityIconSlot(const Scene &scene, const Entity &entity)
 }
 
 // Rooms first, so entity icons draw over them and win the pick. Then ordered by
-// kIconOrder: consecutive icons share an image and DebugDrawAppendBatch merges them,
+// kIconOrder: consecutive icons share an image and GuiAppendBatch merges them,
 // one batch per icon type
 static u32 EditorGatherIcons(Arena &arena, EditorViewportIcon *&outIcons)
 {

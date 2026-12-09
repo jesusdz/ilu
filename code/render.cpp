@@ -18,23 +18,24 @@ static constexpr float4 ColorOrange = { 1.0f, 0.5f, 0.0f, 1.0f };
 ////////////////////////////////////////////////////////////////////////
 // Immediate draw
 
-static void DebugDrawAppendBatch(Graphics &gfx, Image image, u32 vertexCount)
+static void GuiAppendBatch(Graphics &gfx, Image image, DrawSpace space, u32 vertexCount)
 {
-	if ( gfx.debugDrawBatchCount > 0 )
+	if ( gfx.guiBatchCount > 0 )
 	{
-		DrawBatch &lastBatch = gfx.debugDrawBatches[gfx.debugDrawBatchCount - 1];
-		if ( lastBatch.image == image )
+		DrawBatch &lastBatch = gfx.guiBatches[gfx.guiBatchCount - 1];
+		if ( lastBatch.image == image && lastBatch.space == space )
 		{
 			lastBatch.vertexCount += vertexCount;
 			return;
 		}
 	}
 
-	ASSERT( gfx.debugDrawBatchCount < MAX_DEBUG_DRAW_BATCHES );
-	DrawBatch &batch = gfx.debugDrawBatches[gfx.debugDrawBatchCount++];
+	ASSERT( gfx.guiBatchCount < MAX_GUI_BATCHES );
+	DrawBatch &batch = gfx.guiBatches[gfx.guiBatchCount++];
 	batch.image = image;
-	batch.vertexIndex = gfx.debugDrawVertexCount - vertexCount;
+	batch.vertexIndex = gfx.guiVertexCount - vertexCount;
 	batch.vertexCount = vertexCount;
+	batch.space = space;
 }
 
 static void DrawImage(Image image, float2 uvPos, float2 uvSize, float2 worldPos, float2 worldSize, float4 color)
@@ -42,19 +43,19 @@ static void DrawImage(Image image, float2 uvPos, float2 uvSize, float2 worldPos,
 	Engine &engine = GetEngine();
 	Graphics &gfx = engine.gfx;
 
-	ASSERT( gfx.debugDrawVertexCount + 6 <= MAX_DEBUG_DRAW_VERTICES );
+	ASSERT( gfx.guiVertexCount + 6 <= MAX_GUI_VERTICES );
 
 	const rgba rgbaColor = Rgba(color);
-	DebugDrawVertex *v = gfx.debugDrawVerticesCPU + gfx.debugDrawVertexCount;
-	v[0] = DebugDrawVertex{ Float3(worldPos + float2{0, 0}, 0.0f),                     uvPos + float2{0, uvSize.y}, rgbaColor };
-	v[1] = DebugDrawVertex{ Float3(worldPos + float2{worldSize.x, worldSize.y}, 0.0f), uvPos + float2{uvSize.x, 0}, rgbaColor };
-	v[2] = DebugDrawVertex{ Float3(worldPos + float2{0, worldSize.y}, 0.0f),           uvPos,                       rgbaColor };
-	v[3] = DebugDrawVertex{ Float3(worldPos + float2{0, 0}, 0.0f),                     uvPos + float2{0, uvSize.y}, rgbaColor };
-	v[4] = DebugDrawVertex{ Float3(worldPos + float2{worldSize.x, 0}, 0.0f),           uvPos + uvSize,              rgbaColor };
-	v[5] = DebugDrawVertex{ Float3(worldPos + float2{worldSize.x, worldSize.y}, 0.0f), uvPos + float2{uvSize.x, 0}, rgbaColor };
-	gfx.debugDrawVertexCount += 6;
+	GuiVertex *v = gfx.guiVerticesCPU + gfx.guiVertexCount;
+	v[0] = GuiVertex{ Float3(worldPos + float2{0, 0}, 0.0f),                     uvPos + float2{0, uvSize.y}, rgbaColor, 1.0f };
+	v[1] = GuiVertex{ Float3(worldPos + float2{worldSize.x, worldSize.y}, 0.0f), uvPos + float2{uvSize.x, 0}, rgbaColor, 1.0f };
+	v[2] = GuiVertex{ Float3(worldPos + float2{0, worldSize.y}, 0.0f),           uvPos,                       rgbaColor, 1.0f };
+	v[3] = GuiVertex{ Float3(worldPos + float2{0, 0}, 0.0f),                     uvPos + float2{0, uvSize.y}, rgbaColor, 1.0f };
+	v[4] = GuiVertex{ Float3(worldPos + float2{worldSize.x, 0}, 0.0f),           uvPos + uvSize,              rgbaColor, 1.0f };
+	v[5] = GuiVertex{ Float3(worldPos + float2{worldSize.x, worldSize.y}, 0.0f), uvPos + float2{uvSize.x, 0}, rgbaColor, 1.0f };
+	gfx.guiVertexCount += 6;
 
-	DebugDrawAppendBatch(gfx, image, 6);
+	GuiAppendBatch(gfx, image, DrawSpace_World, 6);
 }
 
 static void DrawImage(Image image, float2 worldPos, float2 worldSize, float4 color)
@@ -67,19 +68,19 @@ static void DrawImage(Image image, float2 uvPos, float2 uvSize, float3 worldPos,
 	Engine &engine = GetEngine();
 	Graphics &gfx = engine.gfx;
 
-	ASSERT( gfx.debugDrawVertexCount + 6 <= MAX_DEBUG_DRAW_VERTICES );
+	ASSERT( gfx.guiVertexCount + 6 <= MAX_GUI_VERTICES );
 
 	const rgba rgbaColor = Rgba(color);
-	DebugDrawVertex *v = gfx.debugDrawVerticesCPU + gfx.debugDrawVertexCount;
-	v[0] = DebugDrawVertex{ worldPos,              uvPos + uvSize * float2{0, 1}, rgbaColor };
-	v[1] = DebugDrawVertex{ worldPos + right + up, uvPos + uvSize * float2{1, 0}, rgbaColor };
-	v[2] = DebugDrawVertex{ worldPos + up,         uvPos + uvSize * float2{0, 0}, rgbaColor };
-	v[3] = DebugDrawVertex{ worldPos,              uvPos + uvSize * float2{0, 1}, rgbaColor };
-	v[4] = DebugDrawVertex{ worldPos + right,      uvPos + uvSize * float2{1, 1}, rgbaColor };
-	v[5] = DebugDrawVertex{ worldPos + right + up, uvPos + uvSize * float2{1, 0}, rgbaColor };
-	gfx.debugDrawVertexCount += 6;
+	GuiVertex *v = gfx.guiVerticesCPU + gfx.guiVertexCount;
+	v[0] = GuiVertex{ worldPos,              uvPos + uvSize * float2{0, 1}, rgbaColor, 1.0f };
+	v[1] = GuiVertex{ worldPos + right + up, uvPos + uvSize * float2{1, 0}, rgbaColor, 1.0f };
+	v[2] = GuiVertex{ worldPos + up,         uvPos + uvSize * float2{0, 0}, rgbaColor, 1.0f };
+	v[3] = GuiVertex{ worldPos,              uvPos + uvSize * float2{0, 1}, rgbaColor, 1.0f };
+	v[4] = GuiVertex{ worldPos + right,      uvPos + uvSize * float2{1, 1}, rgbaColor, 1.0f };
+	v[5] = GuiVertex{ worldPos + right + up, uvPos + uvSize * float2{1, 0}, rgbaColor, 1.0f };
+	gfx.guiVertexCount += 6;
 
-	DebugDrawAppendBatch(gfx, image, 6);
+	GuiAppendBatch(gfx, image, DrawSpace_World, 6);
 }
 
 static void DrawImage(Image image, float3 worldPos, float3 right, float3 up, float4 color)
@@ -102,7 +103,7 @@ void DrawSprite(ID spriteId, float2 worldPos, float4 color)
 	const float2 uvSize = { (f32)sprite.size.x / texture.size.x, (f32)sprite.size.y / texture.size.y };
 	const float2 worldSize = float2{ (f32)sprite.size.x, (f32)sprite.size.y } / ART_PIXELS_PER_METER;
 
-	ASSERT( gfx.debugDrawVertexCount + 6 <= MAX_DEBUG_DRAW_VERTICES );
+	ASSERT( gfx.guiVertexCount + 6 <= MAX_GUI_VERTICES );
 
 	const Image image = GetTextureImage(gfx, sprite.textureId, gfx.pinkImage);
 	DrawImage(image, uvPos, uvSize, worldPos, worldSize, color);
@@ -117,19 +118,19 @@ void DrawBox(float3 pos, float2 size, float4 color)
 	Engine &engine = GetEngine();
 	Graphics &gfx = engine.gfx;
 
-	ASSERT( gfx.debugDrawVertexCount + 6 <= MAX_DEBUG_DRAW_VERTICES );
+	ASSERT( gfx.guiVertexCount + 6 <= MAX_GUI_VERTICES );
 	const rgba c = Rgba(color);
 	const float2 uv = {}; // Any UV works here, gfx.whiteImage is a single white pixel.
-	DebugDrawVertex *v = gfx.debugDrawVerticesCPU + gfx.debugDrawVertexCount;
-	v[0] = DebugDrawVertex{ pos + float3{0, 0, 0}, uv, c };
-	v[1] = DebugDrawVertex{ pos + float3{size.x, size.y, 0}, uv, c };
-	v[2] = DebugDrawVertex{ pos + float3{0, size.y, 0}, uv, c };
-	v[3] = DebugDrawVertex{ pos + float3{0, 0, 0}, uv, c };
-	v[4] = DebugDrawVertex{ pos + float3{size.x, 0, 0}, uv, c };
-	v[5] = DebugDrawVertex{ pos + float3{size.x, size.y, 0}, uv, c };
-	gfx.debugDrawVertexCount += 6;
+	GuiVertex *v = gfx.guiVerticesCPU + gfx.guiVertexCount;
+	v[0] = GuiVertex{ pos + float3{0, 0, 0}, uv, c, 1.0f };
+	v[1] = GuiVertex{ pos + float3{size.x, size.y, 0}, uv, c, 1.0f };
+	v[2] = GuiVertex{ pos + float3{0, size.y, 0}, uv, c, 1.0f };
+	v[3] = GuiVertex{ pos + float3{0, 0, 0}, uv, c, 1.0f };
+	v[4] = GuiVertex{ pos + float3{size.x, 0, 0}, uv, c, 1.0f };
+	v[5] = GuiVertex{ pos + float3{size.x, size.y, 0}, uv, c, 1.0f };
+	gfx.guiVertexCount += 6;
 
-	DebugDrawAppendBatch(gfx, gfx.whiteImage, 6);
+	GuiAppendBatch(gfx, gfx.whiteImage, DrawSpace_World, 6);
 }
 
 void DrawBox(float2 pos, float2 size, float4 color)
@@ -144,6 +145,41 @@ void DrawBoxOutline(float2 pos, float2 size, float4 color)
 	DrawBox(pos, float2{d, size.y}, color);
 	DrawBox(pos + dX(size) - float2{d, 0}, float2{d, size.y}, color);
 	DrawBox(pos + dY(size) - float2{0, d}, float2{size.x, d}, color);
+}
+
+
+////////////////////////////////////////////////////////////////////////
+// Screen GUI
+
+// Art pixels, y down. The projection flips y, so these quads wind the other way round than the
+// world ones to stay front-facing.
+static void GuiScreenQuad(Image image, float2 uvPos, float2 uvSize, float2 pos, float2 size, float4 color, f32 intensity)
+{
+	Engine &engine = GetEngine();
+	Graphics &gfx = engine.gfx;
+
+	ASSERT( gfx.guiVertexCount + 6 <= MAX_GUI_VERTICES );
+
+	const float2 p0 = Round(pos);
+	const float2 p1 = p0 + Round(size);
+	const float2 uv0 = uvPos;
+	const float2 uv1 = uvPos + uvSize;
+	const rgba c = Rgba(color);
+	GuiVertex *v = gfx.guiVerticesCPU + gfx.guiVertexCount;
+	v[0] = GuiVertex{ float3{p0.x, p0.y, 0}, float2{uv0.x, uv0.y}, c, intensity };
+	v[1] = GuiVertex{ float3{p0.x, p1.y, 0}, float2{uv0.x, uv1.y}, c, intensity };
+	v[2] = GuiVertex{ float3{p1.x, p1.y, 0}, float2{uv1.x, uv1.y}, c, intensity };
+	v[3] = GuiVertex{ float3{p0.x, p0.y, 0}, float2{uv0.x, uv0.y}, c, intensity };
+	v[4] = GuiVertex{ float3{p1.x, p1.y, 0}, float2{uv1.x, uv1.y}, c, intensity };
+	v[5] = GuiVertex{ float3{p1.x, p0.y, 0}, float2{uv1.x, uv0.y}, c, intensity };
+	gfx.guiVertexCount += 6;
+
+	GuiAppendBatch(gfx, image, DrawSpace_Screen, 6);
+}
+
+void GuiRect(float2 pos, float2 size, float4 color, f32 intensity)
+{
+	GuiScreenQuad(GetEngine().gfx.whiteImage, {0, 0}, {1, 1}, pos, size, color, intensity);
 }
 
 static void GenerateParticles(const Scene &scene, bool is2D, bool interpolate, f32 interpolationAlpha)
@@ -885,7 +921,7 @@ bool RenderGraphics(Engine &engine)
 	const f32 b = (f32) displayHeight;
 	const f32 n = 0.0f;
 	const f32 f = 1.0f;
-	const float4x4 camera2dProjection = Orthogonal(l, r, b, t, n, f);
+	const float4x4 display2dProjMatrix = Orthogonal(l, r, b, t, n, f);
 
 #if USE_EDITOR
 	const ID selectedEntity = EditorGetSelectedEntity(editor);
@@ -957,7 +993,8 @@ bool RenderGraphics(Engine &engine)
 		.cameraView = viewMatrix,
 		.cameraViewInv = inverseViewMatrix,
 		.cameraProj = projectionMatrix,
-		.camera2dProj = camera2dProjection, // UI
+		.display2dProj = display2dProjMatrix, // UI
+		.guiScreenProj = Orthogonal(0.0f, (f32)ART_WIDTH, (f32)ART_HEIGHT, 0.0f, 0.0f, 1.0f),
 		.cameraFrustumTopLeft = frustumTopLeft,
 		.cameraFrustumBottomRight = frustumBottomRight,
 		.sunView = sunViewMatrix,
@@ -1580,24 +1617,28 @@ bool RenderGraphics(Engine &engine)
 			}
 		}
 
-		{ // Debug draw
-			RENDER_BLOCK(DebugDraw);
+		{ // Gui
+			RENDER_BLOCK(Gui);
 
-			MemCopy(gfx.debugDrawVertices[frameSlot], gfx.debugDrawVerticesCPU, gfx.debugDrawVertexCount * sizeof(DebugDrawVertex));
+			MemCopy(gfx.guiVertices[frameSlot], gfx.guiVerticesCPU, gfx.guiVertexCount * sizeof(GuiVertex));
 
-			const BindGroupLayout bindGroupLayout = GetPipelineBindGroupLayout(gpu, gfx.pipelines[Pipeline_DebugDraw], 3);
+			SetVertexBuffer(commandList, gfx.guiVertexBuffer[frameSlot]);
 
-			SetPipeline(commandList, gfx.pipelines[Pipeline_DebugDraw]);
-			SetBindGroup(commandList, 0, gfx.globalBindGroups[frameSlot]);
-			SetVertexBuffer(commandList, gfx.debugDrawVertexBuffer[frameSlot]);
-
-			for (u32 i = 0; i < gfx.debugDrawBatchCount; ++i)
+			PipelineIndex boundPipeline = Pipeline_Count;
+			BindGroupLayout bindGroupLayout = {};
+			for (u32 i = 0; i < gfx.guiBatchCount; ++i)
 			{
-				DrawTexturedBatch(gfx, commandList, bindGroupLayout, gfx.debugDrawBatches[i]);
+				const DrawBatch &batch = gfx.guiBatches[i];
+				const PipelineIndex pipelineIndex = batch.space == DrawSpace_Screen ? Pipeline_GuiScreen : Pipeline_GuiWorld;
+				if ( pipelineIndex != boundPipeline )
+				{
+					SetPipeline(commandList, gfx.pipelines[pipelineIndex]);
+					SetBindGroup(commandList, 0, gfx.globalBindGroups[frameSlot]);
+					bindGroupLayout = GetPipelineBindGroupLayout(gpu, gfx.pipelines[pipelineIndex], 3);
+					boundPipeline = pipelineIndex;
+				}
+				DrawTexturedBatch(gfx, commandList, bindGroupLayout, batch);
 			}
-
-			gfx.debugDrawVertexCount = 0;
-			gfx.debugDrawBatchCount = 0;
 		}
 
 		EndRenderPass(commandList);
@@ -1699,8 +1740,8 @@ bool RenderGraphics(Engine &engine)
 		}
 
 #if USE_UI
-		{ // GUI
-			RENDER_BLOCK(GUI);
+		{ // Editor UI
+			RENDER_BLOCK(EditorUI);
 
 			const UI &ui = engine.ui;
 

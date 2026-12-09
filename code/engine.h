@@ -205,11 +205,12 @@ struct Vertex
 	float2 texCoord;
 };
 
-struct DebugDrawVertex
+struct GuiVertex
 {
 	float3 pos;
 	float2 texCoord;
 	rgba color;
+	f32 intensity;
 };
 
 struct ParticleVertex
@@ -227,11 +228,18 @@ struct DistortionVertex
 	f32 strength;
 };
 
+enum DrawSpace : u8
+{
+	DrawSpace_World,
+	DrawSpace_Screen,
+};
+
 struct DrawBatch
 {
 	Image image;
 	u32 vertexIndex;
 	u32 vertexCount;
+	DrawSpace space;
 };
 
 REFLEX()
@@ -589,7 +597,8 @@ enum PipelineIndex
 	Pipeline_UI,
 	Pipeline_ModelId,
 	Pipeline_SpriteId,
-	Pipeline_DebugDraw,
+	Pipeline_GuiWorld,
+	Pipeline_GuiScreen,
 	Pipeline_Particles,
 	Pipeline_DistortionMap,
 	Pipeline_Fog,
@@ -633,7 +642,7 @@ struct ShaderSourceDesc
 #define MAX_TEXTURES 4096
 #define MAX_MATERIALS 4096
 #define MAX_DYNAMIC_BIND_GROUPS 4096
-#define MAX_DEBUG_DRAW_BATCHES 64
+#define MAX_GUI_BATCHES 512
 #define MAX_PARTICLE_BATCHES 64
 #define MAX_TEX_QUADS 4096
 
@@ -673,12 +682,12 @@ struct Graphics
 	BufferView selectionBufferView;
 #endif
 
-	Buffer debugDrawVertexBuffer[MAX_FRAMES_IN_FLIGHT];
-	DebugDrawVertex *debugDrawVertices[MAX_FRAMES_IN_FLIGHT];
-	DebugDrawVertex *debugDrawVerticesCPU;
-	u32 debugDrawVertexCount;
-	DrawBatch debugDrawBatches[MAX_DEBUG_DRAW_BATCHES];
-	u32 debugDrawBatchCount;
+	Buffer guiVertexBuffer[MAX_FRAMES_IN_FLIGHT];
+	GuiVertex *guiVertices[MAX_FRAMES_IN_FLIGHT];
+	GuiVertex *guiVerticesCPU;
+	u32 guiVertexCount;
+	DrawBatch guiBatches[MAX_GUI_BATCHES];
+	u32 guiBatchCount;
 
 	Buffer particleVertexBuffer[MAX_FRAMES_IN_FLIGHT];
 	u32 particleVertexCount;
@@ -2132,6 +2141,7 @@ void DrawSprite(ID spriteId, float2 worldPos, float4 pcolor);
 void DrawBox(float2 pos, float2 size, float4 color);
 void DrawBox(float3 pos, float2 size, float4 color);
 void DrawBoxOutline(float2 pos, float2 size, float4 color);
+void GuiRect(float2 pos, float2 size, float4 color, f32 intensity = 1.0f);
 void DrawParticles(const Scene &scene);
 
 

@@ -162,6 +162,14 @@ void Commit(GameController &controller)
 }
 
 REFLEX()
+void DrawFrame(GameController &controller)
+{
+	//GuiRect({8, 8}, {32, 16}, {1, 0, 0, 1}); // plain: no bloom
+	//GuiRect({8, 28}, {32, 16}, {1, 1, 1, 1}, 4.0f); // HDR: should glow
+	//GuiRect({ART_WIDTH - 40.0f, ART_HEIGHT - 24.0f}, {32, 16}, {0, 1, 0, 1}); // bottom-right corner
+}
+
+REFLEX()
 void OnTriggerEnter(Teleport &t)
 {
 	const Entity *target = TryGetEntity(t.teleportId);

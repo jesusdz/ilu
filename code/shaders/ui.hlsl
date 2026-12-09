@@ -17,7 +17,7 @@ struct VertexOutput
 VertexOutput VSMain(VertexInput IN, uint instanceID : SV_InstanceID)
 {
 	VertexOutput OUT;
-	OUT.position = mul(globals.camera2dProj, float4(IN.position, 0.0, 1.0));
+	OUT.position = mul(globals.display2dProj, float4(IN.position, 0.0, 1.0));
 	OUT.texCoord = IN.texCoord;
 	OUT.color = IN.color;
 	return OUT;

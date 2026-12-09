@@ -321,6 +321,10 @@ ENGINE_API void EngineFrame(Host &host)
 	Engine &engine = GetEngine();
 	Graphics &gfx = engine.gfx;
 
+	// Put in graphics.cpp?
+	gfx.guiVertexCount = 0;
+	gfx.guiBatchCount = 0;
+
 	{
 		PROFILE_BLOCK(Update);
 
