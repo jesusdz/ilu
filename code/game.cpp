@@ -913,9 +913,13 @@ void DrawFrame(MainMenu &menu)
 
 	for (i32 i = 0; i < ARRAY_COUNT(MainMenuOptions); ++i)
 	{
-		const float intensity = menu.selectedItem == i ? 3.0f : 0.2f;
-		const float2 itemPos = float2{100.0f, 50.0f} + float2{0, i * 30.0f};
-		GuiRect(itemPos, {120, 16}, {1, 1, 1, 1}, intensity); // HDR: should glow
+		const f32 intensity = menu.selectedItem == i ? 3.0f : 0.2f;
+		const char *text = MainMenuOptions[i];
+		const f32 textWidth = GuiTextWidth(text);
+		const f32 itemX = 0.5f * (ART_WIDTH - textWidth);
+		const f32 itemY = 60.0f + 25.0f * i;
+		const float2 itemPos = float2{itemX, itemY};
+		GuiText(text, itemPos, {1, 1, 1, 1}, intensity);
 	}
 
 	GuiSprite(menu.debugSprite, {50.0f, 50.0f});

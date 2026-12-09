@@ -2349,6 +2349,36 @@ bool InitializeGraphics(Engine &engine, Arena &globalArena)
 	}
 #endif
 
+	{
+		ResetArena(scratch.arena);
+		const FilePath fontPath = MakePath(AssetDir, "m5x7.ttf");
+		const DataChunk *chunk = PushFile(scratch.arena, fontPath.str);
+		if ( chunk )
+		{
+			FontAtlasBuilder builder;
+			if ( FontAtlasBegin(builder, gfx.guiAtlas, scratch.arena, uint2{128, 128}) )
+			{
+				const FontDesc fontDesc = {
+					.ttfData = chunk->bytes,
+					.emSize = 16,
+					.firstCodepoint = 32,
+					.codepointCount = 95,
+					.crisp = true,
+				};
+				FontAtlasAddFont(builder, globalArena, fontDesc, gfx.guiFont);
+
+				const ImagePixels atlasPixels = FontAtlasEnd(builder);
+				if ( atlasPixels.pixels ) {
+					gfx.guiAtlas.image = CreateImageFromPixels(gfx, atlasPixels, "gui_font", false);
+				}
+			}
+		}
+		else
+		{
+			LOG(Warning, "Could not open the gui font %s\n", fontPath.str);
+		}
+	}
+
 	gfx.camera = {
 		.projectionType = ProjectionOrthographic,
 		.znear = -10.0f,

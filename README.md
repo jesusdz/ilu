@@ -106,6 +106,11 @@ To the greatest extent possible, the engine avoids heavy external dependencies. 
 * [Android SDK](https://developer.android.com/studio) (tools and packages required to build and deploy `.apk` files) — not vendored, install separately; see [android/README.md](android/README.md) for setup.
 
 
+## Other resources
+
+* The fonts [m5x7](https://managore.itch.io/m5x7) and [m6x11](https://managore.itch.io/m6x11) in `assets/` are by [Daniel Linssen](https://managore.itch.io/).
+
+
 ## Further reading
 
 * [docs/TESTS.md](docs/TESTS.md) — unit tests
@@ -116,3 +121,4 @@ To the greatest extent possible, the engine avoids heavy external dependencies. 
 ## License
 
 All code here is available to anybody free of charge, without any legal obligation, under the [Unlicense](./LICENSE) terms (no terms, basically). That said, if this engine or part of it ends up in third-party projects, attribution is happily appreciated.
+

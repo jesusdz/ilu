@@ -1,14 +1,10 @@
 #include "ilu.h"
 
-#if USE_UI
-
 #define STB_RECT_PACK_IMPLEMENTATION
 #include "libs/stb/stb_rect_pack.h"
 
 #define STB_TRUETYPE_IMPLEMENTATION
 #include "libs/stb/stb_truetype.h"
-
-#endif // #if USE_UI
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_NO_STDIO
@@ -22,6 +18,8 @@
 
 #define PLATFORM_API
 #include "platform.h"
+
+#include "ilu_font.h"
 
 #if USE_UI
 #include "ilu_ui.h"

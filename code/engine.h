@@ -766,6 +766,9 @@ struct Graphics
 	Camera viewCamera;
 	bool viewInterpolate;
 	f32 viewInterpolationAlpha;
+
+	FontAtlas guiAtlas;
+	Font guiFont;
 };
 
 ////////////////////////////////////////////////////////////////////////

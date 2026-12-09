@@ -248,7 +248,19 @@ void ShowFog(bool show)
 GAME_API
 void GuiRect(float2 pos, float2 size, float4 color, f32 intensity = 1.0f)
 {
-	GuiScreenQuad(GetEngine().gfx.whiteImage, {0, 0}, {1, 1}, pos, size, color, intensity);
+	Graphics &gfx = GetEngine().gfx;
+
+	Image image = gfx.whiteImage;
+	float2 uvPos = {0.5f, 0.5f};
+	const float2 uvSize = {0, 0};
+
+	if (gfx.guiAtlas.image)
+	{
+		image = gfx.guiAtlas.image;
+		uvPos = gfx.guiAtlas.whitePixelUv;
+	}
+
+	GuiScreenQuad(image, uvPos, uvSize, pos, size, color, intensity);
 }
 
 GAME_API
@@ -271,5 +283,30 @@ void GuiSprite(ID spriteId, float2 pos, u32 frame = 0, float4 color = {1, 1, 1, 
 	};
 	const float2 size = { (f32)sprite.size.x, (f32)sprite.size.y };
 	GuiScreenQuad(image, uvPos, uvSize, pos, size, color, intensity);
+}
+
+GAME_API
+void GuiText(const char *text, float2 pos, float4 color = {1, 1, 1, 1}, f32 intensity = 1.0f)
+{
+	Graphics &gfx = GetEngine().gfx;
+
+	FontTextCursor cursor = FontTextBegin(gfx.guiFont, text, pos);
+	FontGlyphQuad quad;
+	while ( FontTextNext(cursor, quad) )
+	{
+		GuiScreenQuad(gfx.guiAtlas.image, quad.uvPos, quad.uvSize, quad.pos, quad.size, color, intensity);
+	}
+}
+
+GAME_API
+f32 GuiTextWidth(const char *text)
+{
+	return FontTextWidth(GetEngine().gfx.guiFont, text);
+}
+
+GAME_API
+f32 GuiTextHeight()
+{
+	return FontTextHeight(GetEngine().gfx.guiFont);
 }
 

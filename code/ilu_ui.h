@@ -12,6 +12,10 @@
 #error "ilu_gfx.h needs to be defined before ilu_ui.h"
 #endif
 
+#ifndef ILU_FONT_H
+#error "ilu_font.h needs to be defined before ilu_ui.h"
+#endif
+
 #define UI_VERTEX_BUFFER_SIZE KB(512)
 #define UI_TEMP_STRING_SIZE KB(8)
 
@@ -39,7 +43,6 @@
 #define UI_MAX_TABLE_STACK 4
 #define UI_MAX_TABLE_COLUMNS 8
 #define UI_MAX_TABLE_COLUMN_LABEL 32
-#define UI_FONT_CHAR_COUNT 255
 #define UI_TEXT_BUFFER_SIZE 128
 #define UI_LABEL_BUFFER_SIZE 128
 
@@ -478,13 +481,8 @@ struct UI
 	u32 drawListStack[UI_MAX_DRAW_LISTS];
 	u32 drawListStackSize;
 
-	Image fontAtlas;
-	float2 fontAtlasSize;
-	float fontScale, fontAscent, fontDescent, fontLineGap;
-
-	float2 whitePixelUv;
-
-	stbtt_packedchar charData[UI_FONT_CHAR_COUNT];
+	FontAtlas fontAtlas;
+	Font font;
 
 	UIStyle style;
 
@@ -1340,7 +1338,7 @@ void UI_AddTriangle(UI &ui, const UIVertex &v0, const UIVertex &v1, const UIVert
 
 void UI_AddTriangle(UI &ui, float2 p0, float2 p1, float2 p2, float4 fcolor )
 {
-	const float2 uv = ui.whitePixelUv;
+	const float2 uv = ui.fontAtlas.whitePixelUv;
 	const rgba color  = Rgba(fcolor);
 	UI_AddTriangle(ui,
 			UIVertex{ p0, uv, color },
@@ -1404,13 +1402,13 @@ void UI_AddRectangle(UI &ui, float2 pos, float2 size)
 {
 	const float2 uvSize = {0, 0};
 	const float4 color = UI_GetColor(ui);
-	UI_AddQuad(ui, pos, size, ui.whitePixelUv, uvSize, color);
+	UI_AddQuad(ui, pos, size, ui.fontAtlas.whitePixelUv, uvSize, color);
 }
 
 void UI_AddRectangle(UI &ui, float2 pos, float2 size, float4 colorTop, float4 colorBot)
 {
 	const float2 uvSize = {0, 0};
-	UI_AddQuad(ui, pos, size, ui.whitePixelUv, uvSize, colorTop, colorBot);
+	UI_AddQuad(ui, pos, size, ui.fontAtlas.whitePixelUv, uvSize, colorTop, colorBot);
 }
 
 void UI_AddCircle(UI &ui, float2 pos, float radius)
@@ -1437,15 +1435,15 @@ void UI_AddBorder(UI &ui, float2 pos, float2 size, float borderSize)
 	const float2 bottomPos = pos + float2{0.0,size.y-1};
 	const float2 hSize = float2{size.x, 1.0f};
 	const float2 vSize = float2{1.0, size.y - 2.0f};
-	UI_AddQuad(ui, topPos, hSize, ui.whitePixelUv, uvSize, color);
-	UI_AddQuad(ui, leftPos, vSize, ui.whitePixelUv, uvSize, color);
-	UI_AddQuad(ui, rightPos, vSize, ui.whitePixelUv, uvSize, color);
-	UI_AddQuad(ui, bottomPos, hSize, ui.whitePixelUv, uvSize, color);
+	UI_AddQuad(ui, topPos, hSize, ui.fontAtlas.whitePixelUv, uvSize, color);
+	UI_AddQuad(ui, leftPos, vSize, ui.fontAtlas.whitePixelUv, uvSize, color);
+	UI_AddQuad(ui, rightPos, vSize, ui.fontAtlas.whitePixelUv, uvSize, color);
+	UI_AddQuad(ui, bottomPos, hSize, ui.fontAtlas.whitePixelUv, uvSize, color);
 }
 
 float UI_TextHeight(const UI &ui)
 {
-	const float textHeight = ui.fontAscent - ui.fontDescent;
+	const float textHeight = FontTextHeight(ui.font);
 	return textHeight;
 }
 
@@ -1459,18 +1457,8 @@ float UI_ControlHeight(const UI &ui)
 
 float UI_TextWidth(const UI &ui, const char *text, u32 maxChars = U32_MAX)
 {
-	float textWidth = 0.0f;
-
-	const char *ptr = text;
-	while ( *ptr && maxChars-- > 0 )
-	{
-		const char c = *ptr;
-		const stbtt_packedchar &pc = ui.charData[c];
-		textWidth += pc.xadvance;
-		ptr++;
-	}
-
-	return (f32)(u32)textWidth;
+	const float textWidth = FontTextWidth(ui.font, text, maxChars);
+	return textWidth;
 }
 
 float2 UI_AdjustTextVertically(const UI &ui, float2 pos, float height)
@@ -1535,22 +1523,14 @@ void UI_AdjustCharRect(float2 &charPos, float2 &charSize, float2 &charUvPos, flo
 
 void UI_AddText(UI &ui, float2 pos, const char *text)
 {
-	const float cursory = Round( pos.y + ui.fontAscent );
-	float cursorx = pos.x;
-
-	const char *ptr = text;
-	while ( *ptr )
+	FontTextCursor cursor = FontTextBegin(ui.font, text, pos);
+	FontGlyphQuad quad;
+	while ( FontTextNext(cursor, quad) )
 	{
-		const char c = *ptr;
-		const stbtt_packedchar &pc = ui.charData[c];
-
-		const float charWidth = pc.x1 - pc.x0;
-		const float charHeight = pc.y1 - pc.y0;
-
-		float2 charPos = {cursorx + pc.xoff, cursory + pc.yoff};
-		float2 charSize = {charWidth, charHeight};
-		float2 charUv = {pc.x0/ui.fontAtlasSize.x, pc.y0/ui.fontAtlasSize.y};
-		float2 charUvSize = {charWidth/ui.fontAtlasSize.x, charHeight/ui.fontAtlasSize.y};
+		float2 charPos = quad.pos;
+		float2 charSize = quad.size;
+		float2 charUv = quad.uvPos;
+		float2 charUvSize = quad.uvSize;
 
 		float2 containerPos = {0, 0};
 		float2 containerSize = Float2(ui.viewportSize);
@@ -1569,9 +1549,6 @@ void UI_AddText(UI &ui, float2 pos, const char *text)
 			const UIElementColor &textColor = UI_GetElemColor(ui, UIElementText);
 			UI_AddQuad(ui, charPos, charSize, charUv, charUvSize, textColor.base);
 		}
-
-		cursorx = Round( cursorx + pc.xadvance );
-		ptr++;
 	}
 }
 
@@ -1713,7 +1690,7 @@ void UI_BeginWindow(UI &ui, UIID windowId, u32 flags, bool *isOpen = nullptr)
 
 	UI_PushCursorPos(ui, window.pos);
 
-	UI_PushDrawList(ui, rect{0, 0, ui.viewportSize.x, ui.viewportSize.y}, ui.fontAtlas, UIDrawListFlag_None);
+	UI_PushDrawList(ui, rect{0, 0, ui.viewportSize.x, ui.viewportSize.y}, ui.fontAtlas.image, UIDrawListFlag_None);
 
 	UIDrawList &drawList = UI_GetDrawList(ui);
 	drawList.sortKey.layer = window.layer;
@@ -1886,7 +1863,7 @@ void UI_BeginWindow(UI &ui, UIID windowId, u32 flags, bool *isOpen = nullptr)
 		}
 
 		const rect containerRect = { .pos = containerPos, .size = containerSize };
-		UI_PushDrawList(ui, containerRect, ui.fontAtlas);
+		UI_PushDrawList(ui, containerRect, ui.fontAtlas.image);
 
 		panelSize = {(f32)containerSize.x, (f32)containerSize.y};
 
@@ -2674,7 +2651,7 @@ void UI_PushImageViewDrawList(UI &ui, const UIImageView &view)
 		.pos = clipMin,
 		.size = { (u32)Max(clipMax.x - clipMin.x, 0), (u32)Max(clipMax.y - clipMin.y, 0) },
 	};
-	UI_PushDrawList(ui, scissor, ui.fontAtlas);
+	UI_PushDrawList(ui, scissor, ui.fontAtlas.image);
 }
 
 void UI_Text(UI &ui, const char *label, const char *format, ...)
@@ -3447,7 +3424,7 @@ static float3 UI_HsvToRgb(float3 hsv)
 // Draws a quad with a distinct color per corner, linearly interpolated across it (e.g. hue/SV gradients).
 static void UI_AddGradientQuad(UI &ui, float2 pos, float2 size, float4 colorTL, float4 colorTR, float4 colorBL, float4 colorBR)
 {
-	const float2 uv = ui.whitePixelUv;
+	const float2 uv = ui.fontAtlas.whitePixelUv;
 	const rgba cTL = Rgba(colorTL);
 	const rgba cTR = Rgba(colorTR);
 	const rgba cBL = Rgba(colorBL);
@@ -4523,13 +4500,13 @@ ImagePixels UI_Initialize(UI &ui, GraphicsDevice &gfxDev, Arena &globalArena, Ar
 	struct SizedFont
 	{
 		const char *filename;
-		i32 height;
+		i32 emSize;
 	};
 
 	const SizedFont fonts[] = {
-		{ "editor/fonts/proggy/ProggyClean.ttf", 13 },
-		{ "editor/fonts/pixelarial/PIXEARG_.TTF", 11 },
-		{ "editor/fonts/refixedsys/refixedsys-mono.ttf", 15 },
+		{ "editor/fonts/proggy/ProggyClean.ttf", 16 },
+		{ "editor/fonts/pixelarial/PIXEARG_.TTF", 8 },
+		{ "editor/fonts/refixedsys/refixedsys-mono.ttf", 12 },
 		//{ "editor/fonts/kode.ttf", 17 },
 	};
 
@@ -4557,129 +4534,39 @@ ImagePixels UI_Initialize(UI &ui, GraphicsDevice &gfxDev, Arena &globalArena, Ar
 	}
 	const byte *fontData = chunk->bytes;
 
-	const u32 fontAtlasWidth = 128;
-	const u32 fontAtlasHeight = 128;
-	byte *fontAtlasBitmap = PushArray(scratch.arena, byte, fontAtlasWidth * fontAtlasHeight);
-
-	stbtt_fontinfo font;
-	const int fontIndex = 0;
-	const int fontOffset = stbtt_GetFontOffsetForIndex(fontData, fontIndex);
-	const f32 pixelHeight = (f32)sizedFont.height;
-	if ( stbtt_InitFont(&font, fontData, fontOffset) )
-	{
-		ui.fontScale = stbtt_ScaleForPixelHeight(&font, pixelHeight);
-		int fontAscent, fontDescent, fontLineGap;
-		stbtt_GetFontVMetrics(&font, &fontAscent, &fontDescent, &fontLineGap);
-		ui.fontAscent = fontAscent * ui.fontScale;
-		ui.fontDescent = fontDescent * ui.fontScale;
-		ui.fontLineGap = fontLineGap * ui.fontScale;
+	FontAtlasBuilder builder;
+	if ( !FontAtlasBegin(builder, ui.fontAtlas, atlasArena, uint2{128, 128}) ) {
+		return {};
 	}
 
-	// Begin packing
-	stbtt_pack_context packContext;
-	const int strideInBytes = fontAtlasWidth; // Could be 0 to indicate 'tightly packed'
-	const int padding = 1;
-	void *allocContext = nullptr;
-	const int res = stbtt_PackBegin(&packContext, fontAtlasBitmap, fontAtlasWidth, fontAtlasHeight, strideInBytes, padding, allocContext);
-
-	// Pack Latin1 font range
-	const int firstChar = 32;
-	const int charCount = 96;
-	stbtt_pack_range packRange = {
-		.font_size = pixelHeight,
-		.first_unicode_codepoint_in_range = firstChar,
-		.array_of_unicode_codepoints = nullptr,
-		.num_chars = charCount,
-		.chardata_for_range = ui.charData + firstChar,
+	const FontDesc fontDesc = {
+		.ttfData = fontData,
+		.emSize = (f32)sizedFont.emSize,
+		.firstCodepoint = 32,
+		.codepointCount = 95,
 	};
-	const int res2 = stbtt_PackFontRanges(&packContext, fontData, fontIndex, &packRange, 1);
+	FontAtlasAddFont(builder, globalArena, fontDesc, ui.font);
 
-	// Pack custom white pixel
-	stbrp_rect whitePixelRect = {
-		.id = 0, // ignored by us
-		.w = 1, .h = 1, // input
-		// .x = 99, .y = 99, // output
-		// .was_packed = false, // output
-	};
-	stbtt_PackFontRangesPackRects(&packContext, &whitePixelRect, 1);
-	fontAtlasBitmap[strideInBytes * whitePixelRect.y + whitePixelRect.x] = 0xFF;
-	ui.whitePixelUv = float2{ (whitePixelRect.x + 0.5f) / fontAtlasWidth, (whitePixelRect.y + 0.5f)/ fontAtlasHeight };
-
-	// Pack RGBA icons
+	const float2 atlasSize = Float2(ui.fontAtlas.size);
 	for (u32 i = 0; i < iconCount; ++i)
 	{
 		UIIcon &icon = icons[i];
-
-		// Pack custom white pixel
-		stbrp_rect iconRect = {
-			.id = 0, // ignored by us
-			.w = icon.image.width, .h = icon.image.height, // input
-			// .x = 99, .y = 99, // output
-			// .was_packed = false, // output
-		};
-		stbtt_PackFontRangesPackRects(&packContext, &iconRect, 1);
-		ASSERT(iconRect.was_packed);
-
-		// Save packing info
-		icon.pos = int2{ iconRect.x, iconRect.y };
-		icon.uv = float2{ (f32)iconRect.x/fontAtlasWidth, (f32)iconRect.y/fontAtlasHeight };
-		icon.uvSize = float2{ (f32)iconRect.w/fontAtlasWidth, (f32)iconRect.h/fontAtlasHeight };
+		icon.pos = FontAtlasAddImage(builder, icon.image);
+		icon.uv = Float2(icon.pos) / atlasSize;
+		icon.uvSize = float2{ (f32)icon.image.width, (f32)icon.image.height } / atlasSize;
 	}
 
 	ui.icons = icons;
 	ui.iconCount = iconCount;
 
-	// End packing
-	stbtt_PackEnd(&packContext);
-
-	// One channel to RGBA
-	rgba *fontAtlasBitmapRGBA = PushArray(atlasArena, rgba, fontAtlasWidth * fontAtlasHeight);
-
-	byte *srcPtr = fontAtlasBitmap;
-	rgba *dstPtr = fontAtlasBitmapRGBA;
-	for (u32 i = 0; i < fontAtlasWidth * fontAtlasHeight; ++i)
-	{
-		*dstPtr++ = rgba{255, 255, 255, *srcPtr++};
-	}
-
-	// Blit icon RGBA pixels
-	const u32 pixelSize = 4;
-	for (u32 i = 0; i < iconCount; ++i)
-	{
-		const UIIcon &icon = icons[i];
-		const u32 iconStride = icon.image.width * pixelSize;
-
-		for (u32 y = 0; y < icon.image.height; ++y)
-		{
-			for (u32 x = 0; x < icon.image.width; ++x)
-			{
-				const rgba color = {
-					icon.image.pixels[y * iconStride + x * pixelSize + 0],
-					icon.image.pixels[y * iconStride + x * pixelSize + 1],
-					icon.image.pixels[y * iconStride + x * pixelSize + 2],
-					icon.image.pixels[y * iconStride + x * pixelSize + 3],
-				};
-				fontAtlasBitmapRGBA[strideInBytes * (icon.pos.y + y) + icon.pos.x + x] = color;
-			}
-		}
-	}
-
-	ui.fontAtlasSize = {fontAtlasWidth, fontAtlasHeight};
-
 	UI_ResetWindowDefaults(ui);
 
-	const ImagePixels atlas = {
-		.pixels = (byte*)fontAtlasBitmapRGBA,
-		.width = (i32)fontAtlasWidth,
-		.height = (i32)fontAtlasHeight,
-		.channelCount = 4,
-	};
-	return atlas;
+	return FontAtlasEnd(builder);
 }
 
 void UI_SetFontAtlas(UI &ui, Image fontAtlas)
 {
-	ui.fontAtlas = fontAtlas;
+	ui.fontAtlas.image = fontAtlas;
 }
 
 void UI_BeginFrame(UI &ui)
