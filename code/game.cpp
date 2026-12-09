@@ -15,15 +15,24 @@ struct GameController
 	REFLEX(Prefab)
 	ID playerPrefab;
 
-	REFLEX(Sprite)
-	ID debugSprite;
+	REFLEX(Room)
+	ID newGameRoom;
 
 	ID playerId;
 
 	bool didEnterRoom;
-	bool isMenu;
 	RoomInfo roomInfo;
 	float2 nextSpawnPosition;
+};
+
+REFLEX(Script)
+struct MainMenu
+{
+	REFLEX(Sprite)
+	ID debugSprite;
+
+	i32 selectedItem;
+	f32 prevMoveY;
 };
 
 REFLEX(Script)
@@ -124,6 +133,17 @@ void Stop(GameController &controller)
 	RemoveEntity(controller.playerId);
 }
 
+static void StartNewGame()
+{
+	const ID roomId = gGameController.newGameRoom;
+	if ( !roomId ) {
+		LOG(Warning, "StartNewGame: GameController has no newGameRoom set.\n");
+		return;
+	}
+	SetRoom(roomId);
+	gGameController.nextSpawnPosition = FindSpawnPosition(roomId);
+}
+
 REFLEX()
 void OnRoomEnter(RoomInfo &roomInfo)
 {
@@ -142,8 +162,7 @@ void Commit(GameController &controller)
 	if ( controller.didEnterRoom )
 	{
 		controller.didEnterRoom = false;
-		controller.isMenu = controller.roomInfo.isMenu;
-		const bool isPlayingRoom = !controller.isMenu;
+		const bool isPlayingRoom = !controller.roomInfo.isMenu;
 		controller.roomInfo = {};
 
 		if ( isPlayingRoom )
@@ -163,19 +182,6 @@ void Commit(GameController &controller)
 		}
 
 		gCameraController.cutToTarget = true;
-	}
-}
-
-REFLEX()
-void DrawFrame(GameController &controller)
-{
-	if ( controller.isMenu )
-	{
-		GuiRect({8, 8}, {32, 16}, {1, 0, 0, 1}); // plain: no bloom
-		GuiRect({8, 28}, {32, 16}, {1, 1, 1, 1}, 4.0f); // HDR: should glow
-		GuiRect({ART_WIDTH - 40.0f, ART_HEIGHT - 24.0f}, {32, 16}, {0, 1, 0, 1}); // bottom-right corner
-
-		GuiSprite(controller.debugSprite, {100.0f, 80.0f});
 	}
 }
 
@@ -873,4 +879,44 @@ void Follow(CameraController &script)
 	SetCamera(camera);
 
 	script.cutToTarget = false;
+}
+
+constexpr const char *MainMenuOptions[] = {
+	"New game",
+	"Continue",
+	"Options",
+};
+
+REFLEX()
+void Simulate(MainMenu &menu)
+{
+	const GameInput &input = GetInput();
+
+	const bool up   = input.move.y >  0.5f && menu.prevMoveY <=  0.5f;
+	const bool down = input.move.y < -0.5f && menu.prevMoveY >= -0.5f;
+	menu.prevMoveY = input.move.y;
+
+	const i32 itemCount = (i32)ARRAY_COUNT(MainMenuOptions);
+	menu.selectedItem = Clamp(menu.selectedItem + (down ? 1 : 0) - (up ? 1 : 0), 0, itemCount - 1);
+
+	if ( input.action.press && menu.selectedItem == 0 ) {
+		StartNewGame();
+	}
+}
+
+REFLEX()
+void DrawFrame(MainMenu &menu)
+{
+	GuiRect({8, 8}, {32, 16}, {1, 0, 0, 1}); // plain: no bloom
+	GuiRect({8, 28}, {32, 16}, {1, 1, 1, 1}, 4.0f); // HDR: should glow
+	GuiRect({ART_WIDTH - 40.0f, ART_HEIGHT - 24.0f}, {32, 16}, {0, 1, 0, 1}); // bottom-right corner
+
+	for (i32 i = 0; i < ARRAY_COUNT(MainMenuOptions); ++i)
+	{
+		const float intensity = menu.selectedItem == i ? 3.0f : 0.2f;
+		const float2 itemPos = float2{100.0f, 50.0f} + float2{0, i * 30.0f};
+		GuiRect(itemPos, {120, 16}, {1, 1, 1, 1}, intensity); // HDR: should glow
+	}
+
+	GuiSprite(menu.debugSprite, {50.0f, 50.0f});
 }

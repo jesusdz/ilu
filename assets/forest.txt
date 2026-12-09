@@ -583,7 +583,7 @@ Entity GameController = {
   .name = "GameController",
   .properties = {
    .playerPrefab = 1089,
-   .debugSprite = 1012,
+   .newGameRoom = 1021,
   },
  },
 };
@@ -829,6 +829,23 @@ Entity RoomInfo = {
   .name = "RoomInfo",
   .properties = {
    .isMenu = 1,
+  },
+ },
+ .sprite = {
+  .spriteId = 0,
+  .layerId = 1087,
+ },
+};
+
+Entity MainMenuController = {
+ .id = 1091,
+ .roomId = 1086,
+ .pos = {-26.522255, 3.827891, 0.000000},
+ .scale = 1.000000,
+ .script = {
+  .name = "MainMenu",
+  .properties = {
+   .debugSprite = 1038,
   },
  },
  .sprite = {
