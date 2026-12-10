@@ -1,5 +1,5 @@
 // Menu
 NewGame   "New game"
 Continue  "Continue"
-Options   "Options"
+Settings  "Settings"
 Language  "Language"

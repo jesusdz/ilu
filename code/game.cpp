@@ -891,7 +891,7 @@ static void ChangeLanguage()
 constexpr StringId MainMenuOptions[] = {
 	Str_NewGame,
 	Str_Continue,
-	Str_Options,
+	Str_Settings,
 	Str_Language,
 };
 

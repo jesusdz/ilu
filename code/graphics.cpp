@@ -2358,11 +2358,18 @@ bool InitializeGraphics(Engine &engine, Arena &globalArena)
 			FontAtlasBuilder builder;
 			if ( FontAtlasBegin(builder, gfx.guiAtlas, scratch.arena, uint2{128, 128}) )
 			{
+				u32 codepoints[256] = {};
+				u32 codepointCount = 0;
+
+				// Latin-1 ranges
+				for (u32 c = 0x20; c <= 0x7e; ++c) { codepoints[codepointCount++] = c; }
+				for (u32 c = 0xa1; c <= 0xff; ++c) { codepoints[codepointCount++] = c; }
+
 				const FontDesc fontDesc = {
 					.ttfData = chunk->bytes,
 					.emSize = 16,
-					.firstCodepoint = 32,
-					.codepointCount = 95,
+					.codepoints = codepoints,
+					.codepointCount = codepointCount,
 					.crisp = true,
 				};
 				FontAtlasAddFont(builder, globalArena, fontDesc, gfx.guiFont);

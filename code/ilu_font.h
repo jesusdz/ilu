@@ -146,12 +146,23 @@ bool FontAtlasAddFont(FontAtlasBuilder &builder, Arena &fontArena, const FontDes
 	font.descent = descent * scale;
 	font.lineGap = lineGap * scale;
 
-	const u32 count = desc.codepointCount;
+	// Codepoints the font lacks are dropped, so text falls back to '?' instead of stb's placeholder box
+	u32 *codepoints = PushArray(*builder.scratch, u32, desc.codepointCount);
+	u32 count = 0;
+	for (u32 i = 0; i < desc.codepointCount; ++i)
+	{
+		const u32 codepoint = desc.codepoints ? desc.codepoints[i] : desc.firstCodepoint + i;
+		if ( stbtt_FindGlyphIndex(&info, codepoint) ) {
+			codepoints[count++] = codepoint;
+		} else {
+			LOG(Debug, "FontAtlasAddFont: the font has no glyph for U+%04X\n", codepoint);
+		}
+	}
+
 	stbtt_packedchar *packed = PushZeroArray(*builder.scratch, stbtt_packedchar, count);
 	stbtt_pack_range packRange = {
 		.font_size = STBTT_POINT_SIZE(desc.emSize),
-		.first_unicode_codepoint_in_range = (int)desc.firstCodepoint,
-		.array_of_unicode_codepoints = (int*)desc.codepoints,
+		.array_of_unicode_codepoints = (int*)codepoints,
 		.num_chars = (int)count,
 		.chardata_for_range = packed,
 	};
@@ -167,7 +178,7 @@ bool FontAtlasAddFont(FontAtlasBuilder &builder, Arena &fontArena, const FontDes
 	for (u32 i = 0; i < count; ++i)
 	{
 		const stbtt_packedchar &pc = packed[i];
-		const u32 codepoint = desc.codepoints ? desc.codepoints[i] : desc.firstCodepoint + i;
+		const u32 codepoint = codepoints[i];
 		ASSERT( i == 0 || codepoint > font.glyphs[i - 1].codepoint );
 
 		const float2 size = { (f32)(pc.x1 - pc.x0), (f32)(pc.y1 - pc.y0) };
