@@ -1,0 +1,5 @@
+// Menu
+NewGame   "Nueva partida"
+Continue  "Continuar"
+Options   "Opciones"
+Language  "Idioma"

@@ -133,17 +133,6 @@ void Stop(GameController &controller)
 	RemoveEntity(controller.playerId);
 }
 
-static void StartNewGame()
-{
-	const ID roomId = gGameController.newGameRoom;
-	if ( !roomId ) {
-		LOG(Warning, "StartNewGame: GameController has no newGameRoom set.\n");
-		return;
-	}
-	SetRoom(roomId);
-	gGameController.nextSpawnPosition = FindSpawnPosition(roomId);
-}
-
 REFLEX()
 void OnRoomEnter(RoomInfo &roomInfo)
 {
@@ -881,10 +870,29 @@ void Follow(CameraController &script)
 	script.cutToTarget = false;
 }
 
+static void StartNewGame()
+{
+	const ID roomId = gGameController.newGameRoom;
+	if ( !roomId ) {
+		LOG(Warning, "StartNewGame: GameController has no newGameRoom set.\n");
+		return;
+	}
+	SetRoom(roomId);
+	gGameController.nextSpawnPosition = FindSpawnPosition(roomId);
+}
+
+static void ChangeLanguage()
+{
+	Language lang = GetLanguage();
+	lang = (Language)( ( lang + 1 ) % LanguageCount );
+	SetLanguage(lang);
+}
+
 constexpr StringId MainMenuOptions[] = {
 	Str_NewGame,
 	Str_Continue,
 	Str_Options,
+	Str_Language,
 };
 
 REFLEX()
@@ -899,8 +907,16 @@ void Simulate(MainMenu &menu)
 	const i32 itemCount = (i32)ARRAY_COUNT(MainMenuOptions);
 	menu.selectedItem = Clamp(menu.selectedItem + (down ? 1 : 0) - (up ? 1 : 0), 0, itemCount - 1);
 
-	if ( input.action.press && menu.selectedItem == 0 ) {
-		StartNewGame();
+	const StringId option = MainMenuOptions[menu.selectedItem];
+
+	if ( input.action.press )
+	{
+		switch (option)
+		{
+			case Str_NewGame: StartNewGame(); break;
+			case Str_Language: ChangeLanguage(); break;
+			default:;
+		}
 	}
 }
 

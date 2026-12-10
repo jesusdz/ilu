@@ -311,6 +311,18 @@ f32 GuiTextHeight()
 }
 
 GAME_API
+void SetLanguage(Language lang)
+{
+	LocalizationSetLanguage(GetEngine().localization, lang);
+}
+
+GAME_API
+Language GetLanguage()
+{
+	return GetEngine().localization.language;
+}
+
+GAME_API
 const char *Tr(StringId id)
 {
 	return LocalizedString(GetEngine().localization, id);

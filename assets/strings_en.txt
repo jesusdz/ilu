@@ -2,3 +2,4 @@
 NewGame   "New game"
 Continue  "Continue"
 Options   "Options"
+Language  "Language"

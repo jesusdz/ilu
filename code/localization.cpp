@@ -1,56 +1,86 @@
-
-void LoadStrings(Localization &loc, Language lang)
+static FilePath StringsFilePath(Language lang)
 {
-	ResetArena(loc.arena);
-	for (u32 i = 0; i < Str_Count; ++i) {
-		loc.strings[i] = nullptr;
-	}
-
-	const char *suffix = LanguageSuffix[lang];
 	char filename[64];
-	SPrintf(filename, "strings_%s.txt", suffix);
-	const FilePath filepath = MakePath(AssetDir, filename);
+	SPrintf(filename, "strings_%s.txt", LanguageSuffix[lang]);
+	return MakePath(AssetDir, filename);
+}
+
+static bool FillEmptyStrings(Localization &loc, Language lang)
+{
+	const FilePath filepath = StringsFilePath(lang);
 
 	Scratch scratch;
 	const DataChunk *chunk = PushFile(scratch.arena, filepath.str);
 	if ( !chunk )
 	{
 		LOG(Warning, "Could not open strings file %s\n", filepath.str);
+		return false;
 	}
-	else
-	{
-		String *keys = PushArray(scratch.arena, String, MAX_STRINGS);
-		String *texts = PushArray(scratch.arena, String, MAX_STRINGS);
-		u32 count = 0;
-		if ( ParseStrings(filepath.str, chunk->chars, keys, texts, count) )
-		{
-			for (u32 i = 0; i < count; ++i)
-			{
-				u32 index = 0;
-				while ( index < Str_Count && !StrEq(keys[i], StringIdNames[index]) ) {
-					index++;
-				}
-				if ( index == Str_Count )
-				{
-					LOG(Warning, "%s: key %.*s is not in the StringId enum, rebuild to add it\n", filepath.str, (int)keys[i].size, keys[i].str);
-					continue;
-				}
 
-				char *text = PushArray(loc.arena, char, texts[i].size + 1);
-				UnescapeString(texts[i], text);
-				loc.strings[index] = text;
-			}
+	String *keys = PushArray(scratch.arena, String, MAX_STRINGS);
+	String *texts = PushArray(scratch.arena, String, MAX_STRINGS);
+	u32 count = 0;
+	if ( !ParseStrings(filepath.str, chunk->chars, keys, texts, count) )
+	{
+		return false;
+	}
+
+	for (u32 i = 0; i < count; ++i)
+	{
+		u32 index = 0;
+		while ( index < Str_Count && !StrEq(keys[i], StringIdNames[index]) ) {
+			index++;
 		}
+		if ( index == Str_Count )
+		{
+			LOG(Warning, "%s: key %.*s is not in the StringId enum, rebuild to add it\n", filepath.str, (int)keys[i].size, keys[i].str);
+			continue;
+		}
+		if ( loc.strings[index] ) {
+			continue;
+		}
+
+		char *text = PushArray(loc.arena, char, texts[i].size + 1);
+		UnescapeString(texts[i], text);
+		loc.strings[index] = text;
+	}
+
+	return true;
+}
+
+static void LogEmptyStrings(const Localization &loc, Language lang)
+{
+	const FilePath filepath = StringsFilePath(lang);
+	for (u32 i = 0; i < Str_Count; ++i)
+	{
+		if ( !loc.strings[i] ) {
+			LOG(Warning, "%s: missing key %s\n", filepath.str, StringIdNames[i]);
+		}
+	}
+}
+
+static void LoadStrings(Localization &loc, Language lang)
+{
+	ResetArena(loc.arena);
+	for (u32 i = 0; i < Str_Count; ++i) {
+		loc.strings[i] = nullptr;
+	}
+
+	if ( lang != LanguageEnglish )
+	{
+		if ( FillEmptyStrings(loc, lang) ) {
+			LogEmptyStrings(loc, lang);
+		}
+	}
+
+	if ( FillEmptyStrings(loc, LanguageEnglish) ) {
+		LogEmptyStrings(loc, LanguageEnglish);
 	}
 
 	for (u32 i = 0; i < Str_Count; ++i)
 	{
 		if ( !loc.strings[i] )
 		{
-			if ( chunk ) {
-				LOG(Warning, "%s: missing key %s\n", filepath.str, StringIdNames[i]);
-			}
-
 			const char *name = StringIdNames[i];
 			char *text = PushArray(loc.arena, char, StrLen(name) + 3);
 			SPrintf(text, "[%s]", name);
@@ -63,17 +93,20 @@ void LocalizationApplyChanges(Engine &engine, const Host &host)
 {
 	Localization &loc = engine.localization;
 	const bool filesChanged = engine.settings.hotReload && host.fileChangesDetected;
-	if (loc.nextLanguage != loc.language || filesChanged)
+	if (loc.needsReload || filesChanged)
 	{
-		loc.language = loc.nextLanguage;
 		LoadStrings(loc, loc.language);
+		loc.needsReload = false;
 	}
 }
 
-void LocalizationSetLanguage(Localization &loc, Language lang, bool forceReload)
+void LocalizationSetLanguage(Localization &loc, Language lang)
 {
-	loc.nextLanguage = lang;
-	loc.language = LanguageCount;
+	if (lang != loc.language)
+	{
+		loc.language = lang;
+		loc.needsReload = true;
+	}
 }
 
 const char *LocalizedString(const Localization &loc, StringId id)

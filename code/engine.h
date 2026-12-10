@@ -1747,9 +1747,9 @@ CT_ASSERT(ARRAY_COUNT(LanguageSuffix) == LanguageCount);
 struct Localization
 {
 	Language language;
-	Language nextLanguage;
 	const char *strings[MAX_STRINGS];
 	Arena arena;
+	bool needsReload;
 };
 
 CT_ASSERT(Str_Count <= MAX_STRINGS);
@@ -2125,7 +2125,7 @@ void SceneApplyChanges(Engine &engine);
 ////////////////////////////////////////////////////////////////////////
 // Localization
 
-void LocalizationSetLanguage(Localization &loc, Language lang, bool forceReload = false);
+void LocalizationSetLanguage(Localization &loc, Language lang);
 void LocalizationApplyChanges(Engine &engine, const Host &host);
 
 

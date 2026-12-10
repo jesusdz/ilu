@@ -175,6 +175,9 @@ ENGINE_API void EngineModuleLoaded(Host &host)
 
 	RegisterScripts(engine);
 
+	// A rebuild can add or reorder StringId
+	engine.localization.needsReload = true;
+
 	if ( !firstLoad )
 	{
 		engine.time.lastClock = GetClock();
@@ -220,9 +223,6 @@ ENGINE_API bool EngineInitializeSystems(Host &host)
 		LOG(Error, "InitializeAudio failed!\n");
 		return false;
 	}
-
-	// Localization
-	LocalizationSetLanguage(engine.localization, LanguageEnglish);
 
 	return true;
 }
