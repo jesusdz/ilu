@@ -1119,6 +1119,7 @@ enum Activity : u8
 	Activity_Dormant,
 	Activity_Sleepy,
 	Activity_Active,
+	Activity_Suspended,
 };
 
 REFLEX()
@@ -1568,6 +1569,7 @@ struct GameInput
 	float2 move;
 	InputButton jump;
 	InputButton action;
+	InputButton menu;
 };
 
 // Input edge latching
@@ -1604,6 +1606,9 @@ enum RoomRequestType
 {
 	RoomRequest_None,
 	RoomRequest_Set,
+	RoomRequest_Push,
+	RoomRequest_Pop,
+	RoomRequest_Reset,
 };
 
 struct Game

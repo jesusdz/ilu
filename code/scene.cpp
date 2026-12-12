@@ -1808,6 +1808,14 @@ ID FindRoomAt(const Scene &scene, float2 worldPos)
 	return {};
 }
 
+static bool RoomsTouch(ID roomA, ID roomB)
+{
+	const float4 a = RoomOuterBounds(GetRoom(roomA));
+	const float4 b = RoomOuterBounds(GetRoom(roomB));
+	const bool touching = a.x <= b.z && b.x <= a.z && a.y <= b.w && b.y <= a.w;
+	return touching;
+}
+
 Activity GetRoomActivity(const Engine &engine, ID roomId)
 {
 	const Game &game = engine.game;
@@ -1817,10 +1825,11 @@ Activity GetRoomActivity(const Engine &engine, ID roomId)
 		return Activity_Active;
 	}
 
-	const float4 a = RoomOuterBounds(GetRoom(roomId));
-	const float4 b = RoomOuterBounds(GetRoom(gameRoomId));
-	const bool touching = a.x <= b.z && b.x <= a.z && a.y <= b.w && b.y <= a.w;
-	return touching ? Activity_Sleepy : Activity_Dormant;
+	if ( RoomsTouch(roomId, gameRoomId) ) return Activity_Sleepy;
+	for ( u32 i = 0; i + 1 < game.roomStackDepth; ++ i ) {
+		if ( RoomsTouch(roomId, game.roomStack[i]) ) return Activity_Suspended;
+	}
+	return Activity_Dormant;
 }
 
 void UpdateEntityActivity(Engine &engine)

@@ -584,6 +584,7 @@ Entity GameController = {
   .properties = {
    .playerPrefab = 1089,
    .newGameRoom = 1021,
+   .pauseRoom = 1092,
   },
  },
 };
@@ -840,7 +841,7 @@ Entity RoomInfo = {
 Entity MainMenuController = {
  .id = 1091,
  .roomId = 1086,
- .pos = {-26.522255, 3.827891, 0.000000},
+ .pos = {-26.500000, 3.812500, 0.000000},
  .scale = 1.000000,
  .script = {
   .name = "MainMenu",
@@ -851,6 +852,40 @@ Entity MainMenuController = {
  .sprite = {
   .spriteId = 0,
   .layerId = 1087,
+ },
+};
+
+Entity RoomInfo = {
+ .id = 1096,
+ .roomId = 1092,
+ .pos = {-28.000000, -18.000000, 0.000000},
+ .scale = 1.000000,
+ .script = {
+  .name = "RoomInfo",
+  .properties = {
+   .isMenu = 1,
+  },
+ },
+ .sprite = {
+  .spriteId = 0,
+  .layerId = 1093,
+ },
+};
+
+Entity PauseMenuController = {
+ .id = 1097,
+ .roomId = 1092,
+ .pos = {-27.000000, -17.000000, 0.000000},
+ .scale = 1.000000,
+ .script = {
+  .name = "PauseMenu",
+  .properties = {
+   .cursorSprite = 1060,
+  },
+ },
+ .sprite = {
+  .spriteId = 0,
+  .layerId = 1093,
  },
 };
 
@@ -1138,6 +1173,31 @@ Room MenuMain = {
    .isBackground = 0,
    .tiles = {
     {-30, 0, 1}, {-11, 11, 1}, 
+   },
+  },
+ },
+};
+
+Room PauseMenu = {
+ .id = 1092,
+ .layers = {
+  {
+   .id = 1093,
+   .name = "Layer",
+   .isBase = 1,
+   .visible = 1,
+   .isCollider = 0,
+   .isBackground = 0,
+  },
+  {
+   .id = 1094,
+   .name = "Colliders",
+   .isBase = 0,
+   .visible = 1,
+   .isCollider = 1,
+   .isBackground = 0,
+   .tiles = {
+    {-30, -20, 1}, {-11, -9, 1}, 
    },
   },
  },

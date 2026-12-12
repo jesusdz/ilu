@@ -149,6 +149,9 @@ static void GameSetInput(Game &game, const InputAccumulator &input, const Window
 	game.input.action.press = KeyPress(keyboard, K_RETURN);
 	game.input.action.pressed = KeyPressed(keyboard, K_RETURN);
 	game.input.action.release = KeyRelease(keyboard, K_RETURN);
+	game.input.menu.press = KeyPress(keyboard, K_ESCAPE) || KeyPress(keyboard, K_P);
+	game.input.menu.pressed = KeyPressed(keyboard, K_ESCAPE) || KeyPressed(keyboard, K_P);
+	game.input.menu.release = KeyRelease(keyboard, K_ESCAPE) || KeyRelease(keyboard, K_P);
 
 	// Gamepad
 	const Gamepad &gamepad = input.gamepad;
@@ -159,6 +162,9 @@ static void GameSetInput(Game &game, const InputAccumulator &input, const Window
 	game.input.action.press |= ButtonPress(gamepad.x);
 	game.input.action.pressed |= ButtonPressed(gamepad.x);
 	game.input.action.release |= ButtonRelease(gamepad.x);
+	game.input.menu.press |= ButtonPress(gamepad.start);
+	game.input.menu.pressed |= ButtonPressed(gamepad.start);
+	game.input.menu.release |= ButtonRelease(gamepad.start);
 
 	// Touch
 	const f32 stickRadius = 0.1f * window.height;
@@ -266,7 +272,7 @@ ID CurrentRoomId(const Game &game)
 
 void RoomRequest(Game &game, RoomRequestType type, ID roomId)
 {
-	if ( type == RoomRequest_Set && !roomId ) {
+	if ( type != RoomRequest_Pop && !roomId ) {
 		return;
 	}
 
@@ -277,6 +283,75 @@ void RoomRequest(Game &game, RoomRequestType type, ID roomId)
 
 	game.roomRequestType = type;
 	game.roomRequestId = roomId;
+}
+
+static void ApplyRoomRequest(Engine &engine)
+{
+	Game &game = engine.game;
+
+	const RoomRequestType type = game.roomRequestType;
+	const ID roomId = game.roomRequestId;
+	if ( type == RoomRequest_None ) {
+		return;
+	}
+
+	// Cleared first, so a request made by OnRoomEnter survives until the next step
+	game.roomRequestType = RoomRequest_None;
+	game.roomRequestId = NullID;
+
+	bool changed = false;
+	bool entered = false;
+
+	switch (type)
+	{
+		case RoomRequest_Set:
+		{
+			const u32 stackIndex = game.roomStackDepth > 0 ? game.roomStackDepth - 1 : 0;
+			game.roomStack[stackIndex] = roomId;
+			game.roomStackDepth = stackIndex + 1;
+			changed = entered = true;
+			break;
+		}
+		case RoomRequest_Push:
+		{
+			if ( game.roomStackDepth < ROOM_STACK_SIZE ) {
+				game.roomStack[game.roomStackDepth++] = roomId;
+				changed = entered = true;
+			} else {
+				LOG(Warning, "PushRoom: the room stack is full (%u), the push is ignored.\n", ROOM_STACK_SIZE);
+			}
+			break;
+		}
+		case RoomRequest_Pop:
+		{
+			if ( game.roomStackDepth > 1 ) {
+				game.roomStackDepth--;
+				changed = true;
+			} else {
+				LOG(Warning, "PopRoom: no room below the current one, the pop is ignored.\n");
+			}
+			break;
+		}
+		case RoomRequest_Reset:
+		{
+			game.roomStack[0] = roomId;
+			game.roomStackDepth = 1;
+			changed = entered = true;
+			break;
+		}
+		default:
+			ASSERT(0);
+	}
+
+	if ( changed )
+	{
+		game.cutInterpolation = true;
+		UpdateEntityActivity(engine);
+	}
+
+	if ( entered ) {
+		RunScriptHooks(engine, ScriptHook_RoomEnter);
+	}
 }
 
 void SceneApplyChanges(Engine &engine)
@@ -378,26 +453,7 @@ void GameLoop(Engine &engine, const Host &host)
 			SnapshotPositions(engine);
 
 			RunScriptHooks(engine, ScriptHook_Start);
-			if ( game.roomRequestType != RoomRequest_None )
-			{
-				if ( game.roomRequestType == RoomRequest_Set )
-				{
-					const u32 stackIndex = game.roomStackDepth > 0 ? game.roomStackDepth - 1 : 0;
-					game.roomStack[stackIndex] = game.roomRequestId;
-					game.roomStackDepth = stackIndex + 1;
-				}
-				else
-				{
-					ASSERT(0);
-				}
-				game.roomRequestType = RoomRequest_None;
-				game.roomRequestId = NullID;
-
-				game.cutInterpolation = true;
-
-				UpdateEntityActivity(engine);
-				RunScriptHooks(engine, ScriptHook_RoomEnter);
-			}
+			ApplyRoomRequest(engine);
 			RunScriptHooks(engine, ScriptHook_Commit);
 			SimulateRopes(engine.scene, SIMULATE_SECONDS);
 			RunScriptHooks(engine, ScriptHook_Simulate);

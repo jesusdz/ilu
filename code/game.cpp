@@ -18,6 +18,9 @@ struct GameController
 	REFLEX(Room)
 	ID newGameRoom;
 
+	REFLEX(Room)
+	ID pauseRoom;
+
 	ID playerId;
 
 	bool didEnterRoom;
@@ -30,6 +33,16 @@ struct MainMenu
 {
 	REFLEX(Sprite)
 	ID debugSprite;
+
+	i32 selectedItem;
+	f32 prevMoveY;
+};
+
+REFLEX(Script)
+struct PauseMenu
+{
+	REFLEX(Sprite)
+	ID cursorSprite;
 
 	i32 selectedItem;
 	f32 prevMoveY;
@@ -136,13 +149,26 @@ void Stop(GameController &controller)
 REFLEX()
 void OnRoomEnter(RoomInfo &roomInfo)
 {
-	gGameController.roomInfo = roomInfo;
+	if ( GetRoomStackDepth() == 1 ) {
+		gGameController.roomInfo = roomInfo;
+	}
 }
 
 REFLEX()
 void OnRoomEnter(GameController &controller)
 {
-	controller.didEnterRoom = true;
+	if ( GetRoomStackDepth() == 1 ) {
+		controller.didEnterRoom = true;
+	}
+}
+
+REFLEX()
+void Simulate(GameController &controller)
+{
+	const bool playing = GetRoomStackDepth() == 1 && TryGetEntity(controller.playerId);
+	if ( playing && controller.pauseRoom && GetInput().menu.press ) {
+		PushRoom(controller.pauseRoom);
+	}
 }
 
 REFLEX()
@@ -611,6 +637,10 @@ static PlayerState SimulateSwinging(PlayerController &script, const GameInput &i
 REFLEX()
 void Simulate(PlayerController &script)
 {
+	if ( GetRoomStackDepth() > 1 ) {
+		return;
+	}
+
 	const ID roomId = GetCurrentRoomId();
 	const GameInput &input = GetInput();
 
@@ -731,12 +761,13 @@ void Follow(CameraController &script)
 	const Room &room = GetRoom();
 
 	const Entity *playerPtr = TryGetEntity(gGameController.playerId);
-	if ( !playerPtr )
+	const bool paused = GetRoomStackDepth() > 1;
+	if ( !playerPtr || paused )
 	{
 		const float4 roomBounds = RoomInnerBounds(room);
 		script.camera.position.xy = 0.5f * (roomBounds.xy + roomBounds.zw);
 		SetCamera(script.camera);
-		script.cutToTarget = false;
+		script.cutToTarget = paused; // Back from a pushed room, the camera jumps to the player instead of gliding across the world
 		return;
 	}
 	const Entity &player = *playerPtr;
@@ -895,21 +926,26 @@ constexpr StringId MainMenuOptions[] = {
 	Str_Language,
 };
 
-REFLEX()
-void Simulate(MainMenu &menu)
+static i32 NavigateMenu(i32 selectedItem, i32 itemCount, f32 &prevMoveY)
 {
 	const GameInput &input = GetInput();
 
-	const bool up   = input.move.y >  0.5f && menu.prevMoveY <=  0.5f;
-	const bool down = input.move.y < -0.5f && menu.prevMoveY >= -0.5f;
-	menu.prevMoveY = input.move.y;
+	const bool up   = input.move.y >  0.5f && prevMoveY <=  0.5f;
+	const bool down = input.move.y < -0.5f && prevMoveY >= -0.5f;
+	prevMoveY = input.move.y;
 
+	return Clamp(selectedItem + (down ? 1 : 0) - (up ? 1 : 0), 0, itemCount - 1);
+}
+
+REFLEX()
+void Simulate(MainMenu &menu)
+{
 	const i32 itemCount = (i32)ARRAY_COUNT(MainMenuOptions);
-	menu.selectedItem = Clamp(menu.selectedItem + (down ? 1 : 0) - (up ? 1 : 0), 0, itemCount - 1);
+	menu.selectedItem = NavigateMenu(menu.selectedItem, itemCount, menu.prevMoveY);
 
 	const StringId option = MainMenuOptions[menu.selectedItem];
 
-	if ( input.action.press )
+	if ( GetInput().action.press )
 	{
 		switch (option)
 		{
@@ -935,6 +971,78 @@ void DrawFrame(MainMenu &menu)
 
 		if ( menu.selectedItem == i ) {
 			GuiSprite(menu.debugSprite, itemPos - float2{24.0f, 0.0f});
+		}
+	}
+}
+
+constexpr StringId PauseMenuOptions[] = {
+	Str_Resume,
+	Str_Settings,
+	Str_QuitToMenu,
+};
+
+static void ResumeGame()
+{
+	PopRoom();
+	ShowFog(true);
+}
+
+static void QuitToMainMenu()
+{
+	ResetRoomStack(GetDefaultRoomId());
+}
+
+REFLEX()
+void OnRoomEnter(PauseMenu &menu)
+{
+	menu.selectedItem = 0;
+	menu.prevMoveY = GetInput().move.y;
+	ShowFog(false);
+}
+
+REFLEX()
+void Simulate(PauseMenu &menu)
+{
+	const i32 itemCount = (i32)ARRAY_COUNT(PauseMenuOptions);
+	menu.selectedItem = NavigateMenu(menu.selectedItem, itemCount, menu.prevMoveY);
+
+	const GameInput &input = GetInput();
+
+	if ( input.menu.press )
+	{
+		ResumeGame();
+		return;
+	}
+
+	if ( input.action.press )
+	{
+		switch (PauseMenuOptions[menu.selectedItem])
+		{
+			case Str_Resume: ResumeGame(); break;
+			case Str_QuitToMenu: QuitToMainMenu(); break;
+			default:;
+		}
+	}
+}
+
+REFLEX()
+void DrawFrame(PauseMenu &menu)
+{
+	const char *title = Tr(Str_Paused);
+	GuiText(title, float2{0.5f * (ART_WIDTH - GuiTextWidth(title)), 30.0f});
+
+	for (i32 i = 0; i < ARRAY_COUNT(PauseMenuOptions); ++i)
+	{
+		const f32 intensity = menu.selectedItem == i ? 3.0f : 0.2f;
+		const char *text = Tr(PauseMenuOptions[i]);
+		const f32 textWidth = GuiTextWidth(text);
+		const f32 itemX = 0.5f * (ART_WIDTH - textWidth);
+		const f32 itemY = 70.0f + 25.0f * i;
+		const float2 itemPos = float2{itemX, itemY};
+		GuiText(text, itemPos, {1, 1, 1, 1}, intensity);
+
+		if ( menu.selectedItem == i ) {
+			GuiSprite(menu.cursorSprite, itemPos - float2{24.0f, 0.0f});
 		}
 	}
 }

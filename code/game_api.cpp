@@ -183,6 +183,30 @@ void SetRoom(ID roomId)
 }
 
 GAME_API
+void PushRoom(ID roomId)
+{
+	RoomRequest(GetGame(), RoomRequest_Push, roomId);
+}
+
+GAME_API
+void PopRoom()
+{
+	RoomRequest(GetGame(), RoomRequest_Pop, NullID);
+}
+
+GAME_API
+void ResetRoomStack(ID roomId)
+{
+	RoomRequest(GetGame(), RoomRequest_Reset, roomId);
+}
+
+GAME_API
+u32 GetRoomStackDepth()
+{
+	return GetGame().roomStackDepth;
+}
+
+GAME_API
 Room &GetRoom()
 {
 	return GetRoom(GetCurrentRoomId());
