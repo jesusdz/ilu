@@ -1590,6 +1590,7 @@ struct InputAccumulator
 constexpr f32 SIMULATE_SECONDS = (1.0f / 60.0f);
 constexpr u32 SLEEPY_STEP_INTERVAL = 4;
 constexpr f32 MAX_FRAME_SECONDS = 0.25f; // avoid catch-up bursts after stalls (hot-reload, shader compiles...)
+constexpr u32 ROOM_STACK_SIZE = 8;
 
 enum SceneRequestType
 {
@@ -1597,6 +1598,12 @@ enum SceneRequestType
 	SceneRequest_New,
 	SceneRequest_LoadTxt,
 	SceneRequest_LoadBin,
+};
+
+enum RoomRequestType
+{
+	RoomRequest_None,
+	RoomRequest_Set,
 };
 
 struct Game
@@ -1620,8 +1627,11 @@ struct Game
 	ID currentEntity;
 	ID otherEntity; // The entity entering or exiting, during a trigger hook
 
-	ID roomId;        // Only changed in GameLoop, before Commit
-	ID nextRoomId;
+	ID roomStack[ROOM_STACK_SIZE]; // Only changed in GameLoop, before Commit
+	u32 roomStackDepth;
+	RoomRequestType roomRequestType;
+	ID roomRequestId;
+
 	ID teleportedEntity; // Set by EntityTeleport, cleared by the next trigger pass
 };
 
@@ -2120,6 +2130,8 @@ void SceneRequestLoadTxt(Engine &engine, const char *filepath);
 #endif
 void SceneRequestLoadBin(Engine &engine, const char *filepath);
 void SceneApplyChanges(Engine &engine);
+ID CurrentRoomId(const Game &game);
+void RoomRequest(Game &game, RoomRequestType type, ID roomId);
 
 
 ////////////////////////////////////////////////////////////////////////

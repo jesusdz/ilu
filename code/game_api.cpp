@@ -173,19 +173,19 @@ f32 GetDeltaSeconds()
 GAME_API
 ID GetCurrentRoomId()
 {
-	return GetGame().roomId;
+	return CurrentRoomId(GetGame());
 }
 
 GAME_API
 void SetRoom(ID roomId)
 {
-	GetGame().nextRoomId = roomId;
+	RoomRequest(GetGame(), RoomRequest_Set, roomId);
 }
 
 GAME_API
 Room &GetRoom()
 {
-	return GetRoom(GetGame().roomId);
+	return GetRoom(GetCurrentRoomId());
 }
 
 // Nullable counterpart to GetEntity, which asserts. Game code holds an ID across frames

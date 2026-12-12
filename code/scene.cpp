@@ -1811,13 +1811,14 @@ ID FindRoomAt(const Scene &scene, float2 worldPos)
 Activity GetRoomActivity(const Engine &engine, ID roomId)
 {
 	const Game &game = engine.game;
+	const ID gameRoomId = CurrentRoomId(game);
 
-	if ( game.runState != GameStateRunning || !game.roomId || !roomId || roomId == game.roomId ) {
+	if ( game.runState != GameStateRunning || !gameRoomId || !roomId || roomId == gameRoomId ) {
 		return Activity_Active;
 	}
 
 	const float4 a = RoomOuterBounds(GetRoom(roomId));
-	const float4 b = RoomOuterBounds(GetRoom(game.roomId));
+	const float4 b = RoomOuterBounds(GetRoom(gameRoomId));
 	const bool touching = a.x <= b.z && b.x <= a.z && a.y <= b.w && b.y <= a.w;
 	return touching ? Activity_Sleepy : Activity_Dormant;
 }

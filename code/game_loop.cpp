@@ -259,6 +259,26 @@ void SceneRequestLoadBin(Engine &engine, const char *filepath)
 	SceneRequest(engine, SceneRequest_LoadBin, filepath);
 }
 
+ID CurrentRoomId(const Game &game)
+{
+	return game.roomStackDepth > 0 ? game.roomStack[game.roomStackDepth - 1] : NullID;
+}
+
+void RoomRequest(Game &game, RoomRequestType type, ID roomId)
+{
+	if ( type == RoomRequest_Set && !roomId ) {
+		return;
+	}
+
+	if ( game.roomRequestType != RoomRequest_None &&
+	     ( game.roomRequestType != type || game.roomRequestId != roomId ) ) {
+		LOG(Warning, "RoomRequest: a pending room request is replaced.\n");
+	}
+
+	game.roomRequestType = type;
+	game.roomRequestId = roomId;
+}
+
 void SceneApplyChanges(Engine &engine)
 {
 	Game &game = engine.game;
@@ -320,8 +340,9 @@ void GameApplyStart(Engine &engine)
 		game.accumulatedSeconds = SIMULATE_SECONDS;
 		game.stepCount = 0;
 
-		game.roomId = {};
-		game.nextRoomId = scene.defaultRoomId;
+		game.roomStackDepth = 0;
+		game.roomRequestType = RoomRequest_None;
+		RoomRequest(game, RoomRequest_Set, scene.defaultRoomId);
 		game.teleportedEntity = {};
 		game.showFog = false;
 
@@ -357,10 +378,21 @@ void GameLoop(Engine &engine, const Host &host)
 			SnapshotPositions(engine);
 
 			RunScriptHooks(engine, ScriptHook_Start);
-			if ( game.nextRoomId )
+			if ( game.roomRequestType != RoomRequest_None )
 			{
-				game.roomId = game.nextRoomId;
-				game.nextRoomId = {};
+				if ( game.roomRequestType == RoomRequest_Set )
+				{
+					const u32 stackIndex = game.roomStackDepth > 0 ? game.roomStackDepth - 1 : 0;
+					game.roomStack[stackIndex] = game.roomRequestId;
+					game.roomStackDepth = stackIndex + 1;
+				}
+				else
+				{
+					ASSERT(0);
+				}
+				game.roomRequestType = RoomRequest_None;
+				game.roomRequestId = NullID;
+
 				game.cutInterpolation = true;
 
 				UpdateEntityActivity(engine);
