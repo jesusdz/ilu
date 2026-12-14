@@ -1584,7 +1584,7 @@ static void DParseDescriptors(DParser &parser, bool countOnly)
 	}
 }
 
-AssetDescriptors ParseDescriptors(const char *filepath, Arena &arena)
+AssetDescriptors ParseAssetDescriptors(const char *filepath, Arena &arena)
 {
 	AssetDescriptors descriptors = {};
 	descriptors.sceneDesc.ambientLight = Float3(1.0f); // a file without the field predates it
@@ -2508,18 +2508,18 @@ void PackageOpen(Engine &engine, const char *filepath)
 {
 	if (PushDataArenaState(engine))
 	{
-		engine.assets = OpenAssets(DataArena, filepath);
-		engine.gfx.assetsFile = engine.assets.file;
+		engine.package = OpenAssets(DataArena, filepath);
+		engine.gfx.packageFile = engine.package.file;
 		engine.localization.needsReload = true;
 	}
 }
 
 void PackageClose(Engine &engine)
 {
-	if (engine.assets.file.isOpen)
+	if (engine.package.file.isOpen)
 	{
-		CloseAssets(engine.assets);
-		engine.gfx.assetsFile = {};
+		CloseAssets(engine.package);
+		engine.gfx.packageFile = {};
 		PopDataArenaState(engine);
 	}
 }
@@ -2528,14 +2528,14 @@ static DataChunk *LoadRawFile(Engine &engine, Arena &arena, const char *filename
 {
 	DataChunk *dataChunk = nullptr;
 
-	if ( engine.assets.file.isOpen )
+	if ( engine.package.file.isOpen )
 	{
-		for (u32 i = 0; i < engine.assets.header.rawFileCount; ++i)
+		for (u32 i = 0; i < engine.package.header.rawFileCount; ++i)
 		{
-			const RawFile &rawFile = engine.assets.rawFiles[i];
+			const RawFile &rawFile = engine.package.rawFiles[i];
 			if ( StrEq( rawFile.name, filename ) && rawFile.location.size > 0 )
 			{
-				byte *bytes = PushDataFromFile( arena, engine.assets.file, rawFile.location.offset, rawFile.location.size );
+				byte *bytes = PushDataFromFile( arena, engine.package.file, rawFile.location.offset, rawFile.location.size );
 				if ( bytes )
 				{
 					// Arena pushes are contiguous, so this byte terminates the text as PushFile does
@@ -2773,7 +2773,7 @@ bool LoadSceneFromTxt(Engine &engine, const char *filepath)
 	if ( PushDataArenaState(engine) )
 	{
 		Arena &dataArena = DataArena;
-		AssetDescriptors assetDescriptors = ParseDescriptors(filepath, dataArena);
+		AssetDescriptors assetDescriptors = ParseAssetDescriptors(filepath, dataArena);
 		loaded = assetDescriptors.valid;
 
 		engine.scene.projectionType = assetDescriptors.sceneDesc.projectionType;
@@ -2846,19 +2846,19 @@ bool LoadSceneFromTxt(Engine &engine, const char *filepath)
 	return loaded;
 }
 
-static bool IsSceneFromBin(const Engine &engine)
+static bool IsSceneFromPackage(const Engine &engine)
 {
-	const bool fromBin = engine.assets.file.isOpen;
-	return fromBin;
+	const bool fromPackage = engine.package.file.isOpen;
+	return fromPackage;
 }
 
 bool SaveSceneToTxt(Engine &engine, const char *filepath)
 {
-	const bool fromBin = IsSceneFromBin(engine);
+	const bool fromPackage = IsSceneFromPackage(engine);
 
-	if ( fromBin )
+	if ( fromPackage )
 	{
-		LOG(Error, "Cannot save %s: the scene was loaded from a binary file, which lacks the REFLEX(Dev) fields such as filenames.\n", filepath);
+		LOG(Error, "Cannot save %s: the scene was loaded from a package, which lacks the REFLEX(Dev) fields such as filenames.\n", filepath);
 	}
 	else
 	{
@@ -2868,79 +2868,79 @@ bool SaveSceneToTxt(Engine &engine, const char *filepath)
 		SaveAssetDescriptors(filepath, assetDescs);
 	}
 
-	return !fromBin;
+	return !fromPackage;
 }
 
 #endif // USE_DATA_BUILD
 
-void LoadSceneFromBin(Engine &engine)
+void PackageLoad(Engine &engine)
 {
-	ASSERT(engine.assets.file.isOpen);
+	ASSERT(engine.package.file.isOpen);
 
 	if (PushDataArenaState(engine))
 	{
-		engine.scene.projectionType = engine.assets.scene.projectionType;
-		engine.scene.ambientLight = engine.assets.scene.ambientLight;
-		engine.scene.defaultRoomId = engine.assets.scene.defaultRoomId;
+		engine.scene.projectionType = engine.package.scene.projectionType;
+		engine.scene.ambientLight = engine.package.scene.ambientLight;
+		engine.scene.defaultRoomId = engine.package.scene.defaultRoomId;
 
 		// Textures
-		for (u32 i = 0; i < engine.assets.header.imageCount; ++i)
+		for (u32 i = 0; i < engine.package.header.imageCount; ++i)
 		{
-			CreateTexture(engine.gfx, engine.assets.images[i]);
+			CreateTexture(engine.gfx, engine.package.images[i]);
 		}
 
 		// Fonts
-		for (u32 i = 0; i < engine.assets.header.fontCount; ++i)
+		for (u32 i = 0; i < engine.package.header.fontCount; ++i)
 		{
-			CreateFont(engine.gfx, engine.assets.fonts[i]);
+			CreateFont(engine.gfx, engine.package.fonts[i]);
 		}
 
 		// Materials
-		for (u32 i = 0; i < engine.assets.header.materialCount; ++i)
+		for (u32 i = 0; i < engine.package.header.materialCount; ++i)
 		{
-			CreateMaterial(engine.gfx, engine.assets.materials[i]);
+			CreateMaterial(engine.gfx, engine.package.materials[i]);
 		}
 
 		// Sprites (must be before entities and rooms, which refer to them by ID)
-		for (u32 i = 0; i < engine.assets.header.spriteCount; ++i)
+		for (u32 i = 0; i < engine.package.header.spriteCount; ++i)
 		{
-			CreateSprite(engine, engine.assets.sprites[i]);
+			CreateSprite(engine, engine.package.sprites[i]);
 		}
 
 		// ParticleEffects
-		for (u32 i = 0; i < engine.assets.header.particleEffectCount; ++i)
+		for (u32 i = 0; i < engine.package.header.particleEffectCount; ++i)
 		{
-			CreateParticleEffect(engine, engine.assets.particleEffects[i]);
+			CreateParticleEffect(engine, engine.package.particleEffects[i]);
 		}
 
 		// Entities
-		for (u32 i = 0; i < engine.assets.header.entityCount; ++i)
+		for (u32 i = 0; i < engine.package.header.entityCount; ++i)
 		{
-			CreateEntity(engine, *engine.assets.entities[i].desc);
+			CreateEntity(engine, *engine.package.entities[i].desc);
 		}
 
 		// Prefabs
-		for (u32 i = 0; i < engine.assets.header.prefabCount; ++i)
+		for (u32 i = 0; i < engine.package.header.prefabCount; ++i)
 		{
-			CreatePrefab(engine, *engine.assets.prefabs[i].desc);
+			CreatePrefab(engine, *engine.package.prefabs[i].desc);
 		}
 
 		// Rooms
-		for (u32 i = 0; i < engine.assets.header.roomCount; ++i)
+		for (u32 i = 0; i < engine.package.header.roomCount; ++i)
 		{
-			CreateRoom(engine, engine.assets.rooms[i]);
+			CreateRoom(engine, engine.package.rooms[i]);
 		}
 
 		// Audio clips
-		for (u32 i = 0; i < engine.assets.header.audioClipCount; ++i)
+		for (u32 i = 0; i < engine.package.header.audioClipCount; ++i)
 		{
-			CreateAudioClip(engine.audio, engine.assets.audioClips[i]);
+			CreateAudioClip(engine.audio, engine.package.audioClips[i]);
 		}
 
 		// Music files
-		for (u32 i = 0; i < engine.assets.header.musicFileCount; ++i)
+		for (u32 i = 0; i < engine.package.header.musicFileCount; ++i)
 		{
-			CreateMusicFile(engine.audio, engine.assets.musicFiles[i]);
+			CreateMusicFile(engine.audio, engine.package.musicFiles[i]);
 		}
 
 		UploadMaterialData(engine.gfx);
@@ -2949,15 +2949,15 @@ void LoadSceneFromBin(Engine &engine)
 
 
 #if USE_DATA_BUILD
-void BuildAssetsFromTxt(Engine &engine, const char *inTxtFilepath, const char *outBinFilepath)
+void PackageBuild(Engine &engine, const char *txtFilepath, const char *packageFilepath)
 {
 	CompileShaders();
 
-	Arena scratch = MakeSubArena(DataArena, "Scratch - BuildAssetsFromTxt");
-	AssetDescriptors assetDescriptors = ParseDescriptors(inTxtFilepath, scratch);
+	Arena scratch = MakeSubArena(DataArena, "Scratch - PackageBuild");
+	AssetDescriptors assetDescriptors = ParseAssetDescriptors(txtFilepath, scratch);
 	AddShaders(assetDescriptors);
 	AddStringsRawFiles(assetDescriptors, scratch);
 	AddDefaultFont(assetDescriptors, scratch);
-	BuildAssets(assetDescriptors, outBinFilepath, scratch);
+	BuildAssets(assetDescriptors, packageFilepath, scratch);
 }
 #endif // USE_DATA_BUILD

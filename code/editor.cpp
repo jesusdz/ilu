@@ -316,11 +316,11 @@ static void EditorSaveScene()
 	}
 }
 
-static void EditorBuildSavedScene()
+static void EditorBuildPackage()
 {
 	Engine &engine = GetEngine();
 	const FilePath datFilepath = MakePath(DataDir, PACKAGE_FILENAME);
-	BuildAssetsFromTxt(engine, engine.game.sceneTxtPath.str, datFilepath.str);
+	PackageBuild(engine, engine.game.sceneTxtPath.str, datFilepath.str);
 }
 
 static void EditorUpdateUI_MenuBar()
@@ -358,18 +358,18 @@ static void EditorUpdateUI_MenuBar()
 
 			UI_Separator(ui);
 
-			if ( UI_MenuItem(ui, "Load scene (BIN)") )
+			if ( UI_MenuItem(ui, "Load package") )
 			{
-				editor.showLoadSceneBin = true;
+				editor.showLoadPackage = true;
 			}
 
-			if ( engine.game.runState == GameStateStopped && UI_MenuItem(ui, "Build scene (BIN)") )
+			if ( engine.game.runState == GameStateStopped && UI_MenuItem(ui, "Build package") )
 			{
 				if ( engine.game.sceneTxtPath.str[0] )
 				{
 					if ( SaveSceneToTxt(engine, engine.game.sceneTxtPath.str) )
 					{
-						EditorBuildSavedScene();
+						EditorBuildPackage();
 					}
 				}
 				else
@@ -2903,7 +2903,7 @@ static void EditorUpdateUI()
 				if ( result == 0 && SaveSceneToTxt(engine, saveSceneFilepath.str) ) {
 					engine.game.sceneTxtPath = saveSceneFilepath;
 					if ( editor.buildAfterSave ) {
-						EditorBuildSavedScene();
+						EditorBuildPackage();
 					}
 				}
 				editor.buildAfterSave = false;
@@ -2915,7 +2915,7 @@ static void EditorUpdateUI()
 			if ( SaveSceneToTxt(engine, saveSceneFilepath.str) ) {
 				engine.game.sceneTxtPath = saveSceneFilepath;
 				if ( editor.buildAfterSave ) {
-					EditorBuildSavedScene();
+					EditorBuildPackage();
 				}
 			}
 
@@ -2924,14 +2924,14 @@ static void EditorUpdateUI()
 		}
 	}
 
-	if ( editor.showLoadSceneBin )
+	if ( editor.showLoadPackage )
 	{
 		static FilePath filePath = {};
-		if ( EditorFileDialog(EditorFileDialog_LoadFile, DataDir, "dat", &editor.showLoadSceneBin, &filePath) )
+		if ( EditorFileDialog(EditorFileDialog_LoadFile, DataDir, "dat", &editor.showLoadPackage, &filePath) )
 		{
 			EditorUnselectAll();
 			EditorStop();
-			SceneRequestLoadBin(engine, filePath.str);
+			SceneRequestLoadPackage(engine, filePath.str);
 		}
 	}
 

@@ -132,7 +132,7 @@ static void EngineStartup(Host &host)
 		if ( host.argc > 2 ) {
 			const FilePath txtFilepath = MakePath(AssetDir, host.argv[2]);
 			const FilePath datFilepath = MakePath(DataDir, PACKAGE_FILENAME);
-			BuildAssetsFromTxt(engine, txtFilepath.str, datFilepath.str);
+			PackageBuild(engine, txtFilepath.str, datFilepath.str);
 		} else {
 			LOG(Info, "Usage: ilu build <file.txt>\n- Builds assets/<file.txt> into build/" PACKAGE_FILENAME ".\n");
 		}
@@ -228,8 +228,8 @@ ENGINE_API bool EngineWindowInitialize(Host &host)
 	if ( !gfx.deviceInitialized )
 	{
 #if !USE_EDITOR
-		const FilePath assetsFilepath = MakePath(DataDir, PACKAGE_FILENAME);
-		PackageOpen(engine, assetsFilepath.str);
+		const FilePath packageFilepath = MakePath(DataDir, PACKAGE_FILENAME);
+		PackageOpen(engine, packageFilepath.str);
 #endif
 
 		if ( !InitializeGraphics(engine, GlobalArena) )
@@ -244,7 +244,7 @@ ENGINE_API bool EngineWindowInitialize(Host &host)
 #if USE_EDITOR
 		EditorInitialize(engine);
 #else
-		LoadSceneFromBin(engine);
+		PackageLoad(engine);
 		GameStart(engine);
 #endif
 	}

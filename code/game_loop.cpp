@@ -260,9 +260,9 @@ void SceneRequestLoadTxt(Engine &engine, const char *filepath)
 }
 #endif
 
-void SceneRequestLoadBin(Engine &engine, const char *filepath)
+void SceneRequestLoadPackage(Engine &engine, const char *filepath)
 {
-	SceneRequest(engine, SceneRequest_LoadBin, filepath);
+	SceneRequest(engine, SceneRequest_LoadPackage, filepath);
 }
 
 ID CurrentRoomId(const Game &game)
@@ -376,9 +376,9 @@ void SceneApplyChanges(Engine &engine)
 			}
 			break;
 #endif
-		case SceneRequest_LoadBin:
+		case SceneRequest_LoadPackage:
 			PackageOpen(engine, game.sceneRequestPath.str);
-			LoadSceneFromBin(engine);
+			PackageLoad(engine);
 			break;
 		default:;
 	}

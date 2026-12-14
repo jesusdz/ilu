@@ -523,9 +523,9 @@ ID CreateTexture(Graphics &gfx, const Texture &desc)
 	// every texture's own size would take a new slot for each larger one until they run out
 	Scratch scratch(Max(desc.location.size, (u32)MB(16)));
 
-	if ( IsAssetFromBin(desc.flags) )
+	if ( IsAssetFromPackage(desc.flags) )
 	{
-		const byte *pixels = PushDataFromFile(scratch.arena, gfx.assetsFile, desc.location.offset, desc.location.size);
+		const byte *pixels = PushDataFromFile(scratch.arena, gfx.packageFile, desc.location.offset, desc.location.size);
 
 		Image imageHandle = CreateImageFromPixels(gfx, desc.name, desc.width, desc.height, desc.channels, desc.mipmap, pixels);
 
@@ -573,7 +573,7 @@ ID GetOrCreateTexture(Graphics &gfx, const Texture &desc)
 	{
 		const Texture &texture = gfx.textures[i];
 		const Texture &desc = texture;
-		if ( IsAssetFromBin(desc.flags) ) { continue; }
+		if ( IsAssetFromPackage(desc.flags) ) { continue; }
 		const FilePath imagePath2 = MakePath(AssetDir, desc.filename);
 		if ( !( desc.flags & AssetFlag_Ghost ) && StrEq(imagePath.str, imagePath2.str)) {
 			id = desc.id;
@@ -643,7 +643,7 @@ static void RecreateTextureIfModifed(Graphics &gfx, Texture &texture)
 
 	if ( !desc.id ) { return; }
 
-	if ( IsAssetFromBin(desc.flags) ) { return; }
+	if ( IsAssetFromPackage(desc.flags) ) { return; }
 	if ( StrEq(desc.filename, "") ) { return; };
 
 	const FilePath imagePath = MakePath(AssetDir, desc.filename);
@@ -738,8 +738,8 @@ static void BakeFontAtlas(Graphics &gfx)
 					const FilePath fontPath = MakePath(ProjectDir, font.filename);
 					const DataChunk *chunk = PushFile(scratch.arena, fontPath.str);
 					ttfData = chunk ? chunk->bytes : nullptr;
-				} else if ( IsAssetFromBin(font.flags) ) {
-					ttfData = font.location.size > 0 ? PushDataFromFile(scratch.arena, gfx.assetsFile, font.location.offset, font.location.size) : nullptr;
+				} else if ( IsAssetFromPackage(font.flags) ) {
+					ttfData = font.location.size > 0 ? PushDataFromFile(scratch.arena, gfx.packageFile, font.location.offset, font.location.size) : nullptr;
 				} else {
 					const FilePath fontPath = MakePath(AssetDir, font.filename);
 					const DataChunk *chunk = PushFile(scratch.arena, fontPath.str);
@@ -1928,8 +1928,8 @@ void CompileGraphicsPipeline(Engine &engine, Arena scratch, const ShaderAndPipel
 	}
 	else
 	{
-		desc.vertexShaderSource = GetShaderSource(engine.assets, shaderPipeDesc.vsName);
-		desc.fragmentShaderSource = GetShaderSource(engine.assets, shaderPipeDesc.fsName);
+		desc.vertexShaderSource = GetShaderSource(engine.package, shaderPipeDesc.vsName);
+		desc.fragmentShaderSource = GetShaderSource(engine.package, shaderPipeDesc.fsName);
 	}
 
 	LOG(Info, "Creating Graphics Pipeline: %s\n", desc.name);
@@ -1954,7 +1954,7 @@ void CompileComputePipeline(Engine &engine, Arena scratch, const ShaderAndComput
 	}
 	else
 	{
-		desc.computeShaderSource = GetShaderSource(engine.assets, shaderComputeDesc.csName);
+		desc.computeShaderSource = GetShaderSource(engine.package, shaderComputeDesc.csName);
 	}
 
 	LOG(Info, "Creating Compute Pipeline: %s\n", desc.name);

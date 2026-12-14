@@ -744,10 +744,10 @@ void RenderAudio(Engine &engine, AudioBuffer &audioBuffer)
 					chunk->index = chunkIndex;
 
 					const u32 chunkSampleCount = (chunkIndex == chunkCount - 1) ? audioClip.sampleCount % AUDIO_CHUNK_SAMPLE_COUNT : AUDIO_CHUNK_SAMPLE_COUNT;
-					if ( IsAssetFromBin(audioClip.flags) )
+					if ( IsAssetFromPackage(audioClip.flags) )
 					{
-						FileSeek(engine.assets.file, audioClip.location.offset + firstSampleIndex * sizeof(i16));
-						ReadFromFile(engine.assets.file, chunk->samples, chunkSampleCount * sizeof(i16));
+						FileSeek(engine.package.file, audioClip.location.offset + firstSampleIndex * sizeof(i16));
+						ReadFromFile(engine.package.file, chunk->samples, chunkSampleCount * sizeof(i16));
 					}
 					else
 					{
@@ -903,10 +903,10 @@ void MusicPlay(Engine &engine, ID musicId)
 		}
 		else
 		{
-			FileSeek(engine.assets.file, musicFile.location.offset);
+			FileSeek(engine.package.file, musicFile.location.offset);
 			chunk.size = musicFile.location.size;
 			chunk.bytes = PushArray(audio.moduleArena, byte, chunk.size);
-			ReadFromFile(engine.assets.file, chunk.bytes, chunk.size);
+			ReadFromFile(engine.package.file, chunk.bytes, chunk.size);
 		}
 
 		if ( chunk.bytes != nullptr )

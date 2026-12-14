@@ -174,14 +174,14 @@ enum AssetFlags
 // will not convert back to the enum on its own, so give the type the operator it is used as if it had.
 inline AssetFlags operator|(AssetFlags a, AssetFlags b) { return (AssetFlags)((u32)a | (u32)b); }
 
-inline bool IsAssetFromBin(AssetFlags flags)
+inline bool IsAssetFromPackage(AssetFlags flags)
 {
 	return ( flags & AssetFlag_Bin ) != 0;
 }
 
 inline bool IsAssetFromFile(AssetFlags flags)
 {
-	return !IsAssetFromBin(flags);
+	return !IsAssetFromPackage(flags);
 }
 
 ////////////////////////////////////////////////////////////////////////
@@ -793,7 +793,7 @@ struct Graphics
 
 	u32 textureCount;
 	Texture textures[MAX_TEXTURES];
-	File assetsFile; // The open .dat, where textures flagged AssetFlag_Bin read their pixels from
+	File packageFile; // The open .dat, where textures flagged AssetFlag_Bin read their pixels from
 
 	u32 materialCount;
 	Material materials[MAX_MATERIALS];
@@ -1660,7 +1660,7 @@ enum SceneRequestType
 	SceneRequest_None,
 	SceneRequest_New,
 	SceneRequest_LoadTxt,
-	SceneRequest_LoadBin,
+	SceneRequest_LoadPackage,
 };
 
 enum RoomRequestType
@@ -1899,7 +1899,7 @@ struct Engine
 	Settings settings;
 	FrameTime time;
 
-	BinAssets assets;
+	BinAssets package;
 
 	Arena dataArenaStates[2];
 	u32 dataArenaStateCount;
@@ -1931,7 +1931,7 @@ void RunTriggerHooks(Engine &engine);
 // - ID only        Resolved through the ID pool, no subsystem state read (see ilu_id.h).
 // - nothing        Only queues an AudioCmd, which the mixing thread applies later.
 // - Audio &        Reads or writes the audio pools.
-// - Engine &       Streams from engine.assets, so it needs more than the audio state.
+// - Engine &       Streams from engine.package, so it needs more than the audio state.
 
 bool InitializeAudio(Audio &audio, Arena &globalArena);
 
@@ -1951,13 +1951,13 @@ void ResumeAudioSource(u32 audioSourceIndex);
 void StopAudioSource(u32 audioSourceIndex);
 
 void PreRenderAudio(Audio &audio);
-void RenderAudio(Engine &engine, AudioBuffer &audioBuffer); // Streams clips from engine.assets
+void RenderAudio(Engine &engine, AudioBuffer &audioBuffer); // Streams clips from engine.package
 
 MusicFile &GetMusicFile(ID musicId);
 ID CreateMusicFile(Audio &audio, const MusicFile &musicFileDesc);
 ID GetOrCreateMusicFile(Audio &audio, const MusicFile &musicFileDesc);
 void DestroyMusicFile(ID musicId);
-void MusicPlay(Engine &engine, ID musicId); // Streams the module from engine.assets
+void MusicPlay(Engine &engine, ID musicId); // Streams the module from engine.package
 void MusicPause();
 void MusicStop(Audio &audio);
 bool MusicIsPlaying(const Audio &audio);
@@ -2225,7 +2225,7 @@ void SceneRequestNew(Engine &engine);
 #if USE_DATA_BUILD
 void SceneRequestLoadTxt(Engine &engine, const char *filepath);
 #endif
-void SceneRequestLoadBin(Engine &engine, const char *filepath);
+void SceneRequestLoadPackage(Engine &engine, const char *filepath);
 void SceneApplyChanges(Engine &engine);
 ID CurrentRoomId(const Game &game);
 void RoomRequest(Game &game, RoomRequestType type, ID roomId);
@@ -2331,7 +2331,7 @@ bool RenderGraphics(Engine &engine);
 void CompileShaders();
 bool CompileModifiedShaders();
 void SaveAssetDescriptors(const char *path, const AssetDescriptors &assetDescriptors);
-AssetDescriptors ParseDescriptors(const char *filepath, Arena &arena);
+AssetDescriptors ParseAssetDescriptors(const char *filepath, Arena &arena);
 #endif // USE_DATA_BUILD
 
 ////////////////////////////////////////////////////////////////////////
@@ -2356,12 +2356,12 @@ bool PopDataArenaState(Engine &engine);
 
 #define PACKAGE_FILENAME "assets.dat"
 
-void LoadSceneFromBin(Engine &engine);
+void PackageLoad(Engine &engine);
 
 #if USE_DATA_BUILD
 bool LoadSceneFromTxt(Engine &engine, const char *filepath);
 bool SaveSceneToTxt(Engine &engine, const char *filepath);
-void BuildAssetsFromTxt(Engine &engine, const char *inTxtFilepath, const char *outBinFilepath);
+void PackageBuild(Engine &engine, const char *txtFilepath, const char *packageFilepath);
 #endif // USE_DATA_BUILD
 
 #endif // ENGINE_H
