@@ -183,7 +183,7 @@ struct Editor
 	bool showLoadScene;
 	bool showSaveScene;
 	bool showLoadSceneBin;
-	bool showBuildSceneBin;
+	bool buildAfterSave;
 	bool showOutliner;
 	bool showAssets;
 	bool showInspector;

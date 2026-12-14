@@ -191,7 +191,7 @@ REM ######################################################
 call :ilu
 if errorlevel 1 exit /b 1
 pushd %RootDir%
-%BuildDir%\ilu.exe --build-assets || (popd & exit /b 1)
+%BuildDir%\ilu.exe build forest.txt || (popd & exit /b 1)
 popd
 exit /b 0
 

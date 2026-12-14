@@ -2354,12 +2354,13 @@ bool PopDataArenaState(Engine &engine);
 ////////////////////////////////////////////////////////////////////////
 // Scene serialization
 
+#define PACKAGE_FILENAME "assets.dat"
+
 void LoadSceneFromBin(Engine &engine);
 
 #if USE_DATA_BUILD
 bool LoadSceneFromTxt(Engine &engine, const char *filepath);
 bool SaveSceneToTxt(Engine &engine, const char *filepath);
-void SaveSceneToBin(Engine &engine, const char *filepath);
 void BuildAssetsFromTxt(Engine &engine, const char *inTxtFilepath, const char *outBinFilepath);
 #endif // USE_DATA_BUILD
 

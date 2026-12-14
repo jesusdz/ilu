@@ -128,22 +128,15 @@ static void EngineStartup(Host &host)
 	engine.localization.arena = PushSubArena(GlobalArena, KB(128), "Strings");
 
 #if USE_DATA_BUILD
-	bool buildAssets = false;
-	bool exitAfterBuild = false;
-	for ( u32 i = 0; i < host.argc; ++i ) {
-		if ( StrEq(host.argv[i], "--build-assets") ) {
-			buildAssets = true;
-			exitAfterBuild = true;
+	if ( host.argc > 1 && StrEq(host.argv[1], "build") ) {
+		if ( host.argc > 2 ) {
+			const FilePath txtFilepath = MakePath(AssetDir, host.argv[2]);
+			const FilePath datFilepath = MakePath(DataDir, PACKAGE_FILENAME);
+			BuildAssetsFromTxt(engine, txtFilepath.str, datFilepath.str);
+		} else {
+			LOG(Info, "Usage: ilu build <file.txt>\n- Builds assets/<file.txt> into build/" PACKAGE_FILENAME ".\n");
 		}
-	}
-
-	if ( buildAssets ) {
-		const FilePath descriptorsFilepath = MakePath(AssetDir, "assets.txt");
-		const FilePath binarySceneFilepath = MakePath(DataDir, "assets.dat");
-		BuildAssetsFromTxt(engine, descriptorsFilepath.str, binarySceneFilepath.str);
-		if (exitAfterBuild) {
-			PlatformQuit();
-		}
+		PlatformQuit();
 	}
 #endif // USE_DATA_BUILD
 
@@ -235,7 +228,7 @@ ENGINE_API bool EngineWindowInitialize(Host &host)
 	if ( !gfx.deviceInitialized )
 	{
 #if !USE_EDITOR
-		const FilePath assetsFilepath = MakePath(DataDir, "assets.dat");
+		const FilePath assetsFilepath = MakePath(DataDir, PACKAGE_FILENAME);
 		PackageOpen(engine, assetsFilepath.str);
 #endif
 

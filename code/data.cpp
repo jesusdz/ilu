@@ -2871,22 +2871,6 @@ bool SaveSceneToTxt(Engine &engine, const char *filepath)
 	return !fromBin;
 }
 
-void SaveSceneToBin(Engine &engine, const char *filepath)
-{
-	if ( IsSceneFromBin(engine) ) {
-		LOG(Error, "Cannot save %s: the scene was loaded from a binary file, which lacks the REFLEX(Dev) fields such as filenames.\n", filepath);
-		return;
-	}
-
-	CompileShaders();
-
-	Scratch scratch(MB(16)); // holds the tile lists of all rooms
-	AssetDescriptors assetDescs = GetAssetDescriptors(engine, scratch.arena);
-	AddShaders(assetDescs);
-	AddStringsRawFiles(assetDescs, scratch.arena);
-	AddDefaultFont(assetDescs, scratch.arena);
-	BuildAssets(assetDescs, filepath, scratch.arena);
-}
 #endif // USE_DATA_BUILD
 
 void LoadSceneFromBin(Engine &engine)

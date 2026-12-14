@@ -312,7 +312,15 @@ static void EditorSaveScene()
 	else
 	{
 		editor.showSaveScene = true;
+		editor.buildAfterSave = false;
 	}
+}
+
+static void EditorBuildSavedScene()
+{
+	Engine &engine = GetEngine();
+	const FilePath datFilepath = MakePath(DataDir, PACKAGE_FILENAME);
+	BuildAssetsFromTxt(engine, engine.game.sceneTxtPath.str, datFilepath.str);
 }
 
 static void EditorUpdateUI_MenuBar()
@@ -345,6 +353,7 @@ static void EditorUpdateUI_MenuBar()
 			if ( engine.game.runState == GameStateStopped && UI_MenuItem(ui, "Save scene as...") )
 			{
 				editor.showSaveScene = true;
+				editor.buildAfterSave = false;
 			}
 
 			UI_Separator(ui);
@@ -356,7 +365,18 @@ static void EditorUpdateUI_MenuBar()
 
 			if ( engine.game.runState == GameStateStopped && UI_MenuItem(ui, "Build scene (BIN)") )
 			{
-				editor.showBuildSceneBin = true;
+				if ( engine.game.sceneTxtPath.str[0] )
+				{
+					if ( SaveSceneToTxt(engine, engine.game.sceneTxtPath.str) )
+					{
+						EditorBuildSavedScene();
+					}
+				}
+				else
+				{
+					editor.showSaveScene = true;
+					editor.buildAfterSave = true;
+				}
 			}
 
 			UI_Separator(ui);
@@ -2882,7 +2902,11 @@ static void EditorUpdateUI()
 			{
 				if ( result == 0 && SaveSceneToTxt(engine, saveSceneFilepath.str) ) {
 					engine.game.sceneTxtPath = saveSceneFilepath;
+					if ( editor.buildAfterSave ) {
+						EditorBuildSavedScene();
+					}
 				}
+				editor.buildAfterSave = false;
 				saveScene = false;
 			}
 		}
@@ -2890,8 +2914,12 @@ static void EditorUpdateUI()
 		{
 			if ( SaveSceneToTxt(engine, saveSceneFilepath.str) ) {
 				engine.game.sceneTxtPath = saveSceneFilepath;
+				if ( editor.buildAfterSave ) {
+					EditorBuildSavedScene();
+				}
 			}
 
+			editor.buildAfterSave = false;
 			saveScene = false;
 		}
 	}
@@ -2907,14 +2935,6 @@ static void EditorUpdateUI()
 		}
 	}
 
-	if ( editor.showBuildSceneBin )
-	{
-		static FilePath filePath = {};
-		if ( EditorFileDialog(EditorFileDialog_SaveFile, DataDir, "dat", &editor.showBuildSceneBin, &filePath) )
-		{
-			SaveSceneToBin(engine, filePath.str);
-		}
-	}
 
 	if ( editor.showOutliner )
 	{

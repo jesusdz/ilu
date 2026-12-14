@@ -77,7 +77,7 @@ Main targets:
 
 * `ilu` (default on Windows): builds `reflex` if it's missing, regenerates `code/reflex.generated.h`, then builds the executable and the engine DLL/SO
 * `dll`: builds `reflex` if it's missing, regenerates `code/reflex.generated.h`, then rebuilds only the engine DLL/SO, for hot reload
-* `data`: builds `ilu`, then runs `ilu --build-assets` to turn `assets/assets.txt` into `build/assets.dat`
+* `data`: builds `ilu`, then runs `ilu build assets.txt` to turn `assets/assets.txt` into `build/assets.dat` (`ilu build <file.txt>` builds any scene under `assets/`, always into `build/assets.dat`)
 * `reflex`: builds the reflection generator
 * `clean`: deletes `build/`
 * `build_and_run` (Linux and macOS, `make` defaults to it), `build_and_debug` (Linux only, uses `gf2`)

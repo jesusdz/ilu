@@ -67,7 +67,7 @@ directories:
 	mkdir -p ${DATA_SHADERS_DIR}
 
 data: ilu
-	${BUILD_DIR}/ilu --build-assets
+	${BUILD_DIR}/ilu build forest.txt
 
 clean:
 	rm -rf ${BUILD_DIR}
