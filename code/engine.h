@@ -162,7 +162,7 @@ enum AssetFlags
 	// Not serialized and hidden from the editor's asset lists. Transient previews are ghosts, and so
 	// are the builtins, which the engine recreates on its own.
 	AssetFlag_Ghost = 1 << 0,
-	// Owned by the engine, not by the scene, so CleanScene must leave it alone. These assets hold the
+	// Owned by the engine, not by the scene, so SceneClean must leave it alone. These assets hold the
 	// shared images bound in the global bind group, which nothing recreates after initialization.
 	AssetFlag_Builtin = 1 << 1,
 	// Loaded from the .dat, so its REFLEX(Bin) fields are filled and its REFLEX(Dev) ones are not.
@@ -466,20 +466,6 @@ struct Audio
 	struct replay *moduleReplay; // ibxm.h type
 
 	bool initialized;
-};
-
-
-////////////////////////////////////////////////////////////////////////////////////////////////////
-// TYPES: Raw files
-////////////////////////////////////////////////////////////////////////////////////////////////////
-
-REFLEX()
-struct RawFile
-{
-	REFLEX()
-	const char *name;
-	REFLEX(Bin)
-	BinLocation location;
 };
 
 
@@ -1495,7 +1481,7 @@ struct Scene
 	// Each pool is packed, so removing a component swaps the last one down into the
 	// hole. The moved component names its own entity, which is what lets that swap
 	// repoint the entity back at its new slot.
-	// InitializeScene binds one pool per array, and checks that none is left out.
+	// SceneInitialize binds one pool per array, and checks that none is left out.
 	ModelComponent modelComponents[MAX_MODEL_COMPONENTS];
 	SpriteComponent spriteComponents[MAX_SPRITE_COMPONENTS];
 	LightComponent lightComponents[MAX_LIGHT_COMPONENTS];
@@ -1758,7 +1744,16 @@ struct AssetDescriptors
 ////////////////////////////////////////////////////////////////////////
 // Binary data
 
-constexpr u32 BinAssetsVersion = 40; // 40: fonts
+REFLEX()
+struct RawFile
+{
+	REFLEX()
+	const char *name;
+	REFLEX(Bin)
+	BinLocation location;
+};
+
+constexpr u32 BinAssetsVersion = 41; // 41: RawFile moved, so later struct ReflexIDs shifted
 
 #pragma pack(push, 1)
 
@@ -2102,9 +2097,19 @@ Framebuffer GetShadowmapFramebuffer(const Graphics &gfx);
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
 ////////////////////////////////////////////////////////////////////////
-// Scene initialization
+// Scene lifetime
 
-void InitializeScene(Engine &engine);
+void SceneInitialize(Engine &engine);
+void SceneCreate(Engine &engine);
+void SceneClean(Engine &engine);
+
+
+////////////////////////////////////////////////////////////////////////
+// Scene requests
+
+void SceneRequestNew(Engine &engine);
+void SceneRequestLoadPackage(Engine &engine, const char *filepath);
+void SceneApplyChanges(Engine &engine);
 
 
 ////////////////////////////////////////////////////////////////////////
@@ -2211,29 +2216,6 @@ ID InstantiatePrefab(Engine &engine, ID prefabId, ID roomId, float3 atPosition);
 
 
 ////////////////////////////////////////////////////////////////////////
-// Game loop
-
-void GameBeginFrame(Game &game);
-void GameApplyStop(Engine &engine);
-void GameApplyStart(Engine &engine);
-void GameLoop(Engine &engine, const Host &host);
-bool GameStart(Engine &engine);
-bool GameStop(Engine &engine);
-void SceneRequestNew(Engine &engine);
-void SceneRequestLoadPackage(Engine &engine, const char *filepath);
-void SceneApplyChanges(Engine &engine);
-ID CurrentRoomId(const Game &game);
-void RoomRequest(Game &game, RoomRequestType type, ID roomId);
-
-
-////////////////////////////////////////////////////////////////////////
-// Localization
-
-void LocalizationSetLanguage(Localization &loc, Language lang);
-void LocalizationApplyChanges(Engine &engine, const Host &host);
-
-
-////////////////////////////////////////////////////////////////////////
 // Tile grid
 
 float2 GetWorld2DCoord(const Engine &engine, const Camera &camera, int2 pixelCoord);
@@ -2276,12 +2258,21 @@ void RemoveRoom(Engine &engine, ID roomId);
 Activity GetRoomActivity(const Engine &engine, ID roomId);
 void UpdateEntityActivity(Engine &engine);
 
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// FUNCTIONS: Game
+////////////////////////////////////////////////////////////////////////////////////////////////////
 
 ////////////////////////////////////////////////////////////////////////
-// Scene lifetime
+// Game loop
 
-void CreateScene(Engine &engine);
-void CleanScene(Engine &engine);
+void GameBeginFrame(Game &game);
+void GameApplyStop(Engine &engine);
+void GameApplyStart(Engine &engine);
+void GameLoop(Engine &engine, const Host &host);
+bool GameStart(Engine &engine);
+bool GameStop(Engine &engine);
+ID CurrentRoomId(const Game &game);
+void RoomRequest(Game &game, RoomRequestType type, ID roomId);
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // FUNCTIONS: Render
@@ -2321,8 +2312,7 @@ bool RenderGraphics(Engine &engine);
 ////////////////////////////////////////////////////////////////////////
 // Data arena state
 
-bool PushDataArenaState(Engine &engine);
-bool PopDataArenaState(Engine &engine);
+bool DataArenaPop(Engine &engine);
 
 ////////////////////////////////////////////////////////////////////////
 // Package
@@ -2337,23 +2327,26 @@ void PackageClose(Engine &engine);
 ////////////////////////////////////////////////////////////////////////
 // Shaders
 
-void CompileShaders();
 bool CompileModifiedShaders();
 
 ////////////////////////////////////////////////////////////////////////
 // Text scenes
 
-AssetDescriptors ParseAssetDescriptors(const char *filepath, Arena &arena);
-void SaveAssetDescriptors(const char *path, const AssetDescriptors &assetDescriptors);
-bool LoadSceneFromTxt(Engine &engine, const char *filepath);
-bool SaveSceneToTxt(Engine &engine, const char *filepath);
+bool SceneLoadTxt(Engine &engine, const char *filepath);
+bool SceneSaveTxt(Engine &engine, const char *filepath);
 void SceneRequestLoadTxt(Engine &engine, const char *filepath);
 
 ////////////////////////////////////////////////////////////////////////
 // Package build
 
-void BuildAssets(const AssetDescriptors &assetDescriptors, const char *filepath, Arena tempArena);
 void PackageBuild(Engine &engine, const char *txtFilepath, const char *packageFilepath);
 #endif // USE_DATA_BUILD
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// FUNCTIONS: Localization
+////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void LocalizationSetLanguage(Localization &loc, Language lang);
+void LocalizationApplyChanges(Engine &engine, const Host &host);
 
 #endif // ENGINE_H

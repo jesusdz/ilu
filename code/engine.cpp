@@ -239,7 +239,7 @@ ENGINE_API bool EngineWindowInitialize(Host &host)
 			return false;
 		}
 
-		InitializeScene(engine);
+		SceneInitialize(engine);
 
 #if USE_EDITOR
 		EditorInitialize(engine);

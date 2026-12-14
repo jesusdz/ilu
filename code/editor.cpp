@@ -307,7 +307,7 @@ static void EditorSaveScene()
 
 	if ( engine.game.sceneTxtPath.str[0] )
 	{
-		SaveSceneToTxt(engine, engine.game.sceneTxtPath.str);
+		SceneSaveTxt(engine, engine.game.sceneTxtPath.str);
 	}
 	else
 	{
@@ -367,7 +367,7 @@ static void EditorUpdateUI_MenuBar()
 			{
 				if ( engine.game.sceneTxtPath.str[0] )
 				{
-					if ( SaveSceneToTxt(engine, engine.game.sceneTxtPath.str) )
+					if ( SceneSaveTxt(engine, engine.game.sceneTxtPath.str) )
 					{
 						EditorBuildPackage();
 					}
@@ -2900,7 +2900,7 @@ static void EditorUpdateUI()
 		{
 			if ( UI_MessageBox(ui, "Save scene", "File already exists. Overwrite contents?", buttons, &result) )
 			{
-				if ( result == 0 && SaveSceneToTxt(engine, saveSceneFilepath.str) ) {
+				if ( result == 0 && SceneSaveTxt(engine, saveSceneFilepath.str) ) {
 					engine.game.sceneTxtPath = saveSceneFilepath;
 					if ( editor.buildAfterSave ) {
 						EditorBuildPackage();
@@ -2912,7 +2912,7 @@ static void EditorUpdateUI()
 		}
 		else
 		{
-			if ( SaveSceneToTxt(engine, saveSceneFilepath.str) ) {
+			if ( SceneSaveTxt(engine, saveSceneFilepath.str) ) {
 				engine.game.sceneTxtPath = saveSceneFilepath;
 				if ( editor.buildAfterSave ) {
 					EditorBuildPackage();
@@ -3774,7 +3774,7 @@ void EditorInitialize(Engine &engine)
 		CloseDir(dir);
 	}
 
-	CleanScene(engine);
+	SceneClean(engine);
 }
 
 static void EditorFocusSelection()

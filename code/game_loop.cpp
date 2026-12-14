@@ -362,16 +362,16 @@ void SceneApplyChanges(Engine &engine)
 		return;
 	}
 
-	CleanScene(engine);
+	SceneClean(engine);
 
 	switch (game.sceneRequest)
 	{
 		case SceneRequest_New:
-			CreateScene(engine);
+			SceneCreate(engine);
 			break;
 #if USE_DATA_BUILD
 		case SceneRequest_LoadTxt:
-			if ( LoadSceneFromTxt(engine, game.sceneRequestPath.str) ) {
+			if ( SceneLoadTxt(engine, game.sceneRequestPath.str) ) {
 				game.sceneTxtPath = game.sceneRequestPath;
 			}
 			break;

@@ -38,7 +38,7 @@ static FilePath GetShaderDisasmFilePath(u32 index)
 	return filepath;
 }
 
-void CompileShader(u32 index)
+static void CompileShader(u32 index)
 {
 	ASSERT(index < ARRAY_COUNT(shaderSourceDescs));
 	const ShaderSourceDesc &desc = shaderSourceDescs[index];
@@ -82,7 +82,7 @@ void CompileShader(u32 index)
 	ExecuteProcess(commandline);
 }
 
-void CompileShaders()
+static void CompileShaders()
 {
 	CreateDirectory( MakePath(ProjectDir, "build").str );
 	CreateDirectory( MakePath(ProjectDir, "build/shaders").str );
@@ -131,13 +131,13 @@ bool CompileModifiedShaders()
 ////////////////////////////////////////////////////////////////////////
 // Raw files
 
-static void AddShaders(AssetDescriptors &descs)
+static void AssetDescriptorsAddShaders(AssetDescriptors &descs)
 {
 	descs.shaderDescs = GetShaderSourceDescs();
 	descs.shaderDescCount = GetShaderSourceDescCount();
 }
 
-static void AddStringsRawFiles(AssetDescriptors &descs, Arena &arena)
+static void AssetDescriptorsAddStringsRawFiles(AssetDescriptors &descs, Arena &arena)
 {
 	descs.rawFileNames = PushArray(arena, const char *, LanguageCount);
 	descs.rawFileCount = LanguageCount;
@@ -151,7 +151,7 @@ static void AddStringsRawFiles(AssetDescriptors &descs, Arena &arena)
 }
 
 
-static void AddDefaultFont(AssetDescriptors &descs, Arena &arena)
+static void AssetDescriptorsAddDefaultFont(AssetDescriptors &descs, Arena &arena)
 {
 	if ( descs.fontDescCount == 0 )
 	{
@@ -350,7 +350,7 @@ static void WriteEntityDescBody(WriteContext &ctx, const EntityDesc &desc, bool 
 	}
 }
 
-void SaveAssetDescriptors(const char *path, const AssetDescriptors &assets)
+static void AssetDescriptorsSave(const char *path, const AssetDescriptors &assets)
 {
 	Scratch scratch(MB(16)); // room tile lists can make the text large
 	WriteContext ctx = {
@@ -1584,7 +1584,7 @@ static void DParseDescriptors(DParser &parser, bool countOnly)
 	}
 }
 
-AssetDescriptors ParseAssetDescriptors(const char *filepath, Arena &arena)
+static AssetDescriptors AssetDescriptorsParse(const char *filepath, Arena &arena)
 {
 	AssetDescriptors descriptors = {};
 	descriptors.sceneDesc.ambientLight = Float3(1.0f); // a file without the field predates it
@@ -1649,27 +1649,19 @@ AssetDescriptors ParseAssetDescriptors(const char *filepath, Arena &arena)
 	return descriptors;
 }
 
-
-
-
-
-
-
-
-
-
 #endif // USE_DATA_BUILD
+
+
+
+
+
+
+
+
+
 
 ////////////////////////////////////////////////////////////////////////
 // Binary output
-
-u32 PostIncrement(u32 *value, u32 incr)
-{
-	ASSERT( *value );
-	u32 ret = *value;
-	*value += incr;
-	return ret;
-}
 
 struct DataStringPool
 {
@@ -1758,7 +1750,7 @@ static void *DataReadPackedArray( Arena &dataArena, File file, const char *strin
 {
 	dataArena.used = AlignUp(dataArena.used, alignof(u64));
 	u8 *structs = PushArray(dataArena, u8, count * type.size);
-	Arena scratch = MakeSubArena(dataArena, "Scratch - OpenAssets");
+	Arena scratch = MakeSubArena(dataArena, "Scratch - DataReadPackedArray");
 	const u32 stride = DataPackedSize(type);
 	const u8 *packed = PushDataFromFile(scratch, file, offset, count * stride);
 	for (u32 i = 0; i < count; ++i)
@@ -1769,6 +1761,14 @@ static void *DataReadPackedArray( Arena &dataArena, File file, const char *strin
 }
 
 #if USE_DATA_BUILD
+
+static u32 PostIncrement(u32 *value, u32 incr)
+{
+	ASSERT( *value );
+	u32 ret = *value;
+	*value += incr;
+	return ret;
+}
 
 static void BuildBinEntityDesc(BinEntityDesc &d, const EntityDesc &desc, DataStringPool &stringPool)
 {
@@ -1898,7 +1898,7 @@ static void BuildBinEntityDesc(BinEntityDesc &d, const EntityDesc &desc, DataStr
 	}
 }
 
-void BuildAssets(const AssetDescriptors &descriptors, const char *filepath, Arena tempArena)
+static void PackageBuildFromAssets(const AssetDescriptors &descriptors, const char *filepath, Arena tempArena)
 {
 	LOG(Info, "Build assets: %s\n", filepath);
 
@@ -2020,7 +2020,7 @@ void BuildAssets(const AssetDescriptors &descriptors, const char *filepath, Aren
 			d.location.offset = PostIncrement(&offset, payloadSize);
 			d.location.size = U64ToU32(payloadSize);
 
-			Arena scratch = MakeSubArena(tempArena, "Scratch - BuildAssets");
+			Arena scratch = MakeSubArena(tempArena, "Scratch - PackageBuildFromAssets");
 			void *shaderPayload = PushSize(scratch, payloadSize);
 			ReadEntireFile(filepath, shaderPayload, payloadSize);
 
@@ -2036,7 +2036,7 @@ void BuildAssets(const AssetDescriptors &descriptors, const char *filepath, Aren
 
 			byte *pixels;
 			int texWidth, texHeight, texChannels;
-			Arena scratch = MakeSubArena(tempArena, "Scratch - BuildAssets");
+			Arena scratch = MakeSubArena(tempArena, "Scratch - PackageBuildFromAssets");
 			ImagePixels imagePixels = {};
 			if ( ReadImagePixels(scratch, imagePath.str, imagePixels) )
 			{
@@ -2076,7 +2076,7 @@ void BuildAssets(const AssetDescriptors &descriptors, const char *filepath, Aren
 
 			Font d = desc;
 
-			Arena scratch = MakeSubArena(tempArena, "Scratch - BuildAssets");
+			Arena scratch = MakeSubArena(tempArena, "Scratch - PackageBuildFromAssets");
 			DataChunk *fileChunk = PushFile(scratch, path.str);
 			if ( fileChunk )
 			{
@@ -2101,7 +2101,7 @@ void BuildAssets(const AssetDescriptors &descriptors, const char *filepath, Aren
 			const FilePath path = MakePath(AssetDir, desc.filename);
 
 			AudioClip audioClip;
-			Arena scratch = MakeSubArena(tempArena, "Scratch - BuildAssets");
+			Arena scratch = MakeSubArena(tempArena, "Scratch - PackageBuildFromAssets");
 			void *samples = nullptr;
 			const bool ok = LoadAudioClipFromWAVFile(path.str, scratch, audioClip, &samples);
 
@@ -2130,7 +2130,7 @@ void BuildAssets(const AssetDescriptors &descriptors, const char *filepath, Aren
 
 			const FilePath path = MakePath(AssetDir, desc.filename);
 
-			Arena scratch = MakeSubArena(tempArena, "Scratch - BuildAssets");
+			Arena scratch = MakeSubArena(tempArena, "Scratch - PackageBuildFromAssets");
 			DataChunk *fileChunk = PushFile(scratch, path.str);
 			if ( !fileChunk ) {
 				continue;
@@ -2155,7 +2155,7 @@ void BuildAssets(const AssetDescriptors &descriptors, const char *filepath, Aren
 
 			RawFile d = { .name = rawFileName };
 
-			Arena scratch = MakeSubArena(tempArena, "Scratch - BuildAssets");
+			Arena scratch = MakeSubArena(tempArena, "Scratch - PackageBuildFromAssets");
 			DataChunk *fileChunk = PushFile(scratch, path.str);
 			if ( !fileChunk ) {
 				LOG(Error, "Could not read raw file %s, it is packed empty.\n", path.str);
@@ -2335,7 +2335,7 @@ static void ResolveBinEntityStrings(BinEntityDesc &d, const char *stringPool)
 	}
 }
 
-BinAssets OpenAssets(Arena &dataArena, const char *filepath)
+static BinAssets PackageOpenFile(Arena &dataArena, const char *filepath)
 {
 	BinAssets assets = {};
 
@@ -2496,7 +2496,7 @@ BinAssets OpenAssets(Arena &dataArena, const char *filepath)
 	return assets;
 }
 
-void CloseAssets(BinAssets &assets)
+static void PackageCloseFile(BinAssets &assets)
 {
 	if ( assets.file.isOpen )
 	{
@@ -2504,11 +2504,33 @@ void CloseAssets(BinAssets &assets)
 	}
 }
 
+// The data arena holds whatever the current scene was loaded from, so a load pushes the
+// mark its assets start at and SceneClean pops back to it.
+static bool DataArenaPush(Engine &engine)
+{
+	const bool ok = engine.dataArenaStateCount < ARRAY_COUNT(engine.dataArenaStates);
+	if (ok)
+	{
+		engine.dataArenaStates[engine.dataArenaStateCount++] = DataArena;
+	}
+	return ok;
+}
+
+bool DataArenaPop(Engine &engine)
+{
+	const bool ok = engine.dataArenaStateCount > 0;
+	if (ok)
+	{
+		DataArena = engine.dataArenaStates[--engine.dataArenaStateCount];
+	}
+	return ok;
+}
+
 void PackageOpen(Engine &engine, const char *filepath)
 {
-	if (PushDataArenaState(engine))
+	if (DataArenaPush(engine))
 	{
-		engine.package = OpenAssets(DataArena, filepath);
+		engine.package = PackageOpenFile(DataArena, filepath);
 		engine.gfx.packageFile = engine.package.file;
 		engine.localization.needsReload = true;
 	}
@@ -2518,9 +2540,9 @@ void PackageClose(Engine &engine)
 {
 	if (engine.package.file.isOpen)
 	{
-		CloseAssets(engine.package);
+		PackageCloseFile(engine.package);
 		engine.gfx.packageFile = {};
-		PopDataArenaState(engine);
+		DataArenaPop(engine);
 	}
 }
 
@@ -2563,7 +2585,7 @@ static DataChunk *LoadRawFile(Engine &engine, Arena &arena, const char *filename
 // Asset descriptors and scene serialization
 
 #if USE_DATA_BUILD
-static AssetDescriptors GetAssetDescriptors(Engine &engine, Arena &arena)
+static AssetDescriptors AssetDescriptorsFromScene(Engine &engine, Arena &arena)
 {
 	static Texture textureDescs[MAX_TEXTURES];
 	u32 textureCount = 0;
@@ -2742,38 +2764,16 @@ static AssetDescriptors GetAssetDescriptors(Engine &engine, Arena &arena)
 }
 #endif // USE_DATA_BUILD
 
-// The data arena holds whatever the current scene was loaded from, so a load pushes the
-// mark its assets start at and CleanScene pops back to it.
-bool PushDataArenaState(Engine &engine)
-{
-	const bool ok = engine.dataArenaStateCount < ARRAY_COUNT(engine.dataArenaStates);
-	if (ok)
-	{
-		engine.dataArenaStates[engine.dataArenaStateCount++] = DataArena;
-	}
-	return ok;
-}
-
-bool PopDataArenaState(Engine &engine)
-{
-	const bool ok = engine.dataArenaStateCount > 0;
-	if (ok)
-	{
-		DataArena = engine.dataArenaStates[--engine.dataArenaStateCount];
-	}
-	return ok;
-}
-
 
 #if USE_DATA_BUILD
-bool LoadSceneFromTxt(Engine &engine, const char *filepath)
+bool SceneLoadTxt(Engine &engine, const char *filepath)
 {
 	bool loaded = false;
 
-	if ( PushDataArenaState(engine) )
+	if ( DataArenaPush(engine) )
 	{
 		Arena &dataArena = DataArena;
-		AssetDescriptors assetDescriptors = ParseAssetDescriptors(filepath, dataArena);
+		AssetDescriptors assetDescriptors = AssetDescriptorsParse(filepath, dataArena);
 		loaded = assetDescriptors.valid;
 
 		engine.scene.projectionType = assetDescriptors.sceneDesc.projectionType;
@@ -2846,15 +2846,15 @@ bool LoadSceneFromTxt(Engine &engine, const char *filepath)
 	return loaded;
 }
 
-static bool IsSceneFromPackage(const Engine &engine)
+static bool SceneIsFromPackage(const Engine &engine)
 {
 	const bool fromPackage = engine.package.file.isOpen;
 	return fromPackage;
 }
 
-bool SaveSceneToTxt(Engine &engine, const char *filepath)
+bool SceneSaveTxt(Engine &engine, const char *filepath)
 {
-	const bool fromPackage = IsSceneFromPackage(engine);
+	const bool fromPackage = SceneIsFromPackage(engine);
 
 	if ( fromPackage )
 	{
@@ -2863,9 +2863,9 @@ bool SaveSceneToTxt(Engine &engine, const char *filepath)
 	else
 	{
 		Scratch scratch(MB(16)); // holds the tile lists of all rooms
-		const AssetDescriptors assetDescs = GetAssetDescriptors(engine, scratch.arena);
+		const AssetDescriptors assetDescs = AssetDescriptorsFromScene(engine, scratch.arena);
 
-		SaveAssetDescriptors(filepath, assetDescs);
+		AssetDescriptorsSave(filepath, assetDescs);
 	}
 
 	return !fromPackage;
@@ -2877,7 +2877,7 @@ void PackageLoad(Engine &engine)
 {
 	ASSERT(engine.package.file.isOpen);
 
-	if (PushDataArenaState(engine))
+	if (DataArenaPush(engine))
 	{
 		engine.scene.projectionType = engine.package.scene.projectionType;
 		engine.scene.ambientLight = engine.package.scene.ambientLight;
@@ -2952,12 +2952,11 @@ void PackageLoad(Engine &engine)
 void PackageBuild(Engine &engine, const char *txtFilepath, const char *packageFilepath)
 {
 	CompileShaders();
-
 	Arena scratch = MakeSubArena(DataArena, "Scratch - PackageBuild");
-	AssetDescriptors assetDescriptors = ParseAssetDescriptors(txtFilepath, scratch);
-	AddShaders(assetDescriptors);
-	AddStringsRawFiles(assetDescriptors, scratch);
-	AddDefaultFont(assetDescriptors, scratch);
-	BuildAssets(assetDescriptors, packageFilepath, scratch);
+	AssetDescriptors assetDescriptors = AssetDescriptorsParse(txtFilepath, scratch);
+	AssetDescriptorsAddShaders(assetDescriptors);
+	AssetDescriptorsAddStringsRawFiles(assetDescriptors, scratch);
+	AssetDescriptorsAddDefaultFont(assetDescriptors, scratch);
+	PackageBuildFromAssets(assetDescriptors, packageFilepath, scratch);
 }
 #endif // USE_DATA_BUILD

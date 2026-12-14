@@ -1,4 +1,4 @@
-void InitializeScene(Engine &engine)
+void SceneInitialize(Engine &engine)
 {
 	Scene &scene = engine.scene;
 
@@ -33,7 +33,7 @@ void InitializeScene(Engine &engine)
 		ASSERT( reflexStruct && pool.stride == reflexStruct->size );
 	}
 
-	// A builtin so it survives CleanScene and keeps the same slot every run, which is
+	// A builtin so it survives SceneClean and keeps the same slot every run, which is
 	// what lets a saved ParticlesComponent still refer to it.
 	{
 		const ParticleEffect desc = {
@@ -2364,14 +2364,14 @@ void RemoveRoom(Engine &engine, ID id)
 	}
 }
 
-void CreateScene(Engine &engine)
+void SceneCreate(Engine &engine)
 {
 	ID roomId = CreateRoom(engine);
 	engine.scene.ambientLight = Float3(1.0f);
 	engine.scene.defaultRoomId = roomId;
 }
 
-void CleanScene(Engine &engine)
+void SceneClean(Engine &engine)
 {
 	ASSERT( engine.game.runState == GameStateStopped || engine.game.runState == GameStateStarting );
 
@@ -2384,7 +2384,7 @@ void CleanScene(Engine &engine)
 	AudioStopAll(audio);
 	ClearParticles(scene);
 
-	if (PopDataArenaState(engine))
+	if (DataArenaPop(engine))
 	{
 	}
 
