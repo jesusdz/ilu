@@ -221,18 +221,6 @@ ImagePixels ResizeImagePixels(Arena &arena, ImagePixels inputImagePixels, i32 w,
 }
 
 
-const u32 FindShaderSourceDescIndex(const char *name)
-{
-	for (u32 i = 0; i < ARRAY_COUNT(shaderSourceDescs); ++i) {
-		if ( StrEq(shaderSourceDescs[i].name, name) ) {
-			return i;
-		}
-	}
-	LOG(Warning, "Could not find ShaderSourceDesc <%s>.\n", name);
-	INVALID_CODE_PATH();
-	return U32_MAX;
-}
-
 RenderPass FindRenderPassHandle(const Graphics &gfx, const char *name)
 {
 	const RenderPass handle = FindRenderPass(gpu, name);

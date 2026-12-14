@@ -1981,7 +1981,6 @@ ImagePixels ResizeImagePixels(Arena &arena, ImagePixels inputImagePixels, i32 w,
 ShaderSourceDesc *GetShaderSourceDescs();
 u32 GetShaderSourceDescCount();
 
-const u32 FindShaderSourceDescIndex(const char *name);
 RenderPass FindRenderPassHandle(const Graphics &gfx, const char *name);
 
 // Pipelines are named in asset files, so that adding or reordering one never invalidates
@@ -2015,7 +2014,6 @@ void UpdateImageFromPixels(Graphics &gfx, Image image, const ImagePixels &img);
 // Texture management
 
 Texture &GetTexture(ID id);
-Texture &GetTextureAt(Graphics &gfx, u32 index);
 ID CreateTexture(Graphics &gfx, const Texture &desc, Image image);
 ID CreateTexture(Graphics &gfx, const Texture &desc);
 ID GetOrCreateTexture(Graphics &gfx, const Texture &desc);
@@ -2222,9 +2220,6 @@ void GameLoop(Engine &engine, const Host &host);
 bool GameStart(Engine &engine);
 bool GameStop(Engine &engine);
 void SceneRequestNew(Engine &engine);
-#if USE_DATA_BUILD
-void SceneRequestLoadTxt(Engine &engine, const char *filepath);
-#endif
 void SceneRequestLoadPackage(Engine &engine, const char *filepath);
 void SceneApplyChanges(Engine &engine);
 ID CurrentRoomId(const Game &game);
@@ -2299,7 +2294,6 @@ void DrawSprite(ID spriteId, float2 worldPos, float4 pcolor);
 void DrawBox(float2 pos, float2 size, float4 color);
 void DrawBox(float3 pos, float2 size, float4 color);
 void DrawBoxOutline(float2 pos, float2 size, float4 color);
-void DrawParticles(const Scene &scene);
 
 
 ////////////////////////////////////////////////////////////////////////
@@ -2325,42 +2319,40 @@ bool RenderGraphics(Engine &engine);
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
 ////////////////////////////////////////////////////////////////////////
-// Descriptor parsing
-
-#if USE_DATA_BUILD
-void CompileShaders();
-bool CompileModifiedShaders();
-void SaveAssetDescriptors(const char *path, const AssetDescriptors &assetDescriptors);
-AssetDescriptors ParseAssetDescriptors(const char *filepath, Arena &arena);
-#endif // USE_DATA_BUILD
-
-////////////////////////////////////////////////////////////////////////
-// Asset files
-
-#if USE_DATA_BUILD
-void BuildAssets(const AssetDescriptors &assetDescriptors, const char *filepath, Arena tempArena);
-#endif // USE_DATA_BUILD
-
-void PackageOpen(Engine &engine, const char *filepath);
-void PackageClose(Engine &engine);
-
-////////////////////////////////////////////////////////////////////////
 // Data arena state
 
 bool PushDataArenaState(Engine &engine);
 bool PopDataArenaState(Engine &engine);
 
-
 ////////////////////////////////////////////////////////////////////////
-// Scene serialization
+// Package
 
 #define PACKAGE_FILENAME "assets.dat"
 
+void PackageOpen(Engine &engine, const char *filepath);
 void PackageLoad(Engine &engine);
+void PackageClose(Engine &engine);
 
 #if USE_DATA_BUILD
+////////////////////////////////////////////////////////////////////////
+// Shaders
+
+void CompileShaders();
+bool CompileModifiedShaders();
+
+////////////////////////////////////////////////////////////////////////
+// Text scenes
+
+AssetDescriptors ParseAssetDescriptors(const char *filepath, Arena &arena);
+void SaveAssetDescriptors(const char *path, const AssetDescriptors &assetDescriptors);
 bool LoadSceneFromTxt(Engine &engine, const char *filepath);
 bool SaveSceneToTxt(Engine &engine, const char *filepath);
+void SceneRequestLoadTxt(Engine &engine, const char *filepath);
+
+////////////////////////////////////////////////////////////////////////
+// Package build
+
+void BuildAssets(const AssetDescriptors &assetDescriptors, const char *filepath, Arena tempArena);
 void PackageBuild(Engine &engine, const char *txtFilepath, const char *packageFilepath);
 #endif // USE_DATA_BUILD
 
