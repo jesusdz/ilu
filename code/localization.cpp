@@ -1,26 +1,27 @@
-static FilePath StringsFilePath(Language lang)
+
+static FilePath StringsFileName(Language lang)
 {
-	char filename[64];
-	SPrintf(filename, "strings_%s.txt", LanguageSuffix[lang]);
-	return MakePath(AssetDir, filename);
+	FilePath filename;
+	SPrintf(filename.str, STRINGS_FILENAME_FORMAT, LanguageSuffix[lang]);
+	return filename;
 }
 
 static bool FillEmptyStrings(Localization &loc, Language lang)
 {
-	const FilePath filepath = StringsFilePath(lang);
+	const FilePath filename = StringsFileName(lang);
 
 	Scratch scratch;
-	const DataChunk *chunk = PushFile(scratch.arena, filepath.str);
+	const DataChunk *chunk = LoadRawFile(GetEngine(), scratch.arena, filename.str);
 	if ( !chunk )
 	{
-		LOG(Warning, "Could not open strings file %s\n", filepath.str);
+		LOG(Warning, "Could not open strings file %s\n", filename.str);
 		return false;
 	}
 
 	String *keys = PushArray(scratch.arena, String, MAX_STRINGS);
 	String *texts = PushArray(scratch.arena, String, MAX_STRINGS);
 	u32 count = 0;
-	if ( !ParseStrings(filepath.str, chunk->chars, keys, texts, count) )
+	if ( !ParseStrings(filename.str, chunk->chars, keys, texts, count) )
 	{
 		return false;
 	}
@@ -33,7 +34,7 @@ static bool FillEmptyStrings(Localization &loc, Language lang)
 		}
 		if ( index == Str_Count )
 		{
-			LOG(Warning, "%s: key %.*s is not in the StringId enum, rebuild to add it\n", filepath.str, (int)keys[i].size, keys[i].str);
+			LOG(Warning, "%s: key %.*s is not in the StringId enum, rebuild to add it\n", filename.str, (int)keys[i].size, keys[i].str);
 			continue;
 		}
 		if ( loc.strings[index] ) {
@@ -50,11 +51,11 @@ static bool FillEmptyStrings(Localization &loc, Language lang)
 
 static void LogEmptyStrings(const Localization &loc, Language lang)
 {
-	const FilePath filepath = StringsFilePath(lang);
+	const FilePath filename = StringsFileName(lang);
 	for (u32 i = 0; i < Str_Count; ++i)
 	{
 		if ( !loc.strings[i] ) {
-			LOG(Warning, "%s: missing key %s\n", filepath.str, StringIdNames[i]);
+			LOG(Warning, "%s: missing key %s\n", filename.str, StringIdNames[i]);
 		}
 	}
 }

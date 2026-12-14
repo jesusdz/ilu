@@ -129,6 +129,23 @@ bool CompileModifiedShaders()
 
 
 ////////////////////////////////////////////////////////////////////////
+// Raw files
+
+static void AddStringsRawFiles(AssetDescriptors &descs, Arena &arena)
+{
+	descs.rawFileNames = PushArray(arena, const char *, LanguageCount);
+	descs.rawFileCount = LanguageCount;
+
+	for (u32 lang = 0; lang < LanguageCount; ++lang)
+	{
+		char filename[64];
+		SPrintf(filename, STRINGS_FILENAME_FORMAT, LanguageSuffix[lang]);
+		descs.rawFileNames[lang] = PushString(arena, filename);
+	}
+}
+
+
+////////////////////////////////////////////////////////////////////////
 // Text output
 
 struct WriteContext
@@ -1865,6 +1882,12 @@ void BuildAssets(const AssetDescriptors &descriptors, const char *filepath, Aren
 		const u32 musicFilesSize = musicFileCount * musicFileStride;
 		const u32 musicFilesOffset = PostIncrement(&offset, musicFilesSize);
 
+		const u32 rawFileCount = descriptors.rawFileCount;
+		const ReflexStruct &rawFileType = *ReflexGetStruct(ReflexID_RawFile);
+		const u32 rawFileStride = DataPackedSize(rawFileType);
+		const u32 rawFilesSize = rawFileCount * rawFileStride;
+		const u32 rawFilesOffset = PostIncrement(&offset, rawFilesSize);
+
 		const u32 materialCount = descriptors.materialDescCount;
 		const ReflexStruct &materialType = *ReflexGetStruct(ReflexID_Material);
 		const u32 materialStride = DataPackedSize(materialType);
@@ -1904,6 +1927,7 @@ void BuildAssets(const AssetDescriptors &descriptors, const char *filepath, Aren
 		u8 *binImageDescs = PushZeroArray(tempArena, u8, imagesSize);
 		u8 *binAudioClipDescs = PushZeroArray(tempArena, u8, audioClipsSize);
 		u8 *binMusicFileDescs = PushZeroArray(tempArena, u8, musicFilesSize);
+		u8 *binRawFileDescs = PushZeroArray(tempArena, u8, rawFilesSize);
 		u8 *binMaterialDescs = PushZeroArray(tempArena, u8, materialsSize);
 		u8 *binSpriteDescs = PushZeroArray(tempArena, u8, spritesSize);
 		u8 *binParticleEffectDescs = PushZeroArray(tempArena, u8, particleEffectsSize);
@@ -2036,6 +2060,32 @@ void BuildAssets(const AssetDescriptors &descriptors, const char *filepath, Aren
 			fwrite(fileChunk->bytes, payloadSize, 1, file);
 		}
 
+		// RawFiles
+		for (u32 i = 0; i < rawFileCount; ++i)
+		{
+			const char *rawFileName = descriptors.rawFileNames[i];
+
+			const FilePath path = MakePath(AssetDir, rawFileName);
+
+			RawFile d = { .name = rawFileName };
+
+			Arena scratch = MakeSubArena(tempArena, "Scratch - BuildAssets");
+			DataChunk *fileChunk = PushFile(scratch, path.str);
+			if ( !fileChunk ) {
+				LOG(Error, "Could not read raw file %s, it is packed empty.\n", path.str);
+				DataPackStruct(stringPool, rawFileType, binRawFileDescs + i * rawFileStride, &d);
+				continue;
+			}
+
+			const u64 payloadSize = fileChunk->size;
+
+			d.location.offset = PostIncrement(&offset, payloadSize);
+			d.location.size   = U64ToU32(payloadSize);
+			DataPackStruct(stringPool, rawFileType, binRawFileDescs + i * rawFileStride, &d);
+
+			fwrite(fileChunk->bytes, payloadSize, 1, file);
+		}
+
 		// Materials
 		for (u32 i = 0; i < materialCount; ++i)
 		{
@@ -2123,6 +2173,7 @@ void BuildAssets(const AssetDescriptors &descriptors, const char *filepath, Aren
 		fwrite(binImageDescs,     imagesSize,                   1,              file);
 		fwrite(binAudioClipDescs, audioClipsSize,               1,              file);
 		fwrite(binMusicFileDescs, musicFilesSize,               1,              file);
+		fwrite(binRawFileDescs,   rawFilesSize,                 1,              file);
 		fwrite(binMaterialDescs,  materialsSize,                1,              file);
 		fwrite(binSpriteDescs,    spritesSize,                  1,              file);
 		fwrite(binParticleEffectDescs, particleEffectsSize,     1,              file);
@@ -2143,6 +2194,8 @@ void BuildAssets(const AssetDescriptors &descriptors, const char *filepath, Aren
 			.audioClipCount   = audioClipCount,
 			.musicFilesOffset = musicFilesOffset,
 			.musicFileCount   = musicFileCount,
+			.rawFilesOffset   = rawFilesOffset,
+			.rawFileCount     = rawFileCount,
 			.materialsOffset  = materialsOffset,
 			.materialCount    = materialCount,
 			.spritesOffset    = spritesOffset,
@@ -2269,6 +2322,10 @@ BinAssets OpenAssets(Arena &dataArena, const char *filepath)
 		assets.musicFiles[i].flags = AssetFlag_Bin;
 	}
 
+	// RawFiles
+	assets.rawFiles = (RawFile*)DataReadPackedArray(
+		dataArena, file, stringPool, *ReflexGetStruct(ReflexID_RawFile), assets.header.rawFilesOffset, assets.header.rawFileCount);
+
 	// Materials
 	assets.materials = (Material*)DataReadPackedArray(
 		dataArena, file, stringPool, *ReflexGetStruct(ReflexID_Material), assets.header.materialsOffset, assets.header.materialCount);
@@ -2349,6 +2406,40 @@ void CloseAssets(BinAssets &assets)
 		CloseFile(assets.file);
 	}
 }
+
+static DataChunk *LoadRawFile(Engine &engine, Arena &arena, const char *filename)
+{
+	DataChunk *dataChunk = nullptr;
+
+	if ( engine.assets.file.isOpen )
+	{
+		for (u32 i = 0; i < engine.assets.header.rawFileCount; ++i)
+		{
+			const RawFile &rawFile = engine.assets.rawFiles[i];
+			if ( StrEq( rawFile.name, filename ) && rawFile.location.size > 0 )
+			{
+				byte *bytes = PushDataFromFile( arena, engine.assets.file, rawFile.location.offset, rawFile.location.size );
+				if ( bytes )
+				{
+					// Arena pushes are contiguous, so this byte terminates the text as PushFile does
+					PushZeroSize( arena, 1 );
+					dataChunk = PushStruct( arena, DataChunk );
+					dataChunk->bytes = bytes;
+					dataChunk->size = rawFile.location.size;
+				}
+				break;
+			}
+		}
+	}
+	else
+	{
+		const FilePath filepath = MakePath( AssetDir, filename );
+		dataChunk = PushFile( arena, filepath.str );
+	}
+
+	return dataChunk;
+}
+
 
 
 ////////////////////////////////////////////////////////////////////////
@@ -2514,6 +2605,7 @@ static AssetDescriptors GetAssetDescriptors(Engine &engine, Arena &arena)
 		.audioClipDescCount = audioClipCount,
 		.musicFileDescs = musicFileDescs,
 		.musicFileDescCount = musicFileCount,
+		//.rawFileCount = rawFileCount,
 	};
 
 	return assetDescs;
@@ -2640,8 +2732,8 @@ void SaveSceneToBin(Engine &engine, const char *filepath)
 	}
 
 	Scratch scratch(MB(16)); // holds the tile lists of all rooms
-	const AssetDescriptors assetDescs = GetAssetDescriptors(engine, scratch.arena);
-
+	AssetDescriptors assetDescs = GetAssetDescriptors(engine, scratch.arena);
+	AddStringsRawFiles(assetDescs, scratch.arena);
 	BuildAssets(assetDescs, filepath, scratch.arena);
 }
 #endif // USE_DATA_BUILD
@@ -2658,6 +2750,7 @@ void LoadSceneFromBin(Engine &engine, const char *filepath)
 	{
 		engine.assets = OpenAssets(DataArena, filepath);
 		engine.gfx.assetsFile = engine.assets.file;
+		engine.localization.needsReload = true;
 
 		engine.scene.projectionType = engine.assets.scene.projectionType;
 		engine.scene.ambientLight = engine.assets.scene.ambientLight;
@@ -2738,6 +2831,7 @@ void BuildAssetsFromTxt(Engine &engine, const char *inTxtFilepath, const char *o
 {
 	Arena scratch = MakeSubArena(DataArena, "Scratch - BuildAssetsFromTxt");
 	AssetDescriptors assetDescriptors = ParseDescriptors(inTxtFilepath, scratch);
+	AddStringsRawFiles(assetDescriptors, scratch);
 	BuildAssets(assetDescriptors, outBinFilepath, scratch);
 }
 #endif // USE_DATA_BUILD

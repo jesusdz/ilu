@@ -468,6 +468,19 @@ struct Audio
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
+// TYPES: Raw files
+////////////////////////////////////////////////////////////////////////////////////////////////////
+
+REFLEX()
+struct RawFile
+{
+	REFLEX()
+	const char *name;
+	REFLEX(Bin)
+	BinLocation location;
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
 // TYPES: Graphics
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -1680,12 +1693,15 @@ struct AssetDescriptors
 
 	MusicFile *musicFileDescs;
 	u32 musicFileDescCount;
+
+	const char **rawFileNames;
+	u32 rawFileCount;
 };
 
 ////////////////////////////////////////////////////////////////////////
 // Binary data
 
-constexpr u32 BinAssetsVersion = 38; // 38: rope spritePerSegment
+constexpr u32 BinAssetsVersion = 39; // 39: raw files
 
 #pragma pack(push, 1)
 
@@ -1702,6 +1718,8 @@ struct BinAssetsHeader
 	u32 audioClipCount;
 	u32 musicFilesOffset;
 	u32 musicFileCount;
+	u32 rawFilesOffset;
+	u32 rawFileCount;
 	u32 materialsOffset;
 	u32 materialCount;
 	u32 spritesOffset;
@@ -1732,6 +1750,7 @@ struct BinAssets
 	Texture *images;
 	AudioClip *audioClips;
 	MusicFile *musicFiles;
+	RawFile *rawFiles;
 	Material *materials;
 	Sprite *sprites;
 	ParticleEffect *particleEffects;
@@ -1756,6 +1775,8 @@ constexpr const char *LanguageSuffix[] = {
 	"en",
 	"es",
 };
+
+#define STRINGS_FILENAME_FORMAT "strings_%s.txt"
 
 CT_ASSERT(ARRAY_COUNT(LanguageSuffix) == LanguageCount);
 
