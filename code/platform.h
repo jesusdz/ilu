@@ -262,6 +262,7 @@ struct Host
 
 	i32 argc;
 	char **argv;
+	i32 exitCode;
 
 	const char *BinDir;
 	const char *DataDir;

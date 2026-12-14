@@ -3773,8 +3773,6 @@ void EditorInitialize(Engine &engine)
 
 		CloseDir(dir);
 	}
-
-	SceneClean(engine);
 }
 
 static void EditorFocusSelection()

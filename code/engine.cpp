@@ -129,13 +129,15 @@ static void EngineStartup(Host &host)
 
 #if USE_DATA_BUILD
 	if ( host.argc > 1 && StrEq(host.argv[1], "build") ) {
+		bool built = false;
 		if ( host.argc > 2 ) {
 			const FilePath txtFilepath = MakePath(AssetDir, host.argv[2]);
 			const FilePath datFilepath = MakePath(DataDir, PACKAGE_FILENAME);
-			PackageBuild(engine, txtFilepath.str, datFilepath.str);
+			built = PackageBuild(engine, txtFilepath.str, datFilepath.str);
 		} else {
 			LOG(Info, "Usage: ilu build <file.txt>\n- Builds assets/<file.txt> into build/" PACKAGE_FILENAME ".\n");
 		}
+		host.exitCode = built ? 0 : 1;
 		PlatformQuit();
 	}
 #endif // USE_DATA_BUILD

@@ -218,7 +218,7 @@ static void PlatformQuit();
 static void PlatformWakeMainThread();
 
 // Common entry point called by the platform entry points
-static void Main(int argc, char **argv);
+static int Main(int argc, char **argv);
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1417,7 +1417,7 @@ static bool Run(Platform &platform)
 }
 
 
-static void Main( int argc, char **argv )
+static int Main( int argc, char **argv )
 {
 	// Input args
 	platform.host.argc = argc;
@@ -1442,6 +1442,8 @@ static void Main( int argc, char **argv )
 
 		UnloadEngineDLL(platform);
 	}
+
+	return platform.host.exitCode;
 }
 
 

@@ -1158,6 +1158,5 @@ static void UpdateAudioDevice(Platform &platform)
 
 int main(int argc, char **argv)
 {
-	Main(argc, argv);
-	return 0;
+	return Main(argc, argv);
 }

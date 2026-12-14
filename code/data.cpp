@@ -82,19 +82,11 @@ static void CompileShader(u32 index)
 	ExecuteProcess(commandline);
 }
 
-static void CompileShaders()
+bool CompileModifiedShaders()
 {
 	CreateDirectory( MakePath(ProjectDir, "build").str );
 	CreateDirectory( MakePath(ProjectDir, "build/shaders").str );
 
-	for (u32 i = 0; i < ARRAY_COUNT(shaderSourceDescs); ++i)
-	{
-		CompileShader(i);
-	}
-}
-
-bool CompileModifiedShaders()
-{
 	bool recompiled = false;
 
 	for (u32 i = 0; i < ARRAY_COUNT(shaderSourceDescs); ++i)
@@ -2949,14 +2941,24 @@ void PackageLoad(Engine &engine)
 
 
 #if USE_DATA_BUILD
-void PackageBuild(Engine &engine, const char *txtFilepath, const char *packageFilepath)
+bool PackageBuild(Engine &engine, const char *txtFilepath, const char *packageFilepath)
 {
-	CompileShaders();
+	CompileModifiedShaders();
 	Arena scratch = MakeSubArena(DataArena, "Scratch - PackageBuild");
 	AssetDescriptors assetDescriptors = AssetDescriptorsParse(txtFilepath, scratch);
-	AssetDescriptorsAddShaders(assetDescriptors);
-	AssetDescriptorsAddStringsRawFiles(assetDescriptors, scratch);
-	AssetDescriptorsAddDefaultFont(assetDescriptors, scratch);
-	PackageBuildFromAssets(assetDescriptors, packageFilepath, scratch);
+
+	if ( assetDescriptors.valid )
+	{
+		AssetDescriptorsAddShaders(assetDescriptors);
+		AssetDescriptorsAddStringsRawFiles(assetDescriptors, scratch);
+		AssetDescriptorsAddDefaultFont(assetDescriptors, scratch);
+		PackageBuildFromAssets(assetDescriptors, packageFilepath, scratch);
+	}
+	else
+	{
+		LOG(Error, "Package not built: %s could not be parsed, %s was left untouched.\n", txtFilepath, packageFilepath);
+	}
+
+	return assetDescriptors.valid;
 }
 #endif // USE_DATA_BUILD

@@ -991,9 +991,10 @@ static void UpdateAudioDevice(Platform &platform)
 
 int main(int argc, char **argv)
 {
+	int exitCode = 0;
 	@autoreleasepool
 	{
-		Main(argc, argv);
+		exitCode = Main(argc, argv);
 	}
-	return 0;
+	return exitCode;
 }

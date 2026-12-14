@@ -2339,7 +2339,7 @@ void SceneRequestLoadTxt(Engine &engine, const char *filepath);
 ////////////////////////////////////////////////////////////////////////
 // Package build
 
-void PackageBuild(Engine &engine, const char *txtFilepath, const char *packageFilepath);
+bool PackageBuild(Engine &engine, const char *txtFilepath, const char *packageFilepath);
 #endif // USE_DATA_BUILD
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
