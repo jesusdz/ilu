@@ -1679,6 +1679,7 @@ struct Game
 	SceneRequestType sceneRequest;
 	FilePath sceneRequestPath;
 	bool restartAfterSceneRequest;
+	FilePath sceneTxtPath;
 
 	InputAccumulator accumulatedInput;
 	GameInput input;
@@ -1750,6 +1751,8 @@ struct AssetDescriptors
 
 	const char **rawFileNames;
 	u32 rawFileCount;
+
+	bool valid;
 };
 
 ////////////////////////////////////////////////////////////////////////
@@ -2354,8 +2357,8 @@ bool PopDataArenaState(Engine &engine);
 void LoadSceneFromBin(Engine &engine);
 
 #if USE_DATA_BUILD
-void LoadSceneFromTxt(Engine &engine, const char *filepath);
-void SaveSceneToTxt(Engine &engine, const char *filepath);
+bool LoadSceneFromTxt(Engine &engine, const char *filepath);
+bool SaveSceneToTxt(Engine &engine, const char *filepath);
 void SaveSceneToBin(Engine &engine, const char *filepath);
 void BuildAssetsFromTxt(Engine &engine, const char *inTxtFilepath, const char *outBinFilepath);
 #endif // USE_DATA_BUILD

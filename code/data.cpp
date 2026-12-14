@@ -1624,6 +1624,7 @@ AssetDescriptors ParseDescriptors(const char *filepath, Arena &arena)
 
 				parser = DParser_Init(tokenList, arena, descriptors);
 				DParseDescriptors(parser, false);
+				descriptors.valid = !parser.hasErrors;
 
 				if ( parser.hasErrors )
 				{
@@ -2765,12 +2766,15 @@ bool PopDataArenaState(Engine &engine)
 
 
 #if USE_DATA_BUILD
-void LoadSceneFromTxt(Engine &engine, const char *filepath)
+bool LoadSceneFromTxt(Engine &engine, const char *filepath)
 {
+	bool loaded = false;
+
 	if ( PushDataArenaState(engine) )
 	{
 		Arena &dataArena = DataArena;
 		AssetDescriptors assetDescriptors = ParseDescriptors(filepath, dataArena);
+		loaded = assetDescriptors.valid;
 
 		engine.scene.projectionType = assetDescriptors.sceneDesc.projectionType;
 		engine.scene.ambientLight = assetDescriptors.sceneDesc.ambientLight;
@@ -2838,6 +2842,8 @@ void LoadSceneFromTxt(Engine &engine, const char *filepath)
 
 		UploadMaterialData(engine.gfx);
 	}
+
+	return loaded;
 }
 
 static bool IsSceneFromBin(const Engine &engine)
@@ -2846,17 +2852,23 @@ static bool IsSceneFromBin(const Engine &engine)
 	return fromBin;
 }
 
-void SaveSceneToTxt(Engine &engine, const char *filepath)
+bool SaveSceneToTxt(Engine &engine, const char *filepath)
 {
-	if ( IsSceneFromBin(engine) ) {
+	const bool fromBin = IsSceneFromBin(engine);
+
+	if ( fromBin )
+	{
 		LOG(Error, "Cannot save %s: the scene was loaded from a binary file, which lacks the REFLEX(Dev) fields such as filenames.\n", filepath);
-		return;
+	}
+	else
+	{
+		Scratch scratch(MB(16)); // holds the tile lists of all rooms
+		const AssetDescriptors assetDescs = GetAssetDescriptors(engine, scratch.arena);
+
+		SaveAssetDescriptors(filepath, assetDescs);
 	}
 
-	Scratch scratch(MB(16)); // holds the tile lists of all rooms
-	const AssetDescriptors assetDescs = GetAssetDescriptors(engine, scratch.arena);
-
-	SaveAssetDescriptors(filepath, assetDescs);
+	return !fromBin;
 }
 
 void SaveSceneToBin(Engine &engine, const char *filepath)

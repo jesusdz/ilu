@@ -371,7 +371,9 @@ void SceneApplyChanges(Engine &engine)
 			break;
 #if USE_DATA_BUILD
 		case SceneRequest_LoadTxt:
-			LoadSceneFromTxt(engine, game.sceneRequestPath.str);
+			if ( LoadSceneFromTxt(engine, game.sceneRequestPath.str) ) {
+				game.sceneTxtPath = game.sceneRequestPath;
+			}
 			break;
 #endif
 		case SceneRequest_LoadBin:

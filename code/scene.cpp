@@ -2440,6 +2440,7 @@ void CleanScene(Engine &engine)
 	// The audio pools are not compacted here: only the mixing thread may move that
 
 	PackageClose(engine);
+	engine.game.sceneTxtPath = {};
 
 	engine.gfx.shouldUpdateMaterials = true;
 	engine.gfx.shouldUpdateMaterialBindGroups = true;

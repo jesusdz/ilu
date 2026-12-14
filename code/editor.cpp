@@ -300,6 +300,21 @@ static EditorViewportIcon EditorPickIcon(const int2 mousePixel)
 
 static void EditorUnselectAll();
 
+static void EditorSaveScene()
+{
+	Engine &engine = GetEngine();
+	Editor &editor = GetEditor();
+
+	if ( engine.game.sceneTxtPath.str[0] )
+	{
+		SaveSceneToTxt(engine, engine.game.sceneTxtPath.str);
+	}
+	else
+	{
+		editor.showSaveScene = true;
+	}
+}
+
 static void EditorUpdateUI_MenuBar()
 {
 	Engine &engine = GetEngine();
@@ -324,6 +339,10 @@ static void EditorUpdateUI_MenuBar()
 				editor.showLoadScene = true;
 			}
 			if ( engine.game.runState == GameStateStopped && UI_MenuItem(ui, "Save scene") )
+			{
+				EditorSaveScene();
+			}
+			if ( engine.game.runState == GameStateStopped && UI_MenuItem(ui, "Save scene as...") )
 			{
 				editor.showSaveScene = true;
 			}
@@ -2861,15 +2880,17 @@ static void EditorUpdateUI()
 		{
 			if ( UI_MessageBox(ui, "Save scene", "File already exists. Overwrite contents?", buttons, &result) )
 			{
-				if ( result == 0 ) {
-					SaveSceneToTxt(engine, saveSceneFilepath.str);
+				if ( result == 0 && SaveSceneToTxt(engine, saveSceneFilepath.str) ) {
+					engine.game.sceneTxtPath = saveSceneFilepath;
 				}
 				saveScene = false;
 			}
 		}
 		else
 		{
-			SaveSceneToTxt(engine, saveSceneFilepath.str);
+			if ( SaveSceneToTxt(engine, saveSceneFilepath.str) ) {
+				engine.game.sceneTxtPath = saveSceneFilepath;
+			}
 
 			saveScene = false;
 		}
@@ -3002,6 +3023,7 @@ enum EditorAction
 	EditorAction_StartMoveDrag,
 	EditorAction_StartScaleDrag,
 	EditorAction_OpenContextMenu,
+	EditorAction_SaveScene,
 	EditorAction_MoveForward,
 	EditorAction_MoveBack,
 	EditorAction_MoveLeft,
@@ -3034,7 +3056,7 @@ struct EditorBinding
 
 static const EditorBinding kEditorBindings[] = {
 	{ K_F5,     EditorModifier_None,  EditorStates_Edit,    EditorAction_Play },
-	{ K_ESCAPE, EditorModifier_None,  EditorStates_Playing, EditorAction_Stop },
+	{ K_F5,     EditorModifier_Shift, EditorStates_Playing, EditorAction_Stop },
 	{ K_ESCAPE, EditorModifier_None,  EditorStates_Edit,    EditorAction_Unselect },
 	{ K_TAB,    EditorModifier_None,  EditorStates_Any,     EditorAction_ToggleUI },
 	{ K_I,      EditorModifier_None,  EditorStates_Edit,    EditorAction_ToggleIcons },
@@ -3047,6 +3069,7 @@ static const EditorBinding kEditorBindings[] = {
 	{ K_D,      EditorModifier_Shift, EditorStates_Edit,    EditorAction_DuplicateSelection },
 	{ K_T,      EditorModifier_None,  EditorStates_Edit2D,  EditorAction_StartMoveDrag },
 	{ K_E,      EditorModifier_None,  EditorStates_Edit2D,  EditorAction_StartScaleDrag },
+	{ K_S,      EditorModifier_Ctrl,  EditorStates_Edit,    EditorAction_SaveScene },
 	{ K_W,      EditorModifier_None,  EditorStates_Edit,    EditorAction_MoveForward },
 	{ K_S,      EditorModifier_None,  EditorStates_Edit,    EditorAction_MoveBack },
 	{ K_A,      EditorModifier_None,  EditorStates_Edit,    EditorAction_MoveLeft },
@@ -3877,6 +3900,11 @@ static void EditorApplyActions(const EditorActions &actions)
 	if (triggered[EditorAction_FocusSelection])
 	{
 		EditorFocusSelection();
+	}
+
+	if (triggered[EditorAction_SaveScene])
+	{
+		EditorSaveScene();
 	}
 
 	// Delete takes any selection, the rest of the shortcuts only act on an entity
