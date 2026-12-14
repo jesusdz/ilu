@@ -131,6 +131,12 @@ bool CompileModifiedShaders()
 ////////////////////////////////////////////////////////////////////////
 // Raw files
 
+static void AddShaders(AssetDescriptors &descs)
+{
+	descs.shaderDescs = GetShaderSourceDescs();
+	descs.shaderDescCount = GetShaderSourceDescCount();
+}
+
 static void AddStringsRawFiles(AssetDescriptors &descs, Arena &arena)
 {
 	descs.rawFileNames = PushArray(arena, const char *, LanguageCount);
@@ -2497,6 +2503,26 @@ void CloseAssets(BinAssets &assets)
 	}
 }
 
+void PackageOpen(Engine &engine, const char *filepath)
+{
+	if (PushDataArenaState(engine))
+	{
+		engine.assets = OpenAssets(DataArena, filepath);
+		engine.gfx.assetsFile = engine.assets.file;
+		engine.localization.needsReload = true;
+	}
+}
+
+void PackageClose(Engine &engine)
+{
+	if (engine.assets.file.isOpen)
+	{
+		CloseAssets(engine.assets);
+		engine.gfx.assetsFile = {};
+		PopDataArenaState(engine);
+	}
+}
+
 static DataChunk *LoadRawFile(Engine &engine, Arena &arena, const char *filename)
 {
 	DataChunk *dataChunk = nullptr;
@@ -2840,28 +2866,23 @@ void SaveSceneToBin(Engine &engine, const char *filepath)
 		return;
 	}
 
+	CompileShaders();
+
 	Scratch scratch(MB(16)); // holds the tile lists of all rooms
 	AssetDescriptors assetDescs = GetAssetDescriptors(engine, scratch.arena);
+	AddShaders(assetDescs);
 	AddStringsRawFiles(assetDescs, scratch.arena);
 	AddDefaultFont(assetDescs, scratch.arena);
 	BuildAssets(assetDescs, filepath, scratch.arena);
 }
 #endif // USE_DATA_BUILD
 
-void LoadShadersFromBin(Engine &engine)
+void LoadSceneFromBin(Engine &engine)
 {
-	const FilePath filepath = MakePath(DataDir, "shaders.dat");
-	engine.shaderAssets = OpenAssets(DataArena, filepath.str);
-}
+	ASSERT(engine.assets.file.isOpen);
 
-void LoadSceneFromBin(Engine &engine, const char *filepath)
-{
 	if (PushDataArenaState(engine))
 	{
-		engine.assets = OpenAssets(DataArena, filepath);
-		engine.gfx.assetsFile = engine.assets.file;
-		engine.localization.needsReload = true;
-
 		engine.scene.projectionType = engine.assets.scene.projectionType;
 		engine.scene.ambientLight = engine.assets.scene.ambientLight;
 		engine.scene.defaultRoomId = engine.assets.scene.defaultRoomId;
@@ -2932,21 +2953,13 @@ void LoadSceneFromBin(Engine &engine, const char *filepath)
 
 
 #if USE_DATA_BUILD
-void BuildShaders(Engine &engine, const char *outBinFilepath)
+void BuildAssetsFromTxt(Engine &engine, const char *inTxtFilepath, const char *outBinFilepath)
 {
 	CompileShaders();
 
-	Arena scratch = MakeSubArena(DataArena, "Scratch - BuildShaders");
-	AssetDescriptors assetDescriptors = {};
-	assetDescriptors.shaderDescs = GetShaderSourceDescs();
-	assetDescriptors.shaderDescCount = GetShaderSourceDescCount();
-	BuildAssets(assetDescriptors, outBinFilepath, scratch);
-}
-
-void BuildAssetsFromTxt(Engine &engine, const char *inTxtFilepath, const char *outBinFilepath)
-{
 	Arena scratch = MakeSubArena(DataArena, "Scratch - BuildAssetsFromTxt");
 	AssetDescriptors assetDescriptors = ParseDescriptors(inTxtFilepath, scratch);
+	AddShaders(assetDescriptors);
 	AddStringsRawFiles(assetDescriptors, scratch);
 	AddDefaultFont(assetDescriptors, scratch);
 	BuildAssets(assetDescriptors, outBinFilepath, scratch);

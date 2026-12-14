@@ -2892,7 +2892,6 @@ static void EditorUpdateUI()
 		if ( EditorFileDialog(EditorFileDialog_SaveFile, DataDir, "dat", &editor.showBuildSceneBin, &filePath) )
 		{
 			SaveSceneToBin(engine, filePath.str);
-			BuildShaders(engine, MakePath(DataDir, "shaders.dat").str);
 		}
 	}
 

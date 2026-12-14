@@ -2439,8 +2439,7 @@ void CleanScene(Engine &engine)
 	CompactFonts(engine.gfx);
 	// The audio pools are not compacted here: only the mixing thread may move that
 
-	CloseAssets(engine.assets);
-	engine.gfx.assetsFile = {};
+	PackageClose(engine);
 
 	engine.gfx.shouldUpdateMaterials = true;
 	engine.gfx.shouldUpdateMaterialBindGroups = true;

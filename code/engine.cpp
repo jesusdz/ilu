@@ -137,13 +137,6 @@ static void EngineStartup(Host &host)
 		}
 	}
 
-	// Shaders
-	const FilePath binaryShadersFilepath = MakePath(DataDir, "shaders.dat");
-	if ( buildAssets || !ExistsFile(binaryShadersFilepath.str) ) {
-		BuildShaders(engine, binaryShadersFilepath.str);
-	}
-
-	// Scene
 	if ( buildAssets ) {
 		const FilePath descriptorsFilepath = MakePath(AssetDir, "assets.txt");
 		const FilePath binarySceneFilepath = MakePath(DataDir, "assets.dat");
@@ -241,9 +234,10 @@ ENGINE_API bool EngineWindowInitialize(Host &host)
 
 	if ( !gfx.deviceInitialized )
 	{
-		if (!sLoadShadersFromText) {
-			LoadShadersFromBin(engine);
-		}
+#if !USE_EDITOR
+		const FilePath assetsFilepath = MakePath(DataDir, "assets.dat");
+		PackageOpen(engine, assetsFilepath.str);
+#endif
 
 		if ( !InitializeGraphics(engine, GlobalArena) )
 		{
@@ -257,8 +251,7 @@ ENGINE_API bool EngineWindowInitialize(Host &host)
 #if USE_EDITOR
 		EditorInitialize(engine);
 #else
-		const FilePath assetsFilepath = MakePath(DataDir, "assets.dat");
-		LoadSceneFromBin(engine, assetsFilepath.str);
+		LoadSceneFromBin(engine);
 		GameStart(engine);
 #endif
 	}

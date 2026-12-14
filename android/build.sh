@@ -147,12 +147,8 @@ if [[ ${target} = "install" ]]; then
 	${ADB} install -r bin/NativeActivity.apk
 	${ADB} shell mkdir -p ${DEVICE_DATA_DIR}/
 	${ADB} shell chmod o+rwx ${DEVICE_DATA_DIR}
-	${ADB} push ../build/shaders.dat ${DEVICE_DATA_DIR}/
-	${ADB} shell chmod o+r ${DEVICE_DATA_DIR}/shaders.dat
 	${ADB} push ../build/assets.dat ${DEVICE_DATA_DIR}/
 	${ADB} shell chmod o+r ${DEVICE_DATA_DIR}/assets.dat
-	#${ADB} push ../build/shaders/ ${DEVICE_DATA_DIR}/
-	#${ADB} shell chmod o+rwx ${DEVICE_DATA_DIR}/shaders
 fi
 
 
@@ -185,7 +181,6 @@ if [[ ${target} = "aab" ]]; then
 	# which is what bundletool expects. Also generates R.java into src.
 
 	${AAPT2} compile --dir res -o intermediates/res.zip || exit 1
-	cp ../build/shaders.dat intermediates/assets/data || exit 1
 	cp ../build/assets.dat intermediates/assets/data || exit 1
 	${AAPT2} link --proto-format -I ${ANDROID_PLATFORM_DIR}/android.jar --manifest AndroidManifest.xml --rename-manifest-package ${PACKAGE_NAME} --java src -A intermediates/assets -o intermediates/base.apk intermediates/res.zip || exit 1
 

@@ -1928,8 +1928,8 @@ void CompileGraphicsPipeline(Engine &engine, Arena scratch, const ShaderAndPipel
 	}
 	else
 	{
-		desc.vertexShaderSource = GetShaderSource(engine.shaderAssets, shaderPipeDesc.vsName);
-		desc.fragmentShaderSource = GetShaderSource(engine.shaderAssets, shaderPipeDesc.fsName);
+		desc.vertexShaderSource = GetShaderSource(engine.assets, shaderPipeDesc.vsName);
+		desc.fragmentShaderSource = GetShaderSource(engine.assets, shaderPipeDesc.fsName);
 	}
 
 	LOG(Info, "Creating Graphics Pipeline: %s\n", desc.name);
@@ -1954,7 +1954,7 @@ void CompileComputePipeline(Engine &engine, Arena scratch, const ShaderAndComput
 	}
 	else
 	{
-		desc.computeShaderSource = GetShaderSource(engine.shaderAssets, shaderComputeDesc.csName);
+		desc.computeShaderSource = GetShaderSource(engine.assets, shaderComputeDesc.csName);
 	}
 
 	LOG(Info, "Creating Compute Pipeline: %s\n", desc.name);

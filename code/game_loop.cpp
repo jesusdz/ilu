@@ -375,7 +375,8 @@ void SceneApplyChanges(Engine &engine)
 			break;
 #endif
 		case SceneRequest_LoadBin:
-			LoadSceneFromBin(engine, game.sceneRequestPath.str);
+			PackageOpen(engine, game.sceneRequestPath.str);
+			LoadSceneFromBin(engine);
 			break;
 		default:;
 	}

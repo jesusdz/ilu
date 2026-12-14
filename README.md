@@ -82,7 +82,7 @@ Main targets:
 * `clean`: deletes `build/`
 * `build_and_run` (Linux and macOS, `make` defaults to it), `build_and_debug` (Linux only, uses `gf2`)
 
-Shaders are compiled into `build/shaders.dat` by the engine itself when the file is missing, using the vendored DXC.
+Shaders are compiled into `build/shaders/` by the engine itself, using the vendored DXC; the desktop build reads them from there. Every data build also packs them into `build/assets.dat`.
 
 For unit tests specifically, see [docs/TESTS.md](docs/TESTS.md). The tools in `code/misc/` each have a target of the same name, see [docs/MISC.md](docs/MISC.md).
 

@@ -1896,10 +1896,9 @@ struct Engine
 	Settings settings;
 	FrameTime time;
 
-	BinAssets shaderAssets;
 	BinAssets assets;
 
-	Arena dataArenaStates[1];
+	Arena dataArenaStates[2];
 	u32 dataArenaStateCount;
 };
 
@@ -2339,8 +2338,8 @@ AssetDescriptors ParseDescriptors(const char *filepath, Arena &arena);
 void BuildAssets(const AssetDescriptors &assetDescriptors, const char *filepath, Arena tempArena);
 #endif // USE_DATA_BUILD
 
-BinAssets OpenAssets(Arena &dataArena, const char *filepath);
-void CloseAssets(BinAssets &assets);
+void PackageOpen(Engine &engine, const char *filepath);
+void PackageClose(Engine &engine);
 
 ////////////////////////////////////////////////////////////////////////
 // Data arena state
@@ -2352,14 +2351,12 @@ bool PopDataArenaState(Engine &engine);
 ////////////////////////////////////////////////////////////////////////
 // Scene serialization
 
-void LoadShadersFromBin(Engine &engine);
-void LoadSceneFromBin(Engine &engine, const char *filepath);
+void LoadSceneFromBin(Engine &engine);
 
 #if USE_DATA_BUILD
 void LoadSceneFromTxt(Engine &engine, const char *filepath);
 void SaveSceneToTxt(Engine &engine, const char *filepath);
 void SaveSceneToBin(Engine &engine, const char *filepath);
-void BuildShaders(Engine &engine, const char *outBinFilepath);
 void BuildAssetsFromTxt(Engine &engine, const char *inTxtFilepath, const char *outBinFilepath);
 #endif // USE_DATA_BUILD
 
