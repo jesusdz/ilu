@@ -269,6 +269,10 @@ void ShowFog(bool show)
 	GetGame().showFog = show;
 }
 
+
+////////////////////////////////////////////////////////////////////////
+// Localization
+
 GAME_API
 void GuiRect(float2 pos, float2 size, float4 color, f32 intensity = 1.0f)
 {
@@ -278,10 +282,10 @@ void GuiRect(float2 pos, float2 size, float4 color, f32 intensity = 1.0f)
 	float2 uvPos = {0.5f, 0.5f};
 	const float2 uvSize = {0, 0};
 
-	if (gfx.guiAtlas.image)
+	if (gfx.fontAtlas.image)
 	{
-		image = gfx.guiAtlas.image;
-		uvPos = gfx.guiAtlas.whitePixelUv;
+		image = gfx.fontAtlas.image;
+		uvPos = gfx.fontAtlas.whitePixelUv;
 	}
 
 	GuiScreenQuad(image, uvPos, uvSize, pos, size, color, intensity);
@@ -309,30 +313,79 @@ void GuiSprite(ID spriteId, float2 pos, u32 frame = 0, float4 color = {1, 1, 1, 
 	GuiScreenQuad(image, uvPos, uvSize, pos, size, color, intensity);
 }
 
+// An empty face (a builtin left out of the bake because the scene has fonts) falls back too
+static const FontFace &GuiFontFace()
+{
+	Engine &engine = GetEngine();
+	Game &game = engine.game;
+
+	const FontFace *face = &GetFont(engine.gfx.defaultFont).face;
+
+	if ( game.guiFontStackDepth > 0 )
+	{
+		const ID font = game.guiFontStack[game.guiFontStackDepth - 1];
+		if ( Valid(font) && GetIDType(font) == ReflexID_Font )
+		{
+			const FontFace &fontFace = GetFont(font).face;
+			if ( fontFace.glyphCount > 0 ) {
+				face = &fontFace;
+			}
+		}
+	}
+
+	return *face;
+}
+
+GAME_API
+void GuiPushFont(ID font)
+{
+	Game &game = GetGame();
+	if ( game.guiFontStackDepth < GUI_FONT_STACK_SIZE ) {
+		game.guiFontStack[game.guiFontStackDepth++] = font;
+	} else {
+		LOG(Warning, "GuiPushFont: the font stack is full (%u), the push is ignored.\n", GUI_FONT_STACK_SIZE);
+	}
+}
+
+GAME_API
+void GuiPopFont()
+{
+	Game &game = GetGame();
+	if ( game.guiFontStackDepth > 0 ) {
+		game.guiFontStackDepth--;
+	} else {
+		LOG(Warning, "GuiPopFont: the font stack is empty.\n");
+	}
+}
+
 GAME_API
 void GuiText(const char *text, float2 pos, float4 color = {1, 1, 1, 1}, f32 intensity = 1.0f)
 {
 	Graphics &gfx = GetEngine().gfx;
 
-	FontTextCursor cursor = FontTextBegin(gfx.guiFont, text, pos);
+	FontTextCursor cursor = FontTextBegin(GuiFontFace(), text, pos);
 	FontGlyphQuad quad;
 	while ( FontTextNext(cursor, quad) )
 	{
-		GuiScreenQuad(gfx.guiAtlas.image, quad.uvPos, quad.uvSize, quad.pos, quad.size, color, intensity);
+		GuiScreenQuad(gfx.fontAtlas.image, quad.uvPos, quad.uvSize, quad.pos, quad.size, color, intensity);
 	}
 }
 
 GAME_API
 f32 GuiTextWidth(const char *text)
 {
-	return FontTextWidth(GetEngine().gfx.guiFont, text);
+	return FontTextWidth(GuiFontFace(), text);
 }
 
 GAME_API
 f32 GuiTextHeight()
 {
-	return FontTextHeight(GetEngine().gfx.guiFont);
+	return FontTextHeight(GuiFontFace());
 }
+
+
+////////////////////////////////////////////////////////////////////////
+// Localization
 
 GAME_API
 void SetLanguage(Language lang)

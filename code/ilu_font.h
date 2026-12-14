@@ -3,7 +3,7 @@
  * Author: Jesus Diaz Garcia
  *
  * Font atlases: TrueType fonts, a white pixel and RGBA images baked into a single RGBA atlas.
- * Fonts: glyph metrics sorted by codepoint, and UTF-8 text layout over them.
+ * Font faces: glyph metrics sorted by codepoint, and UTF-8 text layout over them.
  */
 
 #ifndef ILU_FONT_H
@@ -42,7 +42,7 @@ struct Glyph
 	f32 advance;
 };
 
-struct Font
+struct FontFace
 {
 	Glyph *glyphs; // Sorted by codepoint
 	u32 glyphCount;
@@ -79,7 +79,7 @@ struct FontGlyphQuad
 
 struct FontTextCursor
 {
-	const Font *font;
+	const FontFace *font;
 	const char *ptr;
 	f32 x;
 	f32 baseline;
@@ -123,7 +123,7 @@ bool FontAtlasBegin(FontAtlasBuilder &builder, FontAtlas &atlas, Arena &scratch,
 }
 
 // Glyphs go to fontArena, which must outlive the font; the rest of the work uses the builder's scratch.
-bool FontAtlasAddFont(FontAtlasBuilder &builder, Arena &fontArena, const FontDesc &desc, Font &font)
+bool FontAtlasAddFont(FontAtlasBuilder &builder, Arena &fontArena, const FontDesc &desc, FontFace &font)
 {
 	font = {};
 	if ( !builder.valid ) {
@@ -253,7 +253,7 @@ ImagePixels FontAtlasEnd(FontAtlasBuilder &builder)
 ////////////////////////////////////////////////////////////////////////
 // Text layout
 
-const Glyph *FontFindGlyph(const Font &font, u32 codepoint)
+const Glyph *FontFindGlyph(const FontFace &font, u32 codepoint)
 {
 	u32 lo = 0;
 	u32 hi = font.glyphCount;
@@ -297,19 +297,19 @@ u32 FontDecodeUtf8(const char *&ptr)
 }
 
 // Codepoints the font lacks fall back to '?', or are skipped if it lacks that too.
-static const Glyph *FontGlyphOrFallback(const Font &font, u32 codepoint)
+static const Glyph *FontGlyphOrFallback(const FontFace &font, u32 codepoint)
 {
 	const Glyph *glyph = FontFindGlyph(font, codepoint);
 	return glyph ? glyph : FontFindGlyph(font, '?');
 }
 
-f32 FontTextHeight(const Font &font)
+f32 FontTextHeight(const FontFace &font)
 {
 	return font.ascent - font.descent;
 }
 
 // Width of the first maxBytes bytes of text, rounded per glyph like FontTextNext places them.
-f32 FontTextWidth(const Font &font, const char *text, u32 maxBytes = U32_MAX)
+f32 FontTextWidth(const FontFace &font, const char *text, u32 maxBytes = U32_MAX)
 {
 	f32 width = 0.0f;
 	const char *ptr = text;
@@ -323,7 +323,7 @@ f32 FontTextWidth(const Font &font, const char *text, u32 maxBytes = U32_MAX)
 	return width;
 }
 
-FontTextCursor FontTextBegin(const Font &font, const char *text, float2 topLeft)
+FontTextCursor FontTextBegin(const FontFace &font, const char *text, float2 topLeft)
 {
 	const FontTextCursor cursor = {
 		.font = &font,

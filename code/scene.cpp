@@ -2399,6 +2399,11 @@ void CleanScene(Engine &engine)
 			RemoveMaterial(gfx, gfx.materials[i].id);
 		}
 	}
+	for (u16 i = 0; i < gfx.fontCount; ++i) {
+		if ( !(gfx.fonts[i].flags & AssetFlag_Builtin) ) {
+			RemoveFont(gfx, gfx.fonts[i].id);
+		}
+	}
 	for (u16 i = 0; i < scene.roomCount; ++i) {
 		RemoveRoom(engine, scene.rooms[i].id);
 	}
@@ -2431,6 +2436,7 @@ void CleanScene(Engine &engine)
 	CompactPrefabs(engine.scene);
 	CompactMaterials(engine.gfx);
 	CompactTextures(engine.gfx);
+	CompactFonts(engine.gfx);
 	// The audio pools are not compacted here: only the mixing thread may move that
 
 	CloseAssets(engine.assets);

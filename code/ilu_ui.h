@@ -482,7 +482,7 @@ struct UI
 	u32 drawListStackSize;
 
 	FontAtlas fontAtlas;
-	Font font;
+	FontFace font;
 
 	UIStyle style;
 

@@ -388,6 +388,16 @@ void SceneApplyChanges(Engine &engine)
 	}
 }
 
+void GameBeginFrame(Game &game)
+{
+	if ( game.guiFontStackDepth > 0 )
+	{
+		const ID top = game.guiFontStack[game.guiFontStackDepth - 1];
+		LOG(Warning, "The gui font stack still had %u font(s) at the end of the frame (top: <%s>), missing GuiPopFont.\n", game.guiFontStackDepth, Valid(top) && GetIDType(top) == ReflexID_Font ? GetFont(top).name : "not a font");
+		game.guiFontStackDepth = 0;
+	}
+}
+
 void GameApplyStop(Engine &engine)
 {
 	Game &game = engine.game;

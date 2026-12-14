@@ -29,6 +29,25 @@ Texture tex_spritesheet_png = {
 };
 
 
+// Fonts ///////////////////////////////////////////////////////////////
+
+Font font_text = {
+ .id = 1098,
+ .filename = "m5x7.ttf",
+ .emSize = 16.000000,
+ .crisp = 1,
+ .charset = 1,
+};
+
+Font font_title = {
+ .id = 1100,
+ .filename = "m6x11.ttf",
+ .emSize = 18.000000,
+ .crisp = 1,
+ .charset = 1,
+};
+
+
 // Sprites /////////////////////////////////////////////////////////////
 
 Sprite spr_tilesheet_png = {
@@ -886,6 +905,20 @@ Entity PauseMenuController = {
  .sprite = {
   .spriteId = 0,
   .layerId = 1093,
+ },
+};
+
+Entity script = {
+ .id = 1099,
+ .roomId = 0,
+ .pos = {-2.000000, 6.000000, 0.000000},
+ .scale = 1.000000,
+ .script = {
+  .name = "GameGlobals",
+  .properties = {
+   .fontText = 1098,
+   .fontTitle = 1100,
+  },
  },
 };
 

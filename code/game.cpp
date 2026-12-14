@@ -3,6 +3,16 @@ constexpr f32 LOW_SCENE_WIDTH = 320;
 constexpr f32 LOW_SCENE_HEIGHT = 180;
 
 REFLEX(Script)
+struct GameGlobals
+{
+	REFLEX(Font)
+	ID fontText;
+
+	REFLEX(Font)
+	ID fontTitle;
+};
+
+REFLEX(Script)
 struct RoomInfo
 {
 	REFLEX()
@@ -122,10 +132,15 @@ struct Teleport
 };
 
 // Singletons. Assigned in Register, which also runs after a hot-reload resets them and may move script data.
+static GameGlobals *sGameGlobals = nullptr;
 static GameController *sGameController = nullptr;
 static CameraController *sCameraController = nullptr;
+#define gGlobals (*sGameGlobals)
 #define gGameController (*sGameController)
 #define gCameraController (*sCameraController)
+
+REFLEX()
+void Register(GameGlobals &script) { sGameGlobals = &script; }
 REFLEX()
 void Register(GameController &script) { sGameController = &script; }
 REFLEX()
@@ -959,6 +974,15 @@ void Simulate(MainMenu &menu)
 REFLEX()
 void DrawFrame(MainMenu &menu)
 {
+	const char *text = "ILU";
+	const f32 textWidth = GuiTextWidth(text);
+	const f32 itemX = 0.5f * (ART_WIDTH - textWidth);
+	const f32 itemY = 30.0f;
+	const float2 itemPos = float2{itemX, itemY};
+	GuiPushFont(gGlobals.fontTitle);
+	GuiText(text, itemPos, {1, 1, 1, 1}, 3.0);
+	GuiPopFont();
+
 	for (i32 i = 0; i < ARRAY_COUNT(MainMenuOptions); ++i)
 	{
 		const f32 intensity = menu.selectedItem == i ? 3.0f : 0.2f;
@@ -1028,8 +1052,10 @@ void Simulate(PauseMenu &menu)
 REFLEX()
 void DrawFrame(PauseMenu &menu)
 {
+	GuiPushFont(gGlobals.fontTitle);
 	const char *title = Tr(Str_Paused);
-	GuiText(title, float2{0.5f * (ART_WIDTH - GuiTextWidth(title)), 30.0f});
+	GuiText(title, float2{0.5f * (ART_WIDTH - GuiTextWidth(title)), 30.0f}, {1,1,1,1}, 3.0f);
+	GuiPopFont();
 
 	for (i32 i = 0; i < ARRAY_COUNT(PauseMenuOptions); ++i)
 	{

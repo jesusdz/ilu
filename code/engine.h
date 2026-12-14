@@ -54,6 +54,7 @@ inline ReflexID PropertyIDType(const ReflexMember &member)
 	const ReflexMetaFlags flags = IsIDProperty(member.reflexId) ? member.meta.flags : 0;
 	if ( flags & ReflexMetaFlag_Material )       return ReflexID_Material;
 	if ( flags & ReflexMetaFlag_Sprite )         return ReflexID_Sprite;
+	if ( flags & ReflexMetaFlag_Font )           return ReflexID_Font;
 	if ( flags & ReflexMetaFlag_Layer )          return ReflexID_Layer;
 	if ( flags & ReflexMetaFlag_ParticleEffect ) return ReflexID_ParticleEffect;
 	if ( flags & ReflexMetaFlag_AudioClip )      return ReflexID_AudioClip;
@@ -269,6 +270,7 @@ enum BuiltinID
 	BuiltinID_DefaultMaterial,
 	BuiltinID_FountainParticleEffect,
 	BuiltinID_FireParticleEffect,
+	BuiltinID_DefaultFont,
 	BuiltinID_Count,
 };
 CT_ASSERT(BuiltinID_Count <= ILU_ID_FIRST_DYNAMIC_SLOT);
@@ -480,6 +482,7 @@ struct RawFile
 	BinLocation location;
 };
 
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // TYPES: Graphics
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -512,6 +515,47 @@ struct Texture
 	bool ownsImage;
 	uint2 size;
 	u64 ts;
+};
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// Fonts
+
+constexpr u8 MAX_FONTS = 8;
+constexpr uint2 FONT_ATLAS_SIZE = { 256, 256 };
+constexpr const char * DEFAULT_FONT_FILENAME = "editor/fonts/m5x7/m5x7.ttf";
+
+enum FontCharset : u8
+{
+	FontCharset_Ascii,
+	FontCharset_Latin1,
+};
+
+REFLEX()
+struct Font
+{
+	REFLEX()
+	ID id;
+
+	REFLEX()
+	const char *name;
+
+	REFLEX(Dev)
+	const char *filename;
+
+	REFLEX()
+	f32 emSize;
+
+	REFLEX()
+	u8 crisp;
+
+	REFLEX()
+	u8 charset;
+
+	REFLEX(Bin)
+	BinLocation location;
+
+	AssetFlags flags;
+	FontFace face;
 };
 
 ////////////////////////////////////////////////////////////////////////
@@ -741,6 +785,12 @@ struct Graphics
 	RenderPass idRenderPass;
 	RenderPass displayRenderPass;
 
+	u32 fontCount;
+	Font fonts[MAX_FONTS];
+	FontAtlas fontAtlas; // Shared by every font, baked again whenever one is created or removed
+	Arena fontArena;     // Glyphs of every font, reset on each bake
+	bool shouldBakeFontAtlas;
+
 	u32 textureCount;
 	Texture textures[MAX_TEXTURES];
 	File assetsFile; // The open .dat, where textures flagged AssetFlag_Bin read their pixels from
@@ -775,7 +825,7 @@ struct Graphics
 	ID skyTexture;
 	ID defaultTexture;
 	ID noiseTexture;
-
+	ID defaultFont;
 	ID defaultMaterial;
 
 	Pipeline pipelines[Pipeline_Count];
@@ -787,9 +837,6 @@ struct Graphics
 	Camera viewCamera;
 	bool viewInterpolate;
 	f32 viewInterpolationAlpha;
-
-	FontAtlas guiAtlas;
-	Font guiFont;
 };
 
 ////////////////////////////////////////////////////////////////////////
@@ -1606,6 +1653,7 @@ constexpr f32 SIMULATE_SECONDS = (1.0f / 60.0f);
 constexpr u32 SLEEPY_STEP_INTERVAL = 4;
 constexpr f32 MAX_FRAME_SECONDS = 0.25f; // avoid catch-up bursts after stalls (hot-reload, shader compiles...)
 constexpr u32 ROOM_STACK_SIZE = 8;
+constexpr u32 GUI_FONT_STACK_SIZE = 8;
 
 enum SceneRequestType
 {
@@ -1651,6 +1699,9 @@ struct Game
 	ID roomRequestId;
 
 	ID teleportedEntity; // Set by EntityTeleport, cleared by the next trigger pass
+
+	ID guiFontStack[GUI_FONT_STACK_SIZE];
+	u32 guiFontStackDepth;
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1669,6 +1720,9 @@ struct AssetDescriptors
 
 	Texture *textureDescs;
 	u32 textureDescCount;
+
+	Font *fontDescs;
+	u32 fontDescCount;
 
 	Sprite *spriteDescs;
 	u32 spriteDescCount;
@@ -1701,7 +1755,7 @@ struct AssetDescriptors
 ////////////////////////////////////////////////////////////////////////
 // Binary data
 
-constexpr u32 BinAssetsVersion = 39; // 39: raw files
+constexpr u32 BinAssetsVersion = 40; // 40: fonts
 
 #pragma pack(push, 1)
 
@@ -1714,6 +1768,8 @@ struct BinAssetsHeader
 	u32 shaderCount;
 	u32 imagesOffset;
 	u32 imageCount;
+	u32 fontsOffset;
+	u32 fontCount;
 	u32 audioClipsOffset;
 	u32 audioClipCount;
 	u32 musicFilesOffset;
@@ -1748,6 +1804,7 @@ struct BinAssets
 	SceneDesc scene;
 	BinShader *shaders;
 	Texture *images;
+	Font *fonts;
 	AudioClip *audioClips;
 	MusicFile *musicFiles;
 	RawFile *rawFiles;
@@ -1949,6 +2006,7 @@ BufferChunk PushData(Graphics &gfx, const CommandList &commandList, BufferArena 
 void GenerateMipmaps(const GraphicsDevice &device, const CommandList &commandList, Image image);
 Image CreateImageFromPixels(Graphics &gfx, const char *name, int width, int height, int channels, bool mipmap, const byte *pixels);
 Image CreateImageFromPixels(Graphics &gfx, const ImagePixels &img, const char *name, bool createMipmaps);
+void UpdateImageFromPixels(Graphics &gfx, Image image, const ImagePixels &img);
 
 
 ////////////////////////////////////////////////////////////////////////
@@ -1963,6 +2021,16 @@ Image GetTextureImage(Graphics &gfx, ID textureId, Image image);
 void RemoveTexture(Graphics &gfx, ID textureId);
 void CompactTextures(Graphics &gfx);
 void RecreateModifiedTextures(Engine &engine);
+
+
+////////////////////////////////////////////////////////////////////////
+// Font management
+
+Font &GetFont(ID id);
+Font DefaultFontDesc();
+ID CreateFont(Graphics &gfx, const Font &desc);
+void RemoveFont(Graphics &gfx, ID fontId);
+void CompactFonts(Graphics &gfx);
 
 
 ////////////////////////////////////////////////////////////////////////
@@ -2145,6 +2213,7 @@ ID InstantiatePrefab(Engine &engine, ID prefabId, ID roomId, float3 atPosition);
 ////////////////////////////////////////////////////////////////////////
 // Game loop
 
+void GameBeginFrame(Game &game);
 void GameApplyStop(Engine &engine);
 void GameApplyStart(Engine &engine);
 void GameLoop(Engine &engine, const Host &host);

@@ -145,6 +145,22 @@ static void AddStringsRawFiles(AssetDescriptors &descs, Arena &arena)
 }
 
 
+static void AddDefaultFont(AssetDescriptors &descs, Arena &arena)
+{
+	if ( descs.fontDescCount == 0 )
+	{
+		// Packed without the builtin ID: loaded back, it is an ordinary scene font with a new ID
+		// rather than a second object claiming the live builtin's slot
+		Font desc = DefaultFontDesc();
+		desc.id = {};
+
+		descs.fontDescs = PushArray(arena, Font, 1);
+		descs.fontDescs[0] = desc;
+		descs.fontDescCount = 1;
+	}
+}
+
+
 ////////////////////////////////////////////////////////////////////////
 // Text output
 
@@ -358,6 +374,22 @@ void SaveAssetDescriptors(const char *path, const AssetDescriptors &assets)
 
 		PushIndent(ctx);
 		WriteStruct(ctx, *ReflexGetStruct(ReflexID_Texture), &desc);
+		PopIndent(ctx);
+
+		WriteLine(ctx, "};");
+		NewLine(ctx);
+	}
+
+	WriteSectionLine(ctx, "Fonts");
+
+	for (u32 i = 0; i < assets.fontDescCount; ++i)
+	{
+		const Font &desc = assets.fontDescs[i];
+
+		WriteLine(ctx, "Font %s = {", desc.name);
+
+		PushIndent(ctx);
+		WriteStruct(ctx, *ReflexGetStruct(ReflexID_Font), &desc);
 		PopIndent(ctx);
 
 		WriteLine(ctx, "};");
@@ -1357,6 +1389,7 @@ static void DParser_ConsumeUntil( DParser &parser, DTokenId tokenId )
 static const String sSceneStr = MakeString("Scene");
 static const String sMaterialStr = MakeString("Material");
 static const String sTextureStr = MakeString("Texture");
+static const String sFontStr = MakeString("Font");
 static const String sSpriteStr = MakeString("Sprite");
 static const String sParticleEffectStr = MakeString("ParticleEffect");
 static const String sEntityStr = MakeString("Entity");
@@ -1382,10 +1415,9 @@ static void DParseDescriptors(DParser &parser, bool countOnly)
 				DParser_ConsumeLexeme( parser ); // The name, unused for now
 				DParser_TryConsume( parser, TOKEN_EQUAL );
 				DParser_ConsumeStruct( parser, *ReflexGetStruct(ReflexID_SceneDesc), &descriptors.sceneDesc );
-			}
 
 			// Texture
-			else if ( StrEq(type, sTextureStr) ) {
+			} else if ( StrEq(type, sTextureStr) ) {
 
 				const u32 index = descriptors.textureDescCount++;
 				if ( countOnly ) goto parse_descriptors_continue;
@@ -1395,6 +1427,18 @@ static void DParseDescriptors(DParser &parser, bool countOnly)
 				desc.name = PushString(*parser.arena, name);
 				DParser_TryConsume( parser, TOKEN_EQUAL );
 				DParser_ConsumeStruct( parser, *ReflexGetStruct(ReflexID_Texture), &desc );
+
+			// Font
+			} else if ( StrEq(type, sFontStr) ) {
+
+				const u32 index = descriptors.fontDescCount++;
+				if ( countOnly ) goto parse_descriptors_continue;
+
+				Font &desc = descriptors.fontDescs[index];
+				const String name = DParser_ConsumeLexeme( parser );
+				desc.name = PushString(*parser.arena, name);
+				DParser_TryConsume( parser, TOKEN_EQUAL );
+				DParser_ConsumeStruct( parser, *ReflexGetStruct(ReflexID_Font), &desc );
 
 			// Material
 			} else if ( StrEq(type, sMaterialStr) ) {
@@ -1553,6 +1597,8 @@ AssetDescriptors ParseDescriptors(const char *filepath, Arena &arena)
 				// Reserve memory and reset counts
 				descriptors.textureDescs = PushZeroArray(arena, Texture, descriptors.textureDescCount);
 				descriptors.textureDescCount = 0;
+				descriptors.fontDescs = PushZeroArray(arena, Font, descriptors.fontDescCount);
+				descriptors.fontDescCount = 0;
 				descriptors.spriteDescs = PushZeroArray(arena, Sprite, descriptors.spriteDescCount + 1);
 				descriptors.spriteDescCount = 0;
 				descriptors.materialDescs = PushZeroArray(arena, Material, descriptors.materialDescCount);
@@ -1870,6 +1916,12 @@ void BuildAssets(const AssetDescriptors &descriptors, const char *filepath, Aren
 		const u32 imagesSize = imageCount * imageStride;
 		const u32 imagesOffset = PostIncrement(&offset, imagesSize);
 
+		const u32 fontCount = descriptors.fontDescCount;
+		const ReflexStruct &fontType = *ReflexGetStruct(ReflexID_Font);
+		const u32 fontStride = DataPackedSize(fontType);
+		const u32 fontsSize = fontCount * fontStride;
+		const u32 fontsOffset = PostIncrement(&offset, fontsSize);
+
 		const u32 audioClipCount = descriptors.audioClipDescCount;
 		const ReflexStruct &audioClipType = *ReflexGetStruct(ReflexID_AudioClip);
 		const u32 audioClipStride = DataPackedSize(audioClipType);
@@ -1925,6 +1977,7 @@ void BuildAssets(const AssetDescriptors &descriptors, const char *filepath, Aren
 		// Reserve space for asset descs
 		BinShaderDesc *binShaderDescs = PushArray(tempArena, BinShaderDesc, shaderCount);
 		u8 *binImageDescs = PushZeroArray(tempArena, u8, imagesSize);
+		u8 *binFontDescs = PushZeroArray(tempArena, u8, fontsSize);
 		u8 *binAudioClipDescs = PushZeroArray(tempArena, u8, audioClipsSize);
 		u8 *binMusicFileDescs = PushZeroArray(tempArena, u8, musicFilesSize);
 		u8 *binRawFileDescs = PushZeroArray(tempArena, u8, rawFilesSize);
@@ -2005,6 +2058,32 @@ void BuildAssets(const AssetDescriptors &descriptors, const char *filepath, Aren
 			DataPackStruct(stringPool, textureType, binImageDescs + i * imageStride, &d);
 
 			fwrite(pixels, payloadSize, 1, file);
+		}
+
+		// Fonts
+		for (u32 i = 0; i < fontCount; ++i)
+		{
+			const Font &desc = descriptors.fontDescs[i];
+
+			const FilePath path = MakePath(desc.flags & AssetFlag_Builtin ? ProjectDir : AssetDir, desc.filename);
+
+			Font d = desc;
+
+			Arena scratch = MakeSubArena(tempArena, "Scratch - BuildAssets");
+			DataChunk *fileChunk = PushFile(scratch, path.str);
+			if ( fileChunk )
+			{
+				const u64 payloadSize = fileChunk->size;
+				d.location.offset = PostIncrement(&offset, payloadSize);
+				d.location.size   = U64ToU32(payloadSize);
+				fwrite(fileChunk->bytes, payloadSize, 1, file);
+			}
+			else
+			{
+				LOG(Error, "Could not read font file %s, it is packed empty.\n", path.str);
+			}
+
+			DataPackStruct(stringPool, fontType, binFontDescs + i * fontStride, &d);
 		}
 
 		// AudioClips
@@ -2171,6 +2250,7 @@ void BuildAssets(const AssetDescriptors &descriptors, const char *filepath, Aren
 		fwrite(binSceneDesc,      sceneSize,                    1,              file);
 		fwrite(binShaderDescs,    sizeof(binShaderDescs[0]),    shaderCount,    file);
 		fwrite(binImageDescs,     imagesSize,                   1,              file);
+		fwrite(binFontDescs,      fontsSize,                    1,              file);
 		fwrite(binAudioClipDescs, audioClipsSize,               1,              file);
 		fwrite(binMusicFileDescs, musicFilesSize,               1,              file);
 		fwrite(binRawFileDescs,   rawFilesSize,                 1,              file);
@@ -2190,6 +2270,8 @@ void BuildAssets(const AssetDescriptors &descriptors, const char *filepath, Aren
 			.shaderCount      = shaderCount,
 			.imagesOffset     = imagesOffset,
 			.imageCount       = imageCount,
+			.fontsOffset      = fontsOffset,
+			.fontCount        = fontCount,
 			.audioClipsOffset = audioClipsOffset,
 			.audioClipCount   = audioClipCount,
 			.musicFilesOffset = musicFilesOffset,
@@ -2304,6 +2386,14 @@ BinAssets OpenAssets(Arena &dataArena, const char *filepath)
 	for (u32 i = 0; i < assets.header.imageCount; ++i)
 	{
 		assets.images[i].flags = AssetFlag_Bin;
+	}
+
+	// Fonts
+	assets.fonts = (Font*)DataReadPackedArray(
+		dataArena, file, stringPool, *ReflexGetStruct(ReflexID_Font), assets.header.fontsOffset, assets.header.fontCount);
+	for (u32 i = 0; i < assets.header.fontCount; ++i)
+	{
+		assets.fonts[i].flags = AssetFlag_Bin;
 	}
 
 	// AudioClips
@@ -2459,6 +2549,17 @@ static AssetDescriptors GetAssetDescriptors(Engine &engine, Arena &arena)
 		}
 	}
 
+	static Font fontDescs[MAX_FONTS];
+	u32 fontCount = 0;
+	for (u16 i = 0; i < engine.gfx.fontCount; ++i) {
+		const Font &font = engine.gfx.fonts[i];
+		if ( !font.id ) { continue; }
+		fontDescs[fontCount] = font;
+		if ( !( fontDescs[fontCount].flags & AssetFlag_Ghost ) ) {
+			fontCount++;
+		}
+	}
+
 	static Sprite spriteDescs[MAX_SPRITES];
 	u32 spriteCount = 0;
 	for (u16 i = 0; i < engine.scene.spriteCount; ++i) {
@@ -2589,6 +2690,8 @@ static AssetDescriptors GetAssetDescriptors(Engine &engine, Arena &arena)
 		.shaderDescCount = 0, //ARRAY_COUNT(shaderSourceDescs),
 		.textureDescs = textureDescs,
 		.textureDescCount = textureCount,
+		.fontDescs = fontDescs,
+		.fontDescCount = fontCount,
 		.spriteDescs = spriteDescs,
 		.spriteDescCount = spriteCount,
 		.materialDescs = materialDescs,
@@ -2651,6 +2754,12 @@ void LoadSceneFromTxt(Engine &engine, const char *filepath)
 		for (u32 i = 0; i < assetDescriptors.textureDescCount; ++i)
 		{
 			CreateTexture(engine.gfx, assetDescriptors.textureDescs[i]);
+		}
+
+		// Fonts
+		for (u32 i = 0; i < assetDescriptors.fontDescCount; ++i)
+		{
+			CreateFont(engine.gfx, assetDescriptors.fontDescs[i]);
 		}
 
 		// Materials
@@ -2734,6 +2843,7 @@ void SaveSceneToBin(Engine &engine, const char *filepath)
 	Scratch scratch(MB(16)); // holds the tile lists of all rooms
 	AssetDescriptors assetDescs = GetAssetDescriptors(engine, scratch.arena);
 	AddStringsRawFiles(assetDescs, scratch.arena);
+	AddDefaultFont(assetDescs, scratch.arena);
 	BuildAssets(assetDescs, filepath, scratch.arena);
 }
 #endif // USE_DATA_BUILD
@@ -2760,6 +2870,12 @@ void LoadSceneFromBin(Engine &engine, const char *filepath)
 		for (u32 i = 0; i < engine.assets.header.imageCount; ++i)
 		{
 			CreateTexture(engine.gfx, engine.assets.images[i]);
+		}
+
+		// Fonts
+		for (u32 i = 0; i < engine.assets.header.fontCount; ++i)
+		{
+			CreateFont(engine.gfx, engine.assets.fonts[i]);
 		}
 
 		// Materials
@@ -2832,6 +2948,7 @@ void BuildAssetsFromTxt(Engine &engine, const char *inTxtFilepath, const char *o
 	Arena scratch = MakeSubArena(DataArena, "Scratch - BuildAssetsFromTxt");
 	AssetDescriptors assetDescriptors = ParseDescriptors(inTxtFilepath, scratch);
 	AddStringsRawFiles(assetDescriptors, scratch);
+	AddDefaultFont(assetDescriptors, scratch);
 	BuildAssets(assetDescriptors, outBinFilepath, scratch);
 }
 #endif // USE_DATA_BUILD

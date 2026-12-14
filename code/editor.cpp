@@ -535,6 +535,13 @@ static void EditorSelectTexture(ID textureId)
 	editor.inspector.nextSelected.type = EditorSelectedType_Texture;
 }
 
+static void EditorSelectFont(ID fontId)
+{
+	Editor &editor = GetEditor();
+	editor.inspector.nextSelected.id = fontId;
+	editor.inspector.nextSelected.type = EditorSelectedType_Font;
+}
+
 static void EditorSelectAudioClip(ID clipId)
 {
 	Editor &editor = GetEditor();
@@ -732,6 +739,10 @@ static void EditorRemoveSelection()
 		case EditorSelectedType_Texture:
 			RemoveTexture(engine.gfx, assetId);
 			EditorRepointSpritesToDefaultTexture(engine, assetId);
+			break;
+
+		case EditorSelectedType_Font:
+			RemoveFont(engine.gfx, assetId);
 			break;
 
 		case EditorSelectedType_Audio:
@@ -1144,6 +1155,24 @@ static void EditorUpdateUI_Outliner()
 			EditorAssetContextMenu("TextureContext", EditorSelectedType_Texture, textureId);
 		}
 		UI_EndLayout(ui);
+	}
+
+	if ( UI_Section(ui, "Fonts") )
+	{
+		for (u32 i = 0; i < gfx.fontCount; ++i)
+		{
+			const Font &font = gfx.fonts[i];
+
+			if ( font.flags & AssetFlag_Builtin ) { continue; }
+
+			if ( UI_Button(ui, font.name) ) {
+				EditorSelectFont(font.id);
+			}
+
+			EditorIDDragSource(font.id, editor.iconAsset);
+
+			EditorAssetContextMenu("FontContext", EditorSelectedType_Font, font.id);
+		}
 	}
 
 	if ( UI_Section(ui, "AudioClips") )
@@ -1930,6 +1959,67 @@ static void EditorUpdateUI_Inspector()
 					editor.showSpriteSheet = true;
 				}
 				UI_EndLayout(ui);
+			}
+		}
+		else if (inspector.selected.type == EditorSelectedType_Font)
+		{
+			if (inspector.selected.id)
+			{
+				Font &font = GetFont(inspector.selected.id);
+
+				if ( font.flags & AssetFlag_Builtin )
+				{
+					// Rebuilt from DefaultFontDesc on every start and never saved, so edits would not last
+					UI_Text(ui, "Name", "%s (builtin)", font.name);
+					UI_Text(ui, "File", "%s", font.filename);
+					UI_Text(ui, "Em size", "%.1f", font.emSize);
+					UI_Text(ui, "Crisp", "%s", font.crisp ? "yes" : "no");
+				}
+				else
+				{
+					static char name[64];
+					StrCopy(name, font.name);
+					UI_InputText(ui, "Name", name, ARRAY_COUNT(name));
+					font.name = InternString(name);
+
+					UI_Text(ui, "File", "%s", font.filename ? font.filename : "");
+
+					bool changed = false;
+
+					f32 emSize = font.emSize;
+					if ( UI_InputFloat(ui, "Em size", &emSize, 1.0f) ) {
+						font.emSize = Max(emSize, 1.0f);
+						changed = true;
+					}
+
+					bool crisp = font.crisp != 0;
+					if ( UI_Checkbox(ui, "Crisp", &crisp) ) {
+						font.crisp = crisp ? 1 : 0;
+						changed = true;
+					}
+
+					static const char *charsetNames[] = { "Ascii", "Latin-1" };
+					u32 charset = font.charset;
+					UI_Combo(ui, "Charset", charsetNames, ARRAY_COUNT(charsetNames), &charset);
+					if ( charset != font.charset ) {
+						font.charset = (u8)charset;
+						changed = true;
+					}
+
+					if ( changed ) {
+						engine.gfx.shouldBakeFontAtlas = true;
+					}
+				}
+
+				UI_Text(ui, "Glyphs", "%u", font.face.glyphCount);
+				if ( font.face.glyphCount == 0 ) {
+					UI_Text(ui, "", "Not baked: the scene has fonts of its own, or its file could not be read");
+				}
+
+				UI_SeparatorLabel(ui, "Atlas (shared by every font)");
+				const FontAtlas &atlas = engine.gfx.fontAtlas;
+				const Image atlasImage = atlas.image ? atlas.image : engine.gfx.grayImage;
+				UI_Image(ui, atlasImage, float2{(f32)atlas.size.x, (f32)atlas.size.y}, UIWidgetFlag_Expand | UIWidgetFlag_Centered);
 			}
 		}
 		else if (inspector.selected.type == EditorSelectedType_Audio)

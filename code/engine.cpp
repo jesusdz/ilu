@@ -330,6 +330,7 @@ ENGINE_API void EngineFrame(Host &host)
 	{
 		PROFILE_BLOCK(Update);
 
+		GameBeginFrame(engine.game);
 		GameApplyStop(engine);
 		SceneApplyChanges(engine);
 		GraphicsApplyChanges(engine, host);
@@ -363,6 +364,7 @@ ENGINE_API void EngineFrame(Host &host)
 		CompactPrefabs(engine.scene);
 		CompactMaterials(engine.gfx);
 		CompactTextures(engine.gfx);
+		CompactFonts(engine.gfx);
 
 		PrepareScene(engine);
 	}

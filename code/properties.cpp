@@ -90,6 +90,7 @@ static const char *EditorObjectName(ID id)
 	{
 		case ReflexID_Entity:         return GetEntity(id).name;
 		case ReflexID_Texture:        return GetTexture(id).name;
+		case ReflexID_Font:           return GetFont(id).name;
 		case ReflexID_Material:       return GetMaterial(id).name;
 		case ReflexID_Sprite:         return GetSprite(id).name;
 		case ReflexID_ParticleEffect: return GetParticleEffect(id).name;

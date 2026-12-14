@@ -442,6 +442,27 @@ Image CreateImageFromPixels(Graphics &gfx, const ImagePixels &img, const char *n
 	return imageHandle;
 }
 
+void UpdateImageFromPixels(Graphics &gfx, Image image, const ImagePixels &img)
+{
+	const uint2 imageSize = GetImageSize(gpu, image);
+	ASSERT( imageSize.x == (u32)img.width && imageSize.y == (u32)img.height );
+
+	const u32 size = img.width * img.height * img.channelCount;
+	const u32 alignment = img.channelCount == 1 ? 1 : 4;
+
+	CommandList commandList = BeginUploadCommandList(gfx);
+
+	StagedData staged = StageData(gfx, img.pixels, size, alignment);
+
+	TransitionImageLayout(commandList, image, ImageStateShaderInput, ImageStateTransferDst, 0, 1);
+
+	CopyBufferToImage(commandList, staged.buffer, staged.offset, image);
+
+	TransitionImageLayout(commandList, image, ImageStateTransferDst, ImageStateShaderInput, 0, 1);
+
+	EndUploadCommandList(gfx, commandList);
+}
+
 ////////////////////////////////////////////////////////////////////////
 // Texture management
 
@@ -663,6 +684,180 @@ void RecreateModifiedTextures(Engine &engine)
 		RecreateTextureIfModifed(gfx, gfx.textures[i]);
 	}
 }
+
+
+////////////////////////////////////////////////////////////////////////
+// Font management
+
+static u32 FontCharsetCodepoints(FontCharset charset, u32 *codepoints)
+{
+	u32 count = 0;
+	for (u32 c = 0x20; c <= 0x7e; ++c) { codepoints[count++] = c; } // Ascii
+	if ( charset == FontCharset_Latin1 ) {
+		for (u32 c = 0xa1; c <= 0xff; ++c) { codepoints[count++] = c; } // Latin1
+	}
+	return count;
+}
+
+static void BakeFontAtlas(Graphics &gfx)
+{
+	ResetArena(gfx.fontArena);
+	gfx.defaultFont = NullID;
+
+	Scratch scratch;
+
+	const Image image = gfx.fontAtlas.image;
+
+	FontAtlasBuilder builder;
+	if ( FontAtlasBegin(builder, gfx.fontAtlas, scratch.arena, FONT_ATLAS_SIZE) )
+	{
+		bool skipBuiltinFont = false;
+		for (u32 i = 0; i < gfx.fontCount; ++i)
+		{
+			if ( gfx.fonts[i].id && (gfx.fonts[i].flags & AssetFlag_Builtin) == 0 )
+			{
+				skipBuiltinFont = true;
+				break;
+			}
+		}
+
+		for (u32 i = 0; i < gfx.fontCount; ++i)
+		{
+			Font &font = gfx.fonts[i];
+			font.face = {};
+
+			if ( (font.flags & AssetFlag_Builtin) && skipBuiltinFont )
+			{
+				continue;
+			}
+
+			if ( font.id )
+			{
+				const byte *ttfData = nullptr;
+				if ( font.flags & AssetFlag_Builtin ) {
+					const FilePath fontPath = MakePath(ProjectDir, font.filename);
+					const DataChunk *chunk = PushFile(scratch.arena, fontPath.str);
+					ttfData = chunk ? chunk->bytes : nullptr;
+				} else if ( IsAssetFromBin(font.flags) ) {
+					ttfData = font.location.size > 0 ? PushDataFromFile(scratch.arena, gfx.assetsFile, font.location.offset, font.location.size) : nullptr;
+				} else {
+					const FilePath fontPath = MakePath(AssetDir, font.filename);
+					const DataChunk *chunk = PushFile(scratch.arena, fontPath.str);
+					ttfData = chunk ? chunk->bytes : nullptr;
+				}
+
+				if ( ttfData )
+				{
+					u32 codepoints[256];
+					const FontDesc fontDesc = {
+						.ttfData = ttfData,
+						.emSize = font.emSize,
+						.codepoints = codepoints,
+						.codepointCount = FontCharsetCodepoints((FontCharset)font.charset, codepoints),
+						.crisp = font.crisp != 0,
+					};
+					FontAtlasAddFont(builder, gfx.fontArena, fontDesc, font.face);
+
+					if ( !gfx.defaultFont ) {
+						gfx.defaultFont = font.id;
+					}
+				}
+				else
+				{
+					LOG(Warning, "Could not read font <%s>, its text will not draw.\n", font.name);
+				}
+			}
+		}
+
+		const ImagePixels atlasPixels = FontAtlasEnd(builder);
+		if ( image )
+		{
+			WaitDeviceIdle(gpu);
+			UpdateImageFromPixels(gfx, image, atlasPixels);
+			gfx.fontAtlas.image = image;
+		}
+		else
+		{
+			gfx.fontAtlas.image = CreateImageFromPixels(gfx, atlasPixels, "font_atlas", false);
+		}
+	}
+}
+
+Font &GetFont(ID id)
+{
+	if ( id ) {
+		Font &font = *((Font*)GetObject(id));
+		return font;
+	} else {
+		static Font defaultFont = {};
+		return defaultFont;
+	}
+}
+
+Font DefaultFontDesc()
+{
+	const Font desc = {
+		.id = { BuiltinID_DefaultFont },
+		.name = InternString("font_default"),
+		.filename = InternString(DEFAULT_FONT_FILENAME),
+		.emSize = 16,
+		.crisp = 1,
+		.charset = FontCharset_Latin1,
+		.flags = AssetFlag_Ghost | AssetFlag_Builtin,
+	};
+	return desc;
+}
+
+static Font *PushFont(Graphics &gfx, const Font &desc)
+{
+	if ( gfx.fontCount == MAX_FONTS )
+	{
+		LOG(Warning, "Could not create font, the  font array is full.\n");
+		return nullptr;
+	}
+
+	Font &font = gfx.fonts[gfx.fontCount++];
+	font = desc;
+
+	BindID(&font.id, &font, ReflexID_Font);
+
+	return &font;
+}
+
+ID CreateFont(Graphics &gfx, const Font &desc)
+{
+	Font *font = PushFont(gfx, desc);
+	if ( !font ) {
+		return NullID;
+	}
+
+	font->face = {};
+	gfx.shouldBakeFontAtlas = true;
+
+	return font->id;
+}
+
+void RemoveFont(Graphics &gfx, ID id)
+{
+	if ( IsBuiltin(id) )
+	{
+		LOG(Warning, "Ignoring an attempt to remove builtin font <%s>.\n", GetFont(id).name);
+		return;
+	}
+
+	if (id)
+	{
+		GetFont(id).id = {};
+		Invalidate(id);
+		gfx.shouldBakeFontAtlas = true;
+	}
+}
+
+void CompactFonts(Graphics &gfx)
+{
+	COMPACT_ARRAY_BY_ID(Font, gfx.fonts, gfx.fontCount, id, nullptr, nullptr, nullptr);
+}
+
 
 
 ////////////////////////////////////////////////////////////////////////
@@ -1845,6 +2040,12 @@ void GraphicsApplyChanges(Engine &engine, const Host &host)
 			CreateRenderTargets(gfx);
 		}
 	}
+
+	if ( gfx.shouldBakeFontAtlas )
+	{
+		BakeFontAtlas(gfx);
+		gfx.shouldBakeFontAtlas = false;
+	}
 }
 
 void ResetDynamicBindGroups( Graphics &gfx )
@@ -2020,6 +2221,7 @@ bool InitializeGraphics(Engine &engine, Arena &globalArena)
 		gfx.guiVertices[i] = (GuiVertex*)GetBufferPtr(gpu, gfx.guiVertexBuffer[i]);
 	}
 	gfx.guiVerticesCPU = PushArray(globalArena, GuiVertex, MAX_GUI_VERTICES);
+	gfx.fontArena = PushSubArena(globalArena, KB(128), "Font glyphs");
 
 	for (u32 i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i)
 	{
@@ -2341,50 +2543,15 @@ bool InitializeGraphics(Engine &engine, Arena &globalArena)
 		ReadImagePixels(scratch.arena, filepath.str, icons[i].image);
 	}
 #endif
-	const ImagePixels fontAtlas = UI_Initialize(engine.ui, gpu, globalArena, scratch.arena, icons, iconCount);
-	if ( fontAtlas.pixels )
+	const ImagePixels uiFontAtlas = UI_Initialize(engine.ui, gpu, globalArena, scratch.arena, icons, iconCount);
+	if ( uiFontAtlas.pixels )
 	{
-		Image atlasImage = CreateImageFromPixels(gfx, fontAtlas, "texture_font", false);
+		Image atlasImage = CreateImageFromPixels(gfx, uiFontAtlas, "texture_font", false);
 		UI_SetFontAtlas(engine.ui, atlasImage);
 	}
 #endif
 
-	{
-		ResetArena(scratch.arena);
-		const FilePath fontPath = MakePath(AssetDir, "m5x7.ttf");
-		const DataChunk *chunk = PushFile(scratch.arena, fontPath.str);
-		if ( chunk )
-		{
-			FontAtlasBuilder builder;
-			if ( FontAtlasBegin(builder, gfx.guiAtlas, scratch.arena, uint2{128, 128}) )
-			{
-				u32 codepoints[256] = {};
-				u32 codepointCount = 0;
-
-				// Latin-1 ranges
-				for (u32 c = 0x20; c <= 0x7e; ++c) { codepoints[codepointCount++] = c; }
-				for (u32 c = 0xa1; c <= 0xff; ++c) { codepoints[codepointCount++] = c; }
-
-				const FontDesc fontDesc = {
-					.ttfData = chunk->bytes,
-					.emSize = 16,
-					.codepoints = codepoints,
-					.codepointCount = codepointCount,
-					.crisp = true,
-				};
-				FontAtlasAddFont(builder, globalArena, fontDesc, gfx.guiFont);
-
-				const ImagePixels atlasPixels = FontAtlasEnd(builder);
-				if ( atlasPixels.pixels ) {
-					gfx.guiAtlas.image = CreateImageFromPixels(gfx, atlasPixels, "gui_font", false);
-				}
-			}
-		}
-		else
-		{
-			LOG(Warning, "Could not open the gui font %s\n", fontPath.str);
-		}
-	}
+	CreateFont(gfx, DefaultFontDesc());
 
 	gfx.camera = {
 		.projectionType = ProjectionOrthographic,
