@@ -537,6 +537,11 @@ ILU_VK_EXPAND_API_PRE_INSTANCE(ILU_VK_EXPAND_PFN)
 ILU_VK_EXPAND_API_INSTANCE(ILU_VK_EXPAND_PFN)
 ILU_VK_EXPAND_API_VK10_DEVICE(ILU_VK_EXPAND_PFN)
 
+
+// Check loaded functions
+#define ILU_VK_EXPAND_IS_LOADED(function_name) && function_name != nullptr
+#define ILU_VK_API_LOADED(EXPAND_API) (true EXPAND_API(ILU_VK_EXPAND_IS_LOADED))
+
 static bool VulkanLoadInitFunctions()
 {
 	const char *libraryFilenames[] = {
@@ -1964,6 +1969,12 @@ bool InitializeGraphicsDriver(GraphicsDevice &device, Arena scratch)
 	VulkanLoadInstanceFunctions(device.instance);
 
 #if DEVELOPMENT_BUILD
+	if ( device.support.debugUtils && !ILU_VK_API_LOADED(ILU_VK_EXPAND_API_DEBUG_UTILS) )
+	{
+		LOG(Warning, "- %s functions not found, disabling it\n", VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+		device.support.debugUtils = false;
+	}
+
 	if ( device.support.debugUtils )
 	{
 		VK_CALL( vkCreateDebugUtilsMessengerEXT( device.instance, &debugUtilsCreateInfo, VULKAN_ALLOCATORS, &device.debugUtilsMessenger ) );
