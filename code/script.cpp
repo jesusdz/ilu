@@ -36,7 +36,7 @@ static constexpr ScriptHookInfo sScriptHooks[] = {
 	{ "OnRoomEnter",    ScriptHookScope_ActiveOnly },
 	{ "Simulate",       ScriptHookScope_ActiveAndSleepyThrottled },
 	{ "Follow",         ScriptHookScope_ActiveAndSleepyThrottled },
-	{ "DrawFrame",      ScriptHookScope_ActiveOnly },
+	{ "DrawGui",        ScriptHookScope_ActiveOnly },
 	{ "Stop",           ScriptHookScope_AllEntities },
 	{ "OnTriggerEnter", ScriptHookScope_ActiveOnly },
 	{ "OnTriggerExit",  ScriptHookScope_ActiveOnly },

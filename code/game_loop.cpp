@@ -154,39 +154,39 @@ static void InputConsume(InputAccumulator &input)
 	}
 }
 
-static void GameSetInput(Game &game, const InputAccumulator &input, const Window &window, const Graphics &gfx, bool touchesEnabled)
+static void GameSetInput(GameInput &out, const InputAccumulator &input, const Window &window, const Graphics &gfx, bool touchesEnabled, bool virtualControls)
 {
-	game.input = {};
-	game.input.touchesEnabled = touchesEnabled;
+	out = {};
+	out.touchesEnabled = touchesEnabled;
 
 	// Keyboard
 	const Keyboard &keyboard = input.keyboard;
-	game.input.move.x += KeyPressed(keyboard, K_D) ? 1.0f : 0.0f;
-	game.input.move.x -= KeyPressed(keyboard, K_A) ? 1.0f : 0.0f;
-	game.input.move.y += KeyPressed(keyboard, K_W) ? 1.0f : 0.0f;
-	game.input.move.y -= KeyPressed(keyboard, K_S) ? 1.0f : 0.0f;
-	game.input.jump.press = KeyPress(keyboard, K_SPACE);
-	game.input.jump.pressed = KeyPressed(keyboard, K_SPACE);
-	game.input.jump.release = KeyRelease(keyboard, K_SPACE);
-	game.input.action.press = KeyPress(keyboard, K_RETURN);
-	game.input.action.pressed = KeyPressed(keyboard, K_RETURN);
-	game.input.action.release = KeyRelease(keyboard, K_RETURN);
-	game.input.menu.press = KeyPress(keyboard, K_ESCAPE) || KeyPress(keyboard, K_P);
-	game.input.menu.pressed = KeyPressed(keyboard, K_ESCAPE) || KeyPressed(keyboard, K_P);
-	game.input.menu.release = KeyRelease(keyboard, K_ESCAPE) || KeyRelease(keyboard, K_P);
+	out.move.x += KeyPressed(keyboard, K_D) ? 1.0f : 0.0f;
+	out.move.x -= KeyPressed(keyboard, K_A) ? 1.0f : 0.0f;
+	out.move.y += KeyPressed(keyboard, K_W) ? 1.0f : 0.0f;
+	out.move.y -= KeyPressed(keyboard, K_S) ? 1.0f : 0.0f;
+	out.jump.press = KeyPress(keyboard, K_SPACE);
+	out.jump.pressed = KeyPressed(keyboard, K_SPACE);
+	out.jump.release = KeyRelease(keyboard, K_SPACE);
+	out.action.press = KeyPress(keyboard, K_RETURN);
+	out.action.pressed = KeyPressed(keyboard, K_RETURN);
+	out.action.release = KeyRelease(keyboard, K_RETURN);
+	out.menu.press = KeyPress(keyboard, K_ESCAPE) || KeyPress(keyboard, K_P);
+	out.menu.pressed = KeyPressed(keyboard, K_ESCAPE) || KeyPressed(keyboard, K_P);
+	out.menu.release = KeyRelease(keyboard, K_ESCAPE) || KeyRelease(keyboard, K_P);
 
 	// Gamepad
 	const Gamepad &gamepad = input.gamepad;
-	game.input.move += gamepad.leftAxis;
-	game.input.jump.press |= ButtonPress(gamepad.a);
-	game.input.jump.pressed |= ButtonPressed(gamepad.a);
-	game.input.jump.release |= ButtonRelease(gamepad.a);
-	game.input.action.press |= ButtonPress(gamepad.x);
-	game.input.action.pressed |= ButtonPressed(gamepad.x);
-	game.input.action.release |= ButtonRelease(gamepad.x);
-	game.input.menu.press |= ButtonPress(gamepad.start);
-	game.input.menu.pressed |= ButtonPressed(gamepad.start);
-	game.input.menu.release |= ButtonRelease(gamepad.start);
+	out.move += gamepad.leftAxis;
+	out.jump.press |= ButtonPress(gamepad.a);
+	out.jump.pressed |= ButtonPressed(gamepad.a);
+	out.jump.release |= ButtonRelease(gamepad.a);
+	out.action.press |= ButtonPress(gamepad.x);
+	out.action.pressed |= ButtonPressed(gamepad.x);
+	out.action.release |= ButtonRelease(gamepad.x);
+	out.menu.press |= ButtonPress(gamepad.start);
+	out.menu.pressed |= ButtonPressed(gamepad.start);
+	out.menu.release |= ButtonRelease(gamepad.start);
 
 	// Touch
 	const f32 stickRadius = 0.1f * window.height;
@@ -198,31 +198,34 @@ static void GameSetInput(Game &game, const InputAccumulator &input, const Window
 
 		const bool down = touch.state == TOUCH_STATE_PRESS || touch.state == TOUCH_STATE_PRESSED;
 
-		GameTouch &gameTouch = game.input.touches[i];
+		GameTouch &gameTouch = out.touches[i];
 		gameTouch.pos = WindowToGuiPosition(gfx, window, float2{ touch.x, touch.y });
 		gameTouch.startPos = WindowToGuiPosition(gfx, window, float2{ touch.x0, touch.y0 });
 		gameTouch.button.press = touch.state == TOUCH_STATE_PRESS;
 		gameTouch.button.pressed = down;
 		gameTouch.button.release = touch.state == TOUCH_STATE_RELEASE;
 
-		if (touch.x0 <= 0.5f * window.width)
+		if ( virtualControls )
 		{
-			if (down)
+			if (touch.x0 <= 0.5f * window.width)
 			{
-				const float2 stick = float2{ touch.x - touch.x0, touch.y0 - touch.y } / stickRadius;
-				const f32 length = Length(stick);
-				if (length > stickDeadZone) {
-					const f32 magnitude = Min((length - stickDeadZone) / (1.0f - stickDeadZone), 1.0f);
-					game.input.move += (magnitude / length) * stick;
+				if (down)
+				{
+					const float2 stick = float2{ touch.x - touch.x0, touch.y0 - touch.y } / stickRadius;
+					const f32 length = Length(stick);
+					if (length > stickDeadZone) {
+						const f32 magnitude = Min((length - stickDeadZone) / (1.0f - stickDeadZone), 1.0f);
+						out.move += (magnitude / length) * stick;
+					}
 				}
 			}
-		}
-		else
-		{
-			InputButton &button = touch.y0 < 0.5f * window.height ? game.input.action : game.input.jump;
-			button.press |= touch.state == TOUCH_STATE_PRESS;
-			button.pressed |= down;
-			button.release |= touch.state == TOUCH_STATE_RELEASE;
+			else
+			{
+				InputButton &button = touch.y0 < 0.5f * window.height ? out.action : out.jump;
+				button.press |= touch.state == TOUCH_STATE_PRESS;
+				button.pressed |= down;
+				button.release |= touch.state == TOUCH_STATE_RELEASE;
+			}
 		}
 	}
 }
@@ -453,6 +456,15 @@ void GameApplyStop(Engine &engine)
 	}
 }
 
+static bool TouchesEnabled(const Engine &engine)
+{
+#if PLATFORM_ANDROID
+	return true;
+#else
+	return engine.settings.emulateTouches;
+#endif
+}
+
 void GameApplyStart(Engine &engine)
 {
 	Game &game = engine.game;
@@ -461,6 +473,13 @@ void GameApplyStart(Engine &engine)
 	if (game.runState == GameStateStarting)
 	{
 		game.accumulatedInput = {};
+		game.input = {};
+		game.input.touchesEnabled = TouchesEnabled(engine);
+		game.guiInput = {};
+		game.guiActiveId = 0;
+		game.guiTouchMode = TouchesEnabled(engine);
+		game.guiConsumedInput = false;
+		game.deltaSeconds = SIMULATE_SECONDS;
 		game.accumulatedSeconds = SIMULATE_SECONDS;
 		game.stepCount = 0;
 
@@ -475,9 +494,13 @@ void GameApplyStart(Engine &engine)
 		ResetTriggers(engine.scene);
 		ResetRopes(engine.scene);
 		RunScriptHooks(engine, ScriptHook_Register);
-		RunScriptHooks(engine, ScriptHook_Start);
-		SnapshotPositions(engine);
+
 		game.runState = GameStateRunning;
+
+		RunScriptHooks(engine, ScriptHook_Start);
+		ApplyRoomRequest(engine);
+		RunScriptHooks(engine, ScriptHook_Commit);
+		SnapshotPositions(engine);
 	}
 }
 
@@ -501,23 +524,49 @@ void GameLoop(Engine &engine, const Host &host)
 
 		InputAccumulate(game.accumulatedInput, *host.gamepad, host.window->keyboard, touches);
 
-#if PLATFORM_ANDROID
-		const bool touchesEnabled = true;
-#else
-		const bool touchesEnabled = engine.settings.emulateTouches;
-#endif
+		const bool touchesEnabled = TouchesEnabled(engine);
+
+		// Gui
+		{
+			InputAccumulator frameInput = {};
+			frameInput.gamepad = *host.gamepad;
+			frameInput.keyboard = host.window->keyboard;
+			for (u32 i = 0; i < ARRAY_COUNT(touches); ++i) {
+				frameInput.touches[i] = touches[i];
+			}
+
+			GameSetInput(game.guiInput, frameInput, *host.window, engine.gfx, touchesEnabled, false);
+
+			for (u32 i = 0; i < ARRAY_COUNT(game.guiInput.touches); ++i) {
+				if ( game.guiInput.touches[i].button.press ) {
+					game.guiTouchMode = true;
+				}
+			}
+			if ( Length(game.guiInput.move) > 0.5f || game.guiInput.action.press || game.guiInput.jump.press || game.guiInput.menu.press ) {
+				game.guiTouchMode = false;
+			}
+
+			RunScriptHooks(engine, ScriptHook_DrawGui);
+
+			if ( game.guiConsumedInput ) {
+				InputConsume(game.accumulatedInput);
+				game.guiConsumedInput = false;
+			}
+		}
 
 		game.accumulatedSeconds += engine.time.deltaSeconds;
 
+		// Simulate loop
 		while (game.accumulatedSeconds >= SIMULATE_SECONDS)
 		{
-			game.deltaSeconds = SIMULATE_SECONDS;
-			GameSetInput(game, game.accumulatedInput, *host.window, engine.gfx, touchesEnabled);
-			SnapshotPositions(engine);
-
 			RunScriptHooks(engine, ScriptHook_Start);
 			ApplyRoomRequest(engine);
 			RunScriptHooks(engine, ScriptHook_Commit);
+
+			game.deltaSeconds = SIMULATE_SECONDS;
+			GameSetInput(game.input, game.accumulatedInput, *host.window, engine.gfx, touchesEnabled, true);
+			SnapshotPositions(engine);
+
 			SimulateRopes(engine.scene, SIMULATE_SECONDS);
 			RunScriptHooks(engine, ScriptHook_Simulate);
 			RunScriptHooks(engine, ScriptHook_Follow);
@@ -528,8 +577,6 @@ void GameLoop(Engine &engine, const Host &host)
 			game.accumulatedSeconds -= SIMULATE_SECONDS;
 			game.stepCount++;
 		}
-
-		RunScriptHooks(engine, ScriptHook_DrawFrame);
 	}
 	else
 	{

@@ -293,7 +293,7 @@ constexpr u32 SCRIPT_DATA_MEMORY = MB(1);
 constexpr u32 PROPERTY_POOL_MEMORY = MB(1);
 constexpr u32 DESC_POOL_MEMORY = MB(1);
 
-// Per step: Start -> RoomEnter -> Commit -> Simulate -> Follow -> triggers. Per frame: DrawFrame.
+// Per frame: DrawGui, then per step: Start -> RoomEnter -> Commit -> Simulate -> Follow -> triggers.
 enum ScriptHookType
 {
 	ScriptHook_Register,  // Before Start, and again after each engine load: binds the game's static pointers
@@ -302,7 +302,7 @@ enum ScriptHookType
 	ScriptHook_RoomEnter,
 	ScriptHook_Simulate,  // Updates the script's own entity, may request global changes
 	ScriptHook_Follow,    // Like Simulate, but sees where every entity ended up this step
-	ScriptHook_DrawFrame, // Presentation only, never gameplay state
+	ScriptHook_DrawGui,   // Per frame, before the steps: may make requests, never changes gameplay state directly
 	ScriptHook_Stop,
 	ScriptHook_TriggerEnter,
 	ScriptHook_TriggerExit,
@@ -1710,6 +1710,12 @@ struct Game
 
 	GuiBox guiBoxStack[GUI_BOX_STACK_SIZE];
 	u32 guiBoxStackDepth;
+
+	GameInput guiInput;
+	u32 guiActiveId;
+	u32 guiActiveTouch;
+	bool guiTouchMode;
+	bool guiConsumedInput;
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////

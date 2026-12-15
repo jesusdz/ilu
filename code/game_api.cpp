@@ -25,6 +25,12 @@ const GameInput &GetInput()
 }
 
 GAME_API
+const GameInput &GetGuiInput()
+{
+	return GetGame().guiInput;
+}
+
+GAME_API
 ID GetEntitySprite(ID entityId)
 {
 	return EntitySpriteId(GetEngine().scene, entityId);
@@ -448,6 +454,56 @@ void GuiText(const char *text, float2 pos, float2 pivot = Gui_TopLeft, float4 co
 	{
 		GuiScreenQuad(gfx.fontAtlas.image, quad.uvPos, quad.uvSize, quad.pos, quad.size, color, intensity);
 	}
+}
+
+struct GuiButtonState
+{
+	bool pressed;
+	bool clicked;
+};
+
+GAME_API
+GuiButtonState GuiButton(u32 id, float2 pos, float2 size, float2 pivot = Gui_TopLeft)
+{
+	Game &game = GetGame();
+	const float2 topLeft = GuiPosition(pos, size, pivot);
+	GuiButtonState state = {};
+
+	for (u32 i = 0; i < ARRAY_COUNT(game.guiInput.touches); ++i)
+	{
+		const GameTouch &touch = game.guiInput.touches[i];
+		const bool inside =
+			touch.pos.x >= topLeft.x && touch.pos.x < topLeft.x + size.x &&
+			touch.pos.y >= topLeft.y && touch.pos.y < topLeft.y + size.y;
+
+		if ( touch.button.press && inside ) {
+			game.guiActiveId = id;
+			game.guiActiveTouch = i;
+		}
+
+		if ( game.guiActiveId == id && game.guiActiveTouch == i )
+		{
+			state.pressed = touch.button.pressed && inside;
+			if ( touch.button.release ) {
+				state.clicked = inside;
+				game.guiActiveId = 0;
+			}
+		}
+	}
+
+	return state;
+}
+
+GAME_API
+bool GuiTouchMode()
+{
+	return GetGame().guiTouchMode;
+}
+
+GAME_API
+void GuiConsumeInput()
+{
+	GetGame().guiConsumedInput = true;
 }
 
 GAME_API

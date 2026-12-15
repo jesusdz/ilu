@@ -864,9 +864,6 @@ Entity MainMenuController = {
  .scale = 1.000000,
  .script = {
   .name = "MainMenu",
-  .properties = {
-   .debugSprite = 1038,
-  },
  },
  .sprite = {
   .spriteId = 0,
@@ -898,9 +895,6 @@ Entity PauseMenuController = {
  .scale = 1.000000,
  .script = {
   .name = "PauseMenu",
-  .properties = {
-   .cursorSprite = 1060,
-  },
  },
  .sprite = {
   .spriteId = 0,
