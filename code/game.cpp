@@ -974,29 +974,26 @@ void Simulate(MainMenu &menu)
 REFLEX()
 void DrawFrame(MainMenu &menu)
 {
-	const char *text = "ILU";
-	const f32 textWidth = GuiTextWidth(text);
-	const f32 itemX = 0.5f * (ART_WIDTH - textWidth);
-	const f32 itemY = 30.0f;
-	const float2 itemPos = float2{itemX, itemY};
+	GuiPushBox(Gui_TopCenter);
+
 	GuiPushFont(gGlobals.fontTitle);
-	GuiText(text, itemPos, {1, 1, 1, 1}, 3.0);
+	GuiText("ILU", float2{0.0f, 30.0f}, Gui_TopCenter, {1, 1, 1, 1}, 3.0);
 	GuiPopFont();
 
 	for (i32 i = 0; i < ARRAY_COUNT(MainMenuOptions); ++i)
 	{
-		const f32 intensity = menu.selectedItem == i ? 3.0f : 0.2f;
 		const char *text = Tr(MainMenuOptions[i]);
-		const f32 textWidth = GuiTextWidth(text);
-		const f32 itemX = 0.5f * (ART_WIDTH - textWidth);
-		const f32 itemY = 60.0f + 25.0f * i;
-		const float2 itemPos = float2{itemX, itemY};
-		GuiText(text, itemPos, {1, 1, 1, 1}, intensity);
+		const float2 itemPos = float2{0.0f, 60.0f + 25.0f * i};
+		const f32 intensity = menu.selectedItem == i ? 3.0f : 0.2f;
+		GuiText(text, itemPos, Gui_TopCenter, {1, 1, 1, 1}, intensity);
 
 		if ( menu.selectedItem == i ) {
-			GuiSprite(menu.debugSprite, itemPos - float2{24.0f, 0.0f});
+			const f32 textLeft = itemPos.x - 0.5f * GuiTextWidth(text);
+			GuiSprite(menu.debugSprite, float2{textLeft - 24.0f, itemPos.y});
 		}
 	}
+
+	GuiPopBox();
 }
 
 constexpr StringId PauseMenuOptions[] = {
@@ -1052,23 +1049,24 @@ void Simulate(PauseMenu &menu)
 REFLEX()
 void DrawFrame(PauseMenu &menu)
 {
+	GuiPushBox(Gui_TopCenter);
+
 	GuiPushFont(gGlobals.fontTitle);
-	const char *title = Tr(Str_Paused);
-	GuiText(title, float2{0.5f * (ART_WIDTH - GuiTextWidth(title)), 30.0f}, {1,1,1,1}, 3.0f);
+	GuiText(Tr(Str_Paused), float2{0.0f, 30.0f}, Gui_TopCenter, {1,1,1,1}, 3.0f);
 	GuiPopFont();
 
 	for (i32 i = 0; i < ARRAY_COUNT(PauseMenuOptions); ++i)
 	{
-		const f32 intensity = menu.selectedItem == i ? 3.0f : 0.2f;
 		const char *text = Tr(PauseMenuOptions[i]);
-		const f32 textWidth = GuiTextWidth(text);
-		const f32 itemX = 0.5f * (ART_WIDTH - textWidth);
-		const f32 itemY = 70.0f + 25.0f * i;
-		const float2 itemPos = float2{itemX, itemY};
-		GuiText(text, itemPos, {1, 1, 1, 1}, intensity);
+		const float2 itemPos = float2{0.0f, 70.0f + 25.0f * i};
+		const f32 intensity = menu.selectedItem == i ? 3.0f : 0.2f;
+		GuiText(text, itemPos, Gui_TopCenter, {1, 1, 1, 1}, intensity);
 
 		if ( menu.selectedItem == i ) {
-			GuiSprite(menu.cursorSprite, itemPos - float2{24.0f, 0.0f});
+			const f32 textLeft = itemPos.x - 0.5f * GuiTextWidth(text);
+			GuiSprite(menu.cursorSprite, float2{textLeft - 24.0f, itemPos.y});
 		}
 	}
+
+	GuiPopBox();
 }

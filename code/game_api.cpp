@@ -271,12 +271,86 @@ void ShowFog(bool show)
 
 
 ////////////////////////////////////////////////////////////////////////
-// Localization
+// Gui
+
+constexpr float2 Gui_TopLeft      = {0.0f, 0.0f};
+constexpr float2 Gui_TopCenter    = {0.5f, 0.0f};
+constexpr float2 Gui_TopRight     = {1.0f, 0.0f};
+constexpr float2 Gui_CenterLeft   = {0.0f, 0.5f};
+constexpr float2 Gui_Center       = {0.5f, 0.5f};
+constexpr float2 Gui_CenterRight  = {1.0f, 0.5f};
+constexpr float2 Gui_BottomLeft   = {0.0f, 1.0f};
+constexpr float2 Gui_BottomCenter = {0.5f, 1.0f};
+constexpr float2 Gui_BottomRight  = {1.0f, 1.0f};
+
+static float2 GuiTopLeftFromPivot(float2 pos, float2 size, float2 pivot)
+{
+	const float2 topLeft = { Round(pos.x - pivot.x * size.x), Round(pos.y - pivot.y * size.y) };
+	return topLeft;
+}
+
+static GuiBox GuiCurrentBox()
+{
+	const Game &game = GetGame();
+	GuiBox box = { {0, 0}, {(f32)ART_WIDTH, (f32)ART_HEIGHT}, Gui_TopLeft };
+	if ( game.guiBoxStackDepth > 0 ) {
+		box = game.guiBoxStack[game.guiBoxStackDepth - 1];
+	}
+	return box;
+}
+
+static float2 GuiBoxPos(float2 pos)
+{
+	const GuiBox box = GuiCurrentBox();
+	return box.pos + box.anchor * box.size + pos;
+}
+
+static float2 GuiPosition(float2 pos, float2 size, float2 pivot)
+{
+	return GuiTopLeftFromPivot(GuiBoxPos(pos), size, pivot);
+}
+
+static void GuiPushBoxRaw(const GuiBox &box)
+{
+	Game &game = GetGame();
+	if ( game.guiBoxStackDepth < GUI_BOX_STACK_SIZE ) {
+		game.guiBoxStack[game.guiBoxStackDepth++] = box;
+	} else {
+		LOG(Warning, "GuiPushBox: the box stack is full (%u), the push is ignored.\n", GUI_BOX_STACK_SIZE);
+	}
+}
 
 GAME_API
-void GuiRect(float2 pos, float2 size, float4 color, f32 intensity = 1.0f)
+void GuiPushBox(float2 anchor)
+{
+	GuiBox box = GuiCurrentBox();
+	box.anchor = anchor;
+	GuiPushBoxRaw(box);
+}
+
+GAME_API
+void GuiPushBox(float2 pos, float2 size, float2 pivot, float2 anchor)
+{
+	const float2 topLeft = GuiPosition(pos, size, pivot);
+	GuiPushBoxRaw(GuiBox{ topLeft, size, anchor });
+}
+
+GAME_API
+void GuiPopBox()
+{
+	Game &game = GetGame();
+	if ( game.guiBoxStackDepth > 0 ) {
+		game.guiBoxStackDepth--;
+	} else {
+		LOG(Warning, "GuiPopBox: the box stack is empty.\n");
+	}
+}
+
+GAME_API
+void GuiRect(float2 pos, float2 size, float2 pivot = Gui_TopLeft, float4 color = {1, 1, 1, 1}, f32 intensity = 1.0f)
 {
 	Graphics &gfx = GetEngine().gfx;
+	pos = GuiPosition(pos, size, pivot);
 
 	Image image = gfx.whiteImage;
 	float2 uvPos = {0.5f, 0.5f};
@@ -292,7 +366,7 @@ void GuiRect(float2 pos, float2 size, float4 color, f32 intensity = 1.0f)
 }
 
 GAME_API
-void GuiSprite(ID spriteId, float2 pos, u32 frame = 0, float4 color = {1, 1, 1, 1}, f32 intensity = 1.0f)
+void GuiSprite(ID spriteId, float2 pos, float2 pivot = Gui_TopLeft, u32 frame = 0, float4 color = {1, 1, 1, 1}, f32 intensity = 1.0f)
 {
 	if ( !Valid(spriteId) ) {
 		return;
@@ -310,6 +384,7 @@ void GuiSprite(ID spriteId, float2 pos, u32 frame = 0, float4 color = {1, 1, 1, 
 		(f32)sprite.pos.y / texture.size.y,
 	};
 	const float2 size = { (f32)sprite.size.x, (f32)sprite.size.y };
+	pos = GuiPosition(pos, size, pivot);
 	GuiScreenQuad(image, uvPos, uvSize, pos, size, color, intensity);
 }
 
@@ -359,11 +434,15 @@ void GuiPopFont()
 }
 
 GAME_API
-void GuiText(const char *text, float2 pos, float4 color = {1, 1, 1, 1}, f32 intensity = 1.0f)
+void GuiText(const char *text, float2 pos, float2 pivot = Gui_TopLeft, float4 color = {1, 1, 1, 1}, f32 intensity = 1.0f)
 {
 	Graphics &gfx = GetEngine().gfx;
+	const FontFace &face = GuiFontFace();
 
-	FontTextCursor cursor = FontTextBegin(GuiFontFace(), text, pos);
+	const float2 size = { FontTextWidth(face, text), FontTextHeight(face) };
+	pos = GuiPosition(pos, size, pivot);
+
+	FontTextCursor cursor = FontTextBegin(face, text, pos);
 	FontGlyphQuad quad;
 	while ( FontTextNext(cursor, quad) )
 	{

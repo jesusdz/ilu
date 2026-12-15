@@ -2727,6 +2727,7 @@ static void EditorUpdateUI_Settings()
 	if ( UI_Section(ui, "General") )
 	{
 		UI_Checkbox(ui, "Hot reload", &engine.settings.hotReload);
+		UI_Checkbox(ui, "Emulate touches with the mouse", &engine.settings.emulateTouches);
 	}
 	if ( UI_Section(ui, "UI Colors") )
 	{

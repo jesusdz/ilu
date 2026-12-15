@@ -8,7 +8,7 @@ which is compiled as Objective-C++ on macOS.
 |------|-------------|--------|
 | 1 | Build the command-line tools on macOS | Done |
 | 2 | POSIX fixes in `ilu_core.h` (`PLATFORM_POSIX`, dispatch semaphores, ...), DXC path (`dxc/macos`) | Done |
-| 3 | Stub `platform_macos.mm`: compiles, loads the engine dylib, `ilu --build-assets` runs headless | Done |
+| 3 | Stub `platform_macos.mm`: compiles, loads the engine dylib, `ilu build assets.txt` runs headless | Done |
 | 4 | Cocoa window: NSWindow + CAMetalLayer-backed view, `USE_UPDATE_THREAD 1`, Retina at 1:1 pixels | Done |
 | 5 | Vulkan via MoltenVK: `VK_EXT_metal_surface`, portability enumeration, `VK_KHR_portability_subset` | Done |
 | 5b | Full screen without the scaled-mode shrink (see below) | Done, switch path to verify |

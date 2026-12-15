@@ -80,6 +80,27 @@ static void InputAccumulate(InputAccumulator &input, const Gamepad &newGamepad, 
 	}
 }
 
+static Touch MouseAsTouch(const Mouse &mouse)
+{
+	const ButtonState button = mouse.buttons[MOUSE_BUTTON_LEFT];
+	const TouchState state =
+		button == BUTTON_STATE_PRESS   ? TOUCH_STATE_PRESS :
+		button == BUTTON_STATE_PRESSED ? TOUCH_STATE_PRESSED :
+		button == BUTTON_STATE_RELEASE ? TOUCH_STATE_RELEASE :
+		TOUCH_STATE_IDLE;
+
+	const Touch touch = {
+		.x0 = (f32)mouse.pos.x,
+		.y0 = (f32)mouse.pos.y,
+		.x = (f32)mouse.pos.x,
+		.y = (f32)mouse.pos.y,
+		.dx = (f32)mouse.delta.x,
+		.dy = (f32)mouse.delta.y,
+		.state = state,
+	};
+	return touch;
+}
+
 static void InputConsume(InputAccumulator &input)
 {
 	// Keyboard
@@ -133,9 +154,10 @@ static void InputConsume(InputAccumulator &input)
 	}
 }
 
-static void GameSetInput(Game &game, const InputAccumulator &input, const Window &window)
+static void GameSetInput(Game &game, const InputAccumulator &input, const Window &window, const Graphics &gfx, bool touchesEnabled)
 {
 	game.input = {};
+	game.input.touchesEnabled = touchesEnabled;
 
 	// Keyboard
 	const Keyboard &keyboard = input.keyboard;
@@ -175,6 +197,14 @@ static void GameSetInput(Game &game, const InputAccumulator &input, const Window
 		if (touch.state == TOUCH_STATE_IDLE) { continue; }
 
 		const bool down = touch.state == TOUCH_STATE_PRESS || touch.state == TOUCH_STATE_PRESSED;
+
+		GameTouch &gameTouch = game.input.touches[i];
+		gameTouch.pos = WindowToGuiPosition(gfx, window, float2{ touch.x, touch.y });
+		gameTouch.startPos = WindowToGuiPosition(gfx, window, float2{ touch.x0, touch.y0 });
+		gameTouch.button.press = touch.state == TOUCH_STATE_PRESS;
+		gameTouch.button.pressed = down;
+		gameTouch.button.release = touch.state == TOUCH_STATE_RELEASE;
+
 		if (touch.x0 <= 0.5f * window.width)
 		{
 			if (down)
@@ -399,6 +429,12 @@ void GameBeginFrame(Game &game)
 		LOG(Warning, "The gui font stack still had %u font(s) at the end of the frame (top: <%s>), missing GuiPopFont.\n", game.guiFontStackDepth, Valid(top) && GetIDType(top) == ReflexID_Font ? GetFont(top).name : "not a font");
 		game.guiFontStackDepth = 0;
 	}
+
+	if ( game.guiBoxStackDepth > 0 )
+	{
+		LOG(Warning, "The gui box stack still had %u box(es) at the end of the frame, missing GuiPopBox.\n", game.guiBoxStackDepth);
+		game.guiBoxStackDepth = 0;
+	}
 }
 
 void GameApplyStop(Engine &engine)
@@ -455,14 +491,28 @@ void GameLoop(Engine &engine, const Host &host)
 		// Also here just in case a DLL hot-reload happens
 		RunScriptHooks(engine, ScriptHook_Register);
 
-		InputAccumulate(game.accumulatedInput, *host.gamepad, host.window->keyboard, host.window->touches);
+		Touch touches[ARRAY_COUNT(host.window->touches)];
+		for (u32 i = 0; i < ARRAY_COUNT(touches); ++i) {
+			touches[i] = host.window->touches[i];
+		}
+		if ( engine.settings.emulateTouches ) {
+			touches[0] = MouseAsTouch(host.window->mouse);
+		}
+
+		InputAccumulate(game.accumulatedInput, *host.gamepad, host.window->keyboard, touches);
+
+#if PLATFORM_ANDROID
+		const bool touchesEnabled = true;
+#else
+		const bool touchesEnabled = engine.settings.emulateTouches;
+#endif
 
 		game.accumulatedSeconds += engine.time.deltaSeconds;
 
 		while (game.accumulatedSeconds >= SIMULATE_SECONDS)
 		{
 			game.deltaSeconds = SIMULATE_SECONDS;
-			GameSetInput(game, game.accumulatedInput, *host.window);
+			GameSetInput(game, game.accumulatedInput, *host.window, engine.gfx, touchesEnabled);
 			SnapshotPositions(engine);
 
 			RunScriptHooks(engine, ScriptHook_Start);

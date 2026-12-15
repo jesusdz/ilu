@@ -707,6 +707,27 @@ static rect GetSceneViewport(const RenderTargets &renderTargets, uint2 sceneSize
 	return { Max(pos, int2{0, 0}), size }; // Not negative when the scene is bigger than the display
 }
 
+// The swapchain may be pre-rotated and smaller than the window, so the viewport is found unrotated and scaled
+float2 WindowToGuiPosition(const Graphics &gfx, const Window &window, float2 windowPos)
+{
+	float2 guiPos = {};
+
+	const f32 preRotationDegrees = GetSwapchainPreRotation(gpu);
+	const bool isPortraitRotation = preRotationDegrees == 90.0f || preRotationDegrees == 270.0f;
+	const uint2 swapchainSize = GetSwapchainSize(gpu);
+	const uint2 displaySize = isPortraitRotation ? uint2{ swapchainSize.y, swapchainSize.x } : swapchainSize;
+	const rect viewport = GetSceneViewport(gfx.renderTargets, gfx.renderTargets.sceneSize, displaySize);
+
+	if ( window.width > 0 && window.height > 0 && viewport.size.x > 0 && viewport.size.y > 0 )
+	{
+		const float2 displayPos = windowPos * Float2(displaySize) / Float2(uint2{ window.width, window.height });
+		const float2 viewportPos = (displayPos - Float2(viewport.pos)) / Float2(viewport.size);
+		guiPos = viewportPos * Float2(uint2{ ART_WIDTH, ART_HEIGHT });
+	}
+
+	return guiPos;
+}
+
 void PrepareScene(Engine &engine)
 {
 	PROFILE_BLOCK(PrepareScene);

@@ -1610,12 +1610,22 @@ struct InputButton
 	u8 release : 1;
 };
 
+struct GameTouch
+{
+	float2 pos;      // In gui coordinates, the space Gui calls draw in
+	float2 startPos;
+	InputButton button;
+};
+
 struct GameInput
 {
 	float2 move;
 	InputButton jump;
 	InputButton action;
 	InputButton menu;
+
+	bool touchesEnabled; // Gui is driven by touches rather than by buttons and focus
+	GameTouch touches[ARRAY_COUNT(Window::touches)];
 };
 
 // Input edge latching
@@ -1640,6 +1650,7 @@ constexpr u32 SLEEPY_STEP_INTERVAL = 4;
 constexpr f32 MAX_FRAME_SECONDS = 0.25f; // avoid catch-up bursts after stalls (hot-reload, shader compiles...)
 constexpr u32 ROOM_STACK_SIZE = 8;
 constexpr u32 GUI_FONT_STACK_SIZE = 8;
+constexpr u32 GUI_BOX_STACK_SIZE = 8;
 
 enum SceneRequestType
 {
@@ -1656,6 +1667,13 @@ enum RoomRequestType
 	RoomRequest_Push,
 	RoomRequest_Pop,
 	RoomRequest_Reset,
+};
+
+struct GuiBox
+{
+	float2 pos;
+	float2 size;
+	float2 anchor;
 };
 
 struct Game
@@ -1689,6 +1707,9 @@ struct Game
 
 	ID guiFontStack[GUI_FONT_STACK_SIZE];
 	u32 guiFontStackDepth;
+
+	GuiBox guiBoxStack[GUI_BOX_STACK_SIZE];
+	u32 guiBoxStackDepth;
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1870,6 +1891,7 @@ struct FrameTime
 struct Settings
 {
 	bool hotReload;
+	bool emulateTouches; // The left mouse button acts as touch 0, to try touch gui on desktop
 };
 
 struct Engine
