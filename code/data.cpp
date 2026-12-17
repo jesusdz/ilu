@@ -14,35 +14,29 @@ static u32 U32FromChars(char a, char b, char c, char d)
 ////////////////////////////////////////////////////////////////////////
 // Shader compilation
 
-static FilePath GetShaderHlslFilePath(u32 index)
+static FilePath GetShaderHlslFilePath(const ShaderSourceDesc &desc)
 {
 	FilePath filepath;
-	const ShaderSourceDesc &desc = shaderSourceDescs[index];
 	SPrintf(filepath.str, "%s/code/shaders/%s", ProjectDir, desc.filename);
 	return filepath;
 }
 
-static FilePath GetShaderSpirvFilePath(u32 index)
+static FilePath GetShaderSpirvFilePath(const ShaderSourceDesc &desc)
 {
 	FilePath filepath;
-	const ShaderSourceDesc &desc = shaderSourceDescs[index];
 	SPrintf(filepath.str, "%s/shaders/%s.spv", DataDir, desc.name);
 	return filepath;
 }
 
-static FilePath GetShaderDisasmFilePath(u32 index)
+static FilePath GetShaderDisasmFilePath(const ShaderSourceDesc &desc)
 {
 	FilePath filepath;
-	const ShaderSourceDesc &desc = shaderSourceDescs[index];
 	SPrintf(filepath.str, "%s/shaders/%s.dis", DataDir, desc.name);
 	return filepath;
 }
 
-static void CompileShader(u32 index)
+static void CompileShader(const ShaderSourceDesc &desc)
 {
-	ASSERT(index < ARRAY_COUNT(shaderSourceDescs));
-	const ShaderSourceDesc &desc = shaderSourceDescs[index];
-
 #if PLATFORM_WINDOWS
 	constexpr const char *dxc = "dxc/windows/bin/x64/dxc.exe";
 #elif PLATFORM_LINUX
@@ -62,9 +56,9 @@ static void CompileShader(u32 index)
 	const char *entry = desc.entryPoint;
 	const char *defines = desc.defines ? desc.defines : "";
 
-	const FilePath filepathSpirv = GetShaderSpirvFilePath(index);
-	const FilePath filepathDisasm = GetShaderDisasmFilePath(index);
-	const FilePath filepathHlsl = GetShaderHlslFilePath(index);
+	const FilePath filepathSpirv = GetShaderSpirvFilePath(desc);
+	const FilePath filepathDisasm = GetShaderDisasmFilePath(desc);
+	const FilePath filepathHlsl = GetShaderHlslFilePath(desc);
 
 	char commandline[MAX_PATH_LENGTH];
 	SPrintf(commandline,
@@ -91,8 +85,9 @@ bool CompileModifiedShaders()
 
 	for (u32 i = 0; i < ARRAY_COUNT(shaderSourceDescs); ++i)
 	{
-		const FilePath filepathHlsl = GetShaderHlslFilePath(i);
-		const FilePath filepathSpirv = GetShaderSpirvFilePath(i);
+		const ShaderSourceDesc &desc = shaderSourceDescs[i];
+		const FilePath filepathHlsl = GetShaderHlslFilePath(desc);
+		const FilePath filepathSpirv = GetShaderSpirvFilePath(desc);
 
 		u64 timestampHlsl = 0;
 		u64 timestampSpirv = 0;
@@ -103,7 +98,7 @@ bool CompileModifiedShaders()
 		// In case of error recovering the timestamp, we compile just in case
 		if (someError || timestampHlsl > timestampSpirv)
 		{
-			CompileShader(i);
+			CompileShader(desc);
 			recompiled = true;
 		}
 	}
@@ -1999,24 +1994,27 @@ static void PackageBuildFromAssets(const AssetDescriptors &descriptors, const ch
 		{
 			const ShaderSourceDesc &desc = descriptors.shaderDescs[i];
 
-			char filepath[MAX_PATH_LENGTH];
-			SPrintf(filepath, "%s/shaders/%s.spv", DataDir, desc.name);
-
-			u64 payloadSize = 0;
-			GetFileSize(filepath, payloadSize);
-
 			BinShaderDesc &d = binShaderDescs[i];
+			d = {};
 			d.name       = DataInternString(stringPool, desc.name);
 			d.entryPoint = DataInternString(stringPool, desc.entryPoint);
 			d.type = desc.type;
-			d.location.offset = PostIncrement(&offset, payloadSize);
-			d.location.size = U64ToU32(payloadSize);
+
+			const FilePath filepath = GetShaderSpirvFilePath(desc);
 
 			Arena scratch = MakeSubArena(tempArena, "Scratch - PackageBuildFromAssets");
-			void *shaderPayload = PushSize(scratch, payloadSize);
-			ReadEntireFile(filepath, shaderPayload, payloadSize);
-
-			fwrite(shaderPayload, payloadSize, 1, file);
+			DataChunk *fileChunk = PushFile(scratch, filepath.str);
+			if ( fileChunk )
+			{
+				const u64 payloadSize = fileChunk->size;
+				d.location.offset = PostIncrement(&offset, payloadSize);
+				d.location.size   = U64ToU32(payloadSize);
+				fwrite(fileChunk->bytes, payloadSize, 1, file);
+			}
+			else
+			{
+				LOG(Error, "Could not read shader file %s, it is packed empty.\n", filepath.str);
+			}
 		}
 
 		// Images
@@ -2092,7 +2090,7 @@ static void PackageBuildFromAssets(const AssetDescriptors &descriptors, const ch
 
 			const FilePath path = MakePath(AssetDir, desc.filename);
 
-			AudioClip audioClip;
+			AudioClip audioClip = {};
 			Arena scratch = MakeSubArena(tempArena, "Scratch - PackageBuildFromAssets");
 			void *samples = nullptr;
 			const bool ok = LoadAudioClipFromWAVFile(path.str, scratch, audioClip, &samples);
@@ -2122,20 +2120,23 @@ static void PackageBuildFromAssets(const AssetDescriptors &descriptors, const ch
 
 			const FilePath path = MakePath(AssetDir, desc.filename);
 
+			MusicFile d = desc;
+
 			Arena scratch = MakeSubArena(tempArena, "Scratch - PackageBuildFromAssets");
 			DataChunk *fileChunk = PushFile(scratch, path.str);
-			if ( !fileChunk ) {
-				continue;
+			if ( fileChunk )
+			{
+				const u64 payloadSize = fileChunk->size;
+				d.location.offset = PostIncrement(&offset, payloadSize);
+				d.location.size   = U64ToU32(payloadSize);
+				fwrite(fileChunk->bytes, payloadSize, 1, file);
+			}
+			else
+			{
+				LOG(Error, "Could not read music file %s, it is packed empty.\n", path.str);
 			}
 
-			const u64 payloadSize = fileChunk->size;
-
-			MusicFile d = desc;
-			d.location.offset = PostIncrement(&offset, payloadSize);
-			d.location.size   = U64ToU32(payloadSize);
 			DataPackStruct(stringPool, musicFileType, binMusicFileDescs + i * musicFileStride, &d);
-
-			fwrite(fileChunk->bytes, payloadSize, 1, file);
 		}
 
 		// RawFiles
