@@ -337,6 +337,28 @@ static void WriteEntityDescBody(WriteContext &ctx, const EntityDesc &desc, bool 
 	}
 }
 
+static void AssetDescriptorsWriteAsset(WriteContext &ctx, const char *sectionName, ReflexID reflexId, const void *descs, u32 descCount)
+{
+	const ReflexStruct &type = *ReflexGetStruct(reflexId);
+	const ReflexMember &nameMember = *FindProperty(type, "name");
+
+	WriteSectionLine(ctx, sectionName);
+
+	for (u32 i = 0; i < descCount; ++i)
+	{
+		const void *desc = (const u8 *)descs + i * type.size;
+
+		WriteLine(ctx, "%s %s = {", type.name, *(const char**)ReflexGetMemberPtr(desc, &nameMember));
+
+		PushIndent(ctx);
+		WriteStruct(ctx, type, desc);
+		PopIndent(ctx);
+
+		WriteLine(ctx, "};");
+		NewLine(ctx);
+	}
+}
+
 static void AssetDescriptorsSave(const char *path, const AssetDescriptors &assets)
 {
 	Scratch scratch(MB(16)); // room tile lists can make the text large
@@ -357,85 +379,13 @@ static void AssetDescriptorsSave(const char *path, const AssetDescriptors &asset
 	WriteLine(ctx, "};");
 	NewLine(ctx);
 
-	WriteSectionLine(ctx, "Textures");
-
-	for (u32 i = 0; i < assets.textureDescCount; ++i)
-	{
-		const Texture &desc = assets.textureDescs[i];
-
-		WriteLine(ctx, "Texture %s = {", desc.name);
-
-		PushIndent(ctx);
-		WriteStruct(ctx, *ReflexGetStruct(ReflexID_Texture), &desc);
-		PopIndent(ctx);
-
-		WriteLine(ctx, "};");
-		NewLine(ctx);
-	}
-
-	WriteSectionLine(ctx, "Fonts");
-
-	for (u32 i = 0; i < assets.fontDescCount; ++i)
-	{
-		const Font &desc = assets.fontDescs[i];
-
-		WriteLine(ctx, "Font %s = {", desc.name);
-
-		PushIndent(ctx);
-		WriteStruct(ctx, *ReflexGetStruct(ReflexID_Font), &desc);
-		PopIndent(ctx);
-
-		WriteLine(ctx, "};");
-		NewLine(ctx);
-	}
-
-	WriteSectionLine(ctx, "Sprites");
-
-	for (u32 i = 0; i < assets.spriteDescCount; ++i)
-	{
-		const Sprite &desc = assets.spriteDescs[i];
-
-		WriteLine(ctx, "Sprite %s = {", desc.name);
-
-		PushIndent(ctx);
-		WriteStruct(ctx, *ReflexGetStruct(ReflexID_Sprite), &desc);
-		PopIndent(ctx);
-
-		WriteLine(ctx, "};");
-		NewLine(ctx);
-	}
-
-	WriteSectionLine(ctx, "Materials");
-
-	for (u32 i = 0; i < assets.materialDescCount; ++i)
-	{
-		const Material &desc = assets.materialDescs[i];
-
-		WriteLine(ctx, "Material %s = {", desc.name);
-
-		PushIndent(ctx);
-		WriteStruct(ctx, *ReflexGetStruct(ReflexID_Material), &desc);
-		PopIndent(ctx);
-
-		WriteLine(ctx, "};");
-		NewLine(ctx);
-	}
-
-	WriteSectionLine(ctx, "ParticleEffects");
-
-	for (u32 i = 0; i < assets.particleEffectDescCount; ++i)
-	{
-		const ParticleEffect &desc = assets.particleEffectDescs[i];
-
-		WriteLine(ctx, "ParticleEffect %s = {", desc.name);
-
-		PushIndent(ctx);
-		WriteStruct(ctx, *ReflexGetStruct(ReflexID_ParticleEffect), &desc);
-		PopIndent(ctx);
-
-		WriteLine(ctx, "};");
-		NewLine(ctx);
-	}
+	AssetDescriptorsWriteAsset(ctx, "Textures", ReflexID_Texture, assets.textureDescs, assets.textureDescCount);
+	AssetDescriptorsWriteAsset(ctx, "Fonts", ReflexID_Font, assets.fontDescs, assets.fontDescCount);
+	AssetDescriptorsWriteAsset(ctx, "Sprites", ReflexID_Sprite, assets.spriteDescs, assets.spriteDescCount);
+	AssetDescriptorsWriteAsset(ctx, "Materials", ReflexID_Material, assets.materialDescs, assets.materialDescCount);
+	AssetDescriptorsWriteAsset(ctx, "ParticleEffects", ReflexID_ParticleEffect, assets.particleEffectDescs, assets.particleEffectDescCount);
+	AssetDescriptorsWriteAsset(ctx, "AudioClips", ReflexID_AudioClip, assets.audioClipDescs, assets.audioClipDescCount);
+	AssetDescriptorsWriteAsset(ctx, "MusicFiles", ReflexID_MusicFile, assets.musicFileDescs, assets.musicFileDescCount);
 
 	WriteSectionLine(ctx, "Entities");
 
@@ -537,38 +487,6 @@ static void AssetDescriptorsSave(const char *path, const AssetDescriptors &asset
 
 		PopIndent(ctx);
 		WriteLine(ctx, "},");
-		PopIndent(ctx);
-
-		WriteLine(ctx, "};");
-		NewLine(ctx);
-	}
-
-	WriteSectionLine(ctx, "Audio clips");
-
-	for (u32 i = 0; i < assets.audioClipDescCount; ++i)
-	{
-		const AudioClip &desc = assets.audioClipDescs[i];
-
-		WriteLine(ctx, "AudioClip %s = {", desc.name);
-
-		PushIndent(ctx);
-		WriteStruct(ctx, *ReflexGetStruct(ReflexID_AudioClip), &desc);
-		PopIndent(ctx);
-
-		WriteLine(ctx, "};");
-		NewLine(ctx);
-	}
-
-	WriteSectionLine(ctx, "Music files");
-
-	for (u32 i = 0; i < assets.musicFileDescCount; ++i)
-	{
-		const MusicFile &desc = assets.musicFileDescs[i];
-
-		WriteLine(ctx, "MusicFile %s = {", desc.name);
-
-		PushIndent(ctx);
-		WriteStruct(ctx, *ReflexGetStruct(ReflexID_MusicFile), &desc);
 		PopIndent(ctx);
 
 		WriteLine(ctx, "};");
@@ -1391,6 +1309,22 @@ static const String sRoomStr = MakeString("Room");
 static const String sAudioClipStr = MakeString("AudioClip");
 static const String sMusicFileStr = MakeString("MusicFile");
 
+static void DParser_ConsumeAsset( DParser &parser, bool countOnly, ReflexID reflexId, void *descs, u32 &count )
+{
+	const u32 index = count++;
+
+	if ( !countOnly )
+	{
+		const ReflexStruct &type = *ReflexGetStruct(reflexId);
+		const ReflexMember &nameMember = *FindProperty(type, "name");
+		void *desc = (u8 *)descs + index * type.size;
+
+		*(const char **)ReflexGetMemberPtr(desc, &nameMember) = PushString(*parser.arena, DParser_ConsumeLexeme(parser));
+		DParser_TryConsume( parser, TOKEN_EQUAL );
+		DParser_ConsumeStruct( parser, type, desc );
+	}
+}
+
 static void DParseDescriptors(DParser &parser, bool countOnly)
 {
 	AssetDescriptors &descriptors = *parser.descriptors;
@@ -1411,63 +1345,31 @@ static void DParseDescriptors(DParser &parser, bool countOnly)
 
 			// Texture
 			} else if ( StrEq(type, sTextureStr) ) {
-
-				const u32 index = descriptors.textureDescCount++;
-				if ( countOnly ) goto parse_descriptors_continue;
-
-				Texture &desc = descriptors.textureDescs[index];
-				const String name = DParser_ConsumeLexeme( parser );
-				desc.name = PushString(*parser.arena, name);
-				DParser_TryConsume( parser, TOKEN_EQUAL );
-				DParser_ConsumeStruct( parser, *ReflexGetStruct(ReflexID_Texture), &desc );
+				DParser_ConsumeAsset( parser, countOnly, ReflexID_Texture, descriptors.textureDescs, descriptors.textureDescCount );
 
 			// Font
 			} else if ( StrEq(type, sFontStr) ) {
-
-				const u32 index = descriptors.fontDescCount++;
-				if ( countOnly ) goto parse_descriptors_continue;
-
-				Font &desc = descriptors.fontDescs[index];
-				const String name = DParser_ConsumeLexeme( parser );
-				desc.name = PushString(*parser.arena, name);
-				DParser_TryConsume( parser, TOKEN_EQUAL );
-				DParser_ConsumeStruct( parser, *ReflexGetStruct(ReflexID_Font), &desc );
+				DParser_ConsumeAsset( parser, countOnly, ReflexID_Font, descriptors.fontDescs, descriptors.fontDescCount );
 
 			// Material
 			} else if ( StrEq(type, sMaterialStr) ) {
-
-				const u32 index = descriptors.materialDescCount++;
-				if ( countOnly ) goto parse_descriptors_continue;
-
-				Material &desc = descriptors.materialDescs[index];
-				const String name = DParser_ConsumeLexeme( parser );
-				desc.name = PushString(*parser.arena, name);
-				DParser_TryConsume( parser, TOKEN_EQUAL );
-				DParser_ConsumeStruct( parser, *ReflexGetStruct(ReflexID_Material), &desc );
+				DParser_ConsumeAsset( parser, countOnly, ReflexID_Material, descriptors.materialDescs, descriptors.materialDescCount );
 
 			// Sprite
 			} else if ( StrEq(type, sSpriteStr) ) {
-
-				const u32 index = descriptors.spriteDescCount++;
-				if ( countOnly ) goto parse_descriptors_continue;
-
-				Sprite &desc = descriptors.spriteDescs[index];
-				const String name = DParser_ConsumeLexeme( parser );
-				desc.name = PushString(*parser.arena, name);
-				DParser_TryConsume( parser, TOKEN_EQUAL );
-				DParser_ConsumeStruct( parser, *ReflexGetStruct(ReflexID_Sprite), &desc );
+				DParser_ConsumeAsset( parser, countOnly, ReflexID_Sprite, descriptors.spriteDescs, descriptors.spriteDescCount );
 
 			// ParticleEffect
 			} else if ( StrEq(type, sParticleEffectStr) ) {
+				DParser_ConsumeAsset( parser, countOnly, ReflexID_ParticleEffect, descriptors.particleEffectDescs, descriptors.particleEffectDescCount );
 
-				const u32 index = descriptors.particleEffectDescCount++;
-				if ( countOnly ) goto parse_descriptors_continue;
+			// AudioClip
+			} else if ( StrEq(type, sAudioClipStr) ) {
+				DParser_ConsumeAsset( parser, countOnly, ReflexID_AudioClip, descriptors.audioClipDescs, descriptors.audioClipDescCount );
 
-				ParticleEffect &desc = descriptors.particleEffectDescs[index];
-				const String name = DParser_ConsumeLexeme( parser );
-				desc.name = PushString(*parser.arena, name);
-				DParser_TryConsume( parser, TOKEN_EQUAL );
-				DParser_ConsumeStruct( parser, *ReflexGetStruct(ReflexID_ParticleEffect), &desc );
+			// MusicFile
+			} else if ( StrEq(type, sMusicFileStr) ) {
+				DParser_ConsumeAsset( parser, countOnly, ReflexID_MusicFile, descriptors.musicFileDescs, descriptors.musicFileDescCount );
 
 			// Entity
 			} else if ( StrEq(type, sEntityStr) ) {
@@ -1530,30 +1432,6 @@ static void DParseDescriptors(DParser &parser, bool countOnly)
 						DParser_SkipUnknownField(parser, roomType, field);
 					}
 				}
-
-			// AudioClip
-			} else if ( StrEq(type, sAudioClipStr) ) {
-
-				const u32 index = descriptors.audioClipDescCount++;
-				if ( countOnly ) goto parse_descriptors_continue;
-
-				AudioClip &desc = descriptors.audioClipDescs[index];
-				const String name = DParser_ConsumeLexeme( parser );
-				desc.name = PushString(*parser.arena, name);
-				DParser_TryConsume( parser, TOKEN_EQUAL );
-				DParser_ConsumeStruct( parser, *ReflexGetStruct(ReflexID_AudioClip), &desc );
-
-			// MusicFile
-			} else if ( StrEq(type, sMusicFileStr) ) {
-
-				const u32 index = descriptors.musicFileDescCount++;
-				if ( countOnly ) goto parse_descriptors_continue;
-
-				MusicFile &desc = descriptors.musicFileDescs[index];
-				const String name = DParser_ConsumeLexeme( parser );
-				desc.name = PushString(*parser.arena, name);
-				DParser_TryConsume( parser, TOKEN_EQUAL );
-				DParser_ConsumeStruct( parser, *ReflexGetStruct(ReflexID_MusicFile), &desc );
 
 			// Unknown
 			} else {
