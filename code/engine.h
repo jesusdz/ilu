@@ -160,9 +160,9 @@ inline void ApplyPropertyDescArray(const ReflexStruct &type, void *base, const P
 
 enum AssetFlags
 {
-	// Not serialized and hidden from the editor's asset lists. Transient previews are ghosts, and so
-	// are the builtins, which the engine recreates on its own.
-	AssetFlag_Ghost = 1 << 0,
+	// Not saved and hidden from the editor's asset lists. Transient previews have it, and so do
+	// the builtins, which the engine recreates on its own.
+	AssetFlag_DontSave = 1 << 0,
 	// Owned by the engine, not by the scene, so SceneClean must leave it alone. These assets hold the
 	// shared images bound in the global bind group, which nothing recreates after initialization.
 	AssetFlag_Builtin = 1 << 1,

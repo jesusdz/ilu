@@ -210,15 +210,12 @@ static void WriteLine(WriteContext &ctx, const char *format, ...)
 	va_list vaList;
 	va_start(vaList, format);
 
-	// Push indentation
 	WriteIndentation(ctx);
 
-	// Push text
 	const i32 len = VSPrintf(ctx.line, format, vaList);
 	char *chars = (char*)PushSize(ctx.arena, len);
 	MemCopy(chars, ctx.line, len);
 	
-	// Push new line
 	NewLine(ctx);
 
 	va_end(vaList);
@@ -461,18 +458,16 @@ static void AssetDescriptorsSave(const char *path, const AssetDescriptors &asset
 				WriteLine(ctx, ".tiles = {");
 				PushIndent(ctx);
 
-				char tileLine[MAX_PATH_LENGTH];
-				i32 tileLineLen = 0;
 				u32 tilesInLine = 0;
 				for (u32 t = 0; t < layer.tileCount; ++t)
 				{
 					const TileDesc &tile = layer.tiles[t];
+					if (tilesInLine == 0) { WriteIndentation(ctx); }
 					// Both union members are u32, so one raw view serializes either
-					tileLineLen += SPrintf(tileLine + tileLineLen, "{%d, %d, %u}, ", tile.x, tile.y, tile.collider);
+					WriteText(ctx, "{%d, %d, %u}, ", tile.x, tile.y, tile.collider);
 					if (++tilesInLine == 8 || t + 1 == layer.tileCount)
 					{
-						WriteLine(ctx, "%s", tileLine);
-						tileLineLen = 0;
+						NewLine(ctx);
 						tilesInLine = 0;
 					}
 				}
@@ -2462,22 +2457,16 @@ static AssetDescriptors AssetDescriptorsFromScene(Engine &engine, Arena &arena)
 	u32 textureCount = 0;
 	for (u16 i = 0; i < engine.gfx.textureCount; ++i) {
 		const Texture &texture = engine.gfx.textures[i];
-		if ( !texture.id ) { continue; }
-		textureDescs[textureCount] = texture;
-		if ( !( textureDescs[textureCount].flags & AssetFlag_Ghost ) ) {
-			textureCount++;
-		}
+		if ( !texture.id || (texture.flags & AssetFlag_DontSave) ) { continue; }
+		textureDescs[textureCount++] = texture;
 	}
 
 	static Font fontDescs[MAX_FONTS];
 	u32 fontCount = 0;
 	for (u16 i = 0; i < engine.gfx.fontCount; ++i) {
 		const Font &font = engine.gfx.fonts[i];
-		if ( !font.id ) { continue; }
-		fontDescs[fontCount] = font;
-		if ( !( fontDescs[fontCount].flags & AssetFlag_Ghost ) ) {
-			fontCount++;
-		}
+		if ( !font.id || (font.flags & AssetFlag_DontSave) ) { continue; }
+		fontDescs[fontCount++] = font;
 	}
 
 	static Sprite spriteDescs[MAX_SPRITES];
@@ -2492,11 +2481,8 @@ static AssetDescriptors AssetDescriptorsFromScene(Engine &engine, Arena &arena)
 	u32 materialCount = 0;
 	for (u16 i = 0; i < engine.gfx.materialCount; ++i) {
 		const Material &material = engine.gfx.materials[i];
-		if ( !material.id ) { continue; }
-		materialDescs[materialCount] = material;
-		if ( !( materialDescs[materialCount].flags & AssetFlag_Ghost ) ) {
-			materialCount++;
-		}
+		if ( !material.id || (material.flags & AssetFlag_DontSave) ) { continue; }
+		materialDescs[materialCount++] = material;
 	}
 
 	static ParticleEffect particleEffectDescs[MAX_PARTICLE_EFFECTS];
@@ -2580,22 +2566,16 @@ static AssetDescriptors AssetDescriptorsFromScene(Engine &engine, Arena &arena)
 	u32 audioClipCount = 0;
 	for (u16 i = 0; i < engine.audio.clipCount; ++i) {
 		const AudioClip &desc = engine.audio.clips[i];
-		if ( !desc.id ) { continue; }
-		audioClipDescs[audioClipCount] = desc;
-		if ( !( desc.flags & AssetFlag_Ghost ) ) {
-			audioClipCount++;
-		}
+		if ( !desc.id || (desc.flags & AssetFlag_DontSave) ) { continue; }
+		audioClipDescs[audioClipCount++] = desc;
 	}
 
 	static MusicFile musicFileDescs[MAX_MUSIC_FILES];
 	u32 musicFileCount = 0;
 	for (u16 i = 0; i < engine.audio.musicFileCount; ++i) {
 		const MusicFile &desc = engine.audio.musicFiles[i];
-		if ( !desc.id ) { continue; }
-		musicFileDescs[musicFileCount] = desc;
-		if ( !( desc.flags & AssetFlag_Ghost ) ) {
-			musicFileCount++;
-		}
+		if ( !desc.id || (desc.flags & AssetFlag_DontSave) ) { continue; }
+		musicFileDescs[musicFileCount++] = desc;
 	}
 
 	const SceneDesc sceneDesc = {

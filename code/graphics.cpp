@@ -563,7 +563,7 @@ ID GetOrCreateTexture(Graphics &gfx, const Texture &desc)
 		const Texture &desc = texture;
 		if ( IsAssetFromPackage(desc.flags) ) { continue; }
 		const FilePath imagePath2 = MakePath(AssetDir, desc.filename);
-		if ( !( desc.flags & AssetFlag_Ghost ) && StrEq(imagePath.str, imagePath2.str)) {
+		if ( !( desc.flags & AssetFlag_DontSave ) && StrEq(imagePath.str, imagePath2.str)) {
 			id = desc.id;
 			break;
 		}
@@ -791,7 +791,7 @@ Font DefaultFontDesc()
 		.emSize = 16,
 		.crisp = 1,
 		.charset = FontCharset_Latin1,
-		.flags = AssetFlag_Ghost | AssetFlag_Builtin,
+		.flags = AssetFlag_DontSave | AssetFlag_Builtin,
 	};
 	return desc;
 }
@@ -936,7 +936,7 @@ ID GetOrCreateMaterial(Graphics &gfx, const Material &desc)
 	for (u32 i = 0; i < gfx.materialCount; ++i)
 	{
 		const Material &materialDesc = gfx.materials[i];
-		if ( !( desc.flags & AssetFlag_Ghost ) && StrEq(desc.name, materialDesc.name)) {
+		if ( !( desc.flags & AssetFlag_DontSave ) && StrEq(desc.name, materialDesc.name)) {
 			id = materialDesc.id;
 			break;
 		}
@@ -2449,7 +2449,7 @@ bool InitializeGraphics(Engine &engine, Arena &globalArena)
 		.name = InternString("tex_default"),
 		.filename = InternString(""),
 		.mipmap = 0,
-		.flags = AssetFlag_Ghost | AssetFlag_Builtin,
+		.flags = AssetFlag_DontSave | AssetFlag_Builtin,
 	};
 	gfx.defaultTexture = CreateTexture(gfx, defaultTextureDesc, gfx.pinkImage);
 
@@ -2459,7 +2459,7 @@ bool InitializeGraphics(Engine &engine, Arena &globalArena)
 		.name = InternString("tex_noise"),
 		.filename = InternString(""),
 		.mipmap = 0,
-		.flags = AssetFlag_Ghost | AssetFlag_Builtin,
+		.flags = AssetFlag_DontSave | AssetFlag_Builtin,
 	};
 	gfx.noiseTexture = CreateTexture(gfx, noiseTextureDesc, gfx.noiseImage);
 
@@ -2470,7 +2470,7 @@ bool InitializeGraphics(Engine &engine, Arena &globalArena)
 		.textureId = gfx.defaultTexture,
 		.pipelineName = InternString("pipeline_shading"),
 		.uvScale = 1.0,
-		.flags = AssetFlag_Ghost | AssetFlag_Builtin,
+		.flags = AssetFlag_DontSave | AssetFlag_Builtin,
 	};
 	gfx.defaultMaterial = CreateMaterial(gfx, materialDesc);
 

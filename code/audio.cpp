@@ -452,7 +452,7 @@ ID GetOrCreateAudioClip(Audio &audio, const AudioClip &desc)
 	for (u32 i = 0; i < audio.clipCount; ++i)
 	{
 		const AudioClip &clipDesc = audio.clips[i];
-		if ( !( desc.flags & AssetFlag_Ghost ) && StrEq(desc.name, clipDesc.name)) {
+		if ( !( desc.flags & AssetFlag_DontSave ) && StrEq(desc.name, clipDesc.name)) {
 			id = clipDesc.id;
 			break;
 		}
@@ -853,7 +853,7 @@ ID GetOrCreateMusicFile(Audio &audio, const MusicFile &desc)
 	for (u32 i = 0; i < audio.musicFileCount; ++i)
 	{
 		const MusicFile &musicDesc = audio.musicFiles[i];
-		if ( !( desc.flags & AssetFlag_Ghost ) && StrEq(desc.name, musicDesc.name)) {
+		if ( !( desc.flags & AssetFlag_DontSave ) && StrEq(desc.name, musicDesc.name)) {
 			id = musicDesc.id;
 			break;
 		}

@@ -699,7 +699,7 @@ static void EditorUpdateInspectedAsset()
 			.name = InternString("inspected_image"),
 			.filename = filename,
 			.mipmap = true,
-			.flags = AssetFlag_Ghost,
+			.flags = AssetFlag_DontSave,
 		};
 		inspector.tmpTextureId = CreateTexture(engine.gfx, desc);
 	}
@@ -707,7 +707,7 @@ static void EditorUpdateInspectedAsset()
 		const AudioClip desc = {
 			.name = InternString("inspected_audio_clip"),
 			.filename = filename,
-			.flags = AssetFlag_Ghost,
+			.flags = AssetFlag_DontSave,
 		};
 		inspector.tmpAudioClipId = CreateAudioClip(engine.audio, desc);
 	}
@@ -715,7 +715,7 @@ static void EditorUpdateInspectedAsset()
 		const MusicFile desc = {
 			.name = InternString("inspected_music_file"),
 			.filename = filename,
-			//.flags = AssetFlag_Ghost,
+			.flags = AssetFlag_DontSave,
 		};
 		inspector.tmpMusicId = CreateMusicFile(engine.audio, desc);
 	}
@@ -1178,7 +1178,7 @@ static void EditorUpdateUI_Outliner()
 			const Texture &texture = gfx.textures[i];
 			const Texture &desc = texture;
 
-			if ( (desc.flags & AssetFlag_Ghost) && !(desc.flags & AssetFlag_Builtin) ) { continue; }
+			if ( (desc.flags & AssetFlag_DontSave) && !(desc.flags & AssetFlag_Builtin) ) { continue; }
 
 			const ID textureId = desc.id;
 			const UIWidgetFlags flags = selectedHandle == textureId ? UIWidgetFlag_Outline : UIWidgetFlag_None;
@@ -1390,7 +1390,7 @@ static void EditorUpdateUI_SpriteSheet()
 			const Texture &texture = gfx.textures[i];
 			const Texture &desc = texture;
 			const ID textureId = desc.id;
-			if ( desc.flags & AssetFlag_Ghost ) {
+			if ( desc.flags & AssetFlag_DontSave ) {
 				continue;
 			}
 
@@ -2546,7 +2546,7 @@ static void EditorUpdateUI_DragAndDropLost()
 			const AudioClip desc = {
 				.name = clipname,
 				.filename = node->filename,
-				//.flags = AssetFlag_Ghost,
+				//.flags = AssetFlag_DontSave,
 			};
 			const ID clipId = GetOrCreateAudioClip(engine.audio, desc);
 		}
@@ -2560,7 +2560,7 @@ static void EditorUpdateUI_DragAndDropLost()
 			const MusicFile desc = {
 				.name = modname,
 				.filename = node->filename,
-				//.flags = AssetFlag_Ghost,
+				//.flags = AssetFlag_DontSave,
 			};
 			const ID musicId = GetOrCreateMusicFile(engine.audio, desc);
 		}
