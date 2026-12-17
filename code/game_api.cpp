@@ -246,6 +246,13 @@ void PlayMusic(ID musicId)
 }
 
 GAME_API
+void StopMusic()
+{
+	Engine &engine = GetEngine();
+	MusicStop(engine.audio);
+}
+
+GAME_API
 ID InstantiatePrefab(ID prefabId, ID roomId, float3 atPosition = {})
 {
 	if ( !Valid(prefabId) ) {

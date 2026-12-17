@@ -58,6 +58,7 @@ inline ReflexID PropertyIDType(const ReflexMember &member)
 	if ( flags & ReflexMetaFlag_Layer )          return ReflexID_Layer;
 	if ( flags & ReflexMetaFlag_ParticleEffect ) return ReflexID_ParticleEffect;
 	if ( flags & ReflexMetaFlag_AudioClip )      return ReflexID_AudioClip;
+	if ( flags & ReflexMetaFlag_MusicFile )      return ReflexID_MusicFile;
 	if ( flags & ReflexMetaFlag_Entity )         return ReflexID_Entity;
 	if ( flags & ReflexMetaFlag_Room )           return ReflexID_Room;
 	if ( flags & ReflexMetaFlag_Prefab )         return ReflexID_Prefab;

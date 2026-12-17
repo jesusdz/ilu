@@ -1237,6 +1237,7 @@ static void EditorUpdateUI_Outliner()
 			if ( UI_Button(ui, desc.name) ) {
 				EditorSelectMusic(desc.id);
 			}
+			EditorIDDragSource(desc.id, editor.iconAsset);
 			EditorAssetContextMenu("MusicFileContext", EditorSelectedType_Music, desc.id);
 		}
 	}

@@ -41,6 +41,9 @@ struct GameController
 REFLEX(Script)
 struct MainMenu
 {
+	REFLEX(MusicFile)
+	ID music;
+
 	i32 selectedItem;
 	f32 prevMoveY;
 };
@@ -947,6 +950,12 @@ static i32 NavigateMenu(i32 selectedItem, i32 itemCount, f32 &prevMoveY)
 }
 
 REFLEX()
+void OnRoomEnter(MainMenu &menu)
+{
+	PlayMusic(menu.music);
+}
+
+REFLEX()
 void DrawGui(MainMenu &menu)
 {
 	GuiConsumeInput();
@@ -982,7 +991,12 @@ void DrawGui(MainMenu &menu)
 	{
 		switch (MainMenuOptions[activated])
 		{
-			case Str_NewGame: StartNewGame(); break;
+			case Str_NewGame:
+			{
+				StopMusic();
+				StartNewGame();
+				break;
+			}
 			case Str_Language: ChangeLanguage(); break;
 			default:;
 		}
