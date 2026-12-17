@@ -796,7 +796,6 @@ static void EditorRemoveSelection()
 		case EditorSelectedType_Music:
 			if ( engine.audio.musicFile == assetId ) {
 				MusicStop(engine.audio);
-				engine.audio.musicFile = {}; // So the next play loads its module afresh
 			}
 			DestroyMusicFile(assetId);
 			break;

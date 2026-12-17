@@ -20,7 +20,10 @@ enum AudioCmdType : u32
 struct AudioCmd
 {
 	AudioCmdType type;
-	u32 sourceIndex; // For active audio sources
+	union {
+		u32 sourceIndex; // For active audio sources
+		u32 musicSkipTo;
+	};
 };
 
 struct AudioCmdQueue
@@ -66,9 +69,7 @@ static void AudioCmdQueue_ProcessCommand(Audio &audio, AudioCmd cmd)
 			break;
 		case AudioCmd_MusicStop:
 			audio.musicState = AUDIO_STATE_IDLE;
-			audio.musicBufferReadSampleIndex = 0;
-			audio.musicBufferWriteSampleIndex = 0;
-			audio.musicFile = {};
+			audio.musicBufferReadSampleIndex = cmd.musicSkipTo;
 			break;
 		case AudioCmd_StopAll:
 			break;
@@ -96,6 +97,8 @@ static void AudioCmdQueue_Process(Audio &audio)
 #define AUDIO_CHUNK_MEMORY MB(4)
 #define AUDIO_MUSIC_MEMORY MB(4)
 #define AUDIO_MODULE_MEMORY MB(2)
+
+CT_ASSERT(IsPowerOfTwo(AUDIO_MUSIC_MEMORY / sizeof(i16)));
 
 bool InitializeAudio(Audio &audio, Arena &globalArena)
 {
@@ -381,21 +384,18 @@ void LoadSamplesFromModFile(struct replay *replay, void *samples, u32 firstSampl
 }
 
 // returns the number of mono samples loaded
-u32 LoadSamplesFromModFile(struct replay *replay, void *samples, u32 sampleCount)
+u32 LoadSamplesFromModFile(struct replay *replay, i16 *ring, u32 ringMask, u32 writeIndex)
 {
-	i16 *dstSamples = (i16*)samples;
-	i32 *srcSamples = mixedSamples;
-	i32 renderedStereoSampleCount = replay_get_audio(replay, srcSamples, 0);
-	ASSERT(renderedStereoSampleCount * 2 <= sampleCount);
-	ASSERT(renderedStereoSampleCount * 2 <= ARRAY_COUNT(mixedSamples));
+	const i32 renderedFrameCount = replay_get_audio(replay, mixedSamples, 0);
+	const u32 renderedSampleCount = (u32)renderedFrameCount * 2;
+	ASSERT(renderedSampleCount <= ARRAY_COUNT(mixedSamples));
 
-	for (u32 i = 0; i < renderedStereoSampleCount; ++i)
+	for (u32 i = 0; i < renderedSampleCount; ++i)
 	{
-		*dstSamples++ = ClipI32ToI16( *srcSamples++ );
-		*dstSamples++ = ClipI32ToI16( *srcSamples++ );
+		ring[(writeIndex + i) & ringMask] = ClipI32ToI16( mixedSamples[i] );
 	}
 
-	return renderedStereoSampleCount * 2;
+	return renderedSampleCount;
 }
 
 
@@ -596,59 +596,40 @@ void PreRenderAudio(Audio &audio)
 
 	Clock beginClock = GetClock();
 
-	if ( audio.musicState == AUDIO_STATE_PLAYING )
+	if ( audio.musicState == AUDIO_STATE_PLAYING && audio.moduleReplay != nullptr )
 	{
 		struct replay *replay = audio.moduleReplay;
 
+		const u32 mask = audio.musicBufferSampleCount - 1;
+		const u32 maxTickSampleCount = ARRAY_COUNT(mixedSamples);
+		const u32 maxAheadSampleCount = 48000 * 2;
 		const float budgetSeconds = 0.007f;
-		const float elapsedSeconds = GetSecondsElapsed(beginClock, GetClock());
 
-		while (elapsedSeconds < budgetSeconds)
+		u32 writeIndex = audio.musicBufferWriteSampleIndex;
+
+		while ( GetSecondsElapsed(beginClock, GetClock()) < budgetSeconds )
 		{
-			u32 writtenSampleCount = audio.musicBufferWriteSampleIndex - audio.musicBufferReadSampleIndex;
+			const u32 readIndex = audio.musicBufferReadSampleIndex;
+			const u32 writtenSampleCount = writeIndex - readIndex;
 			ASSERT(writtenSampleCount <= audio.musicBufferSampleCount);
 
-			// If music is not being read, don't load any more samples
-			if ( writtenSampleCount > audio.musicBufferSampleCount * 0.7 )
+			const u32 freeSampleCount = audio.musicBufferSampleCount - writtenSampleCount;
+			if ( writtenSampleCount >= maxAheadSampleCount || freeSampleCount < maxTickSampleCount )
 			{
-				//LOG(Info, "Break\n");
 				break;
 			}
 
-			// If we are writting far in the music buffer... place samples back at the beginning
-			if (audio.musicBufferWriteSampleIndex > audio.musicBufferSampleCount * 0.7 )
-			{
-				//LOG(Info, "Copy\n");
-				const u32 prevReadSampleIndex = audio.musicBufferReadSampleIndex;
-				for (u32 i = 0; i < writtenSampleCount; ++i)
-				{
-					audio.musicBuffer[i] = audio.musicBuffer[prevReadSampleIndex + i];
-				}
-				audio.musicBufferReadSampleIndex = 0;
-				audio.musicBufferWriteSampleIndex = writtenSampleCount;
-			}
+			const u32 loadedSampleCount = LoadSamplesFromModFile(replay, audio.musicBuffer, mask, writeIndex);
+			writeIndex += loadedSampleCount;
 
-			void *samples = audio.musicBuffer + audio.musicBufferWriteSampleIndex;
-			u32 sampleCount = audio.musicBufferSampleCount - audio.musicBufferWriteSampleIndex;
-
-			static u32 counter = 0;
-			//LOG(Info, "%u - LoadSamplesFromModFile %d\n", counter++, sampleCount);
-
-			u32 loadedSampleCount = LoadSamplesFromModFile(replay, samples, sampleCount);
-			audio.musicBufferWriteSampleIndex += loadedSampleCount;
+			FullWriteBarrier();
+			audio.musicBufferWriteSampleIndex = writeIndex;
 
 			if ( loadedSampleCount == 0 )
 			{
-				audio.musicState = AUDIO_STATE_IDLE;
 				break;
 			}
 		}
-	}
-
-	if (audio.musicState == AUDIO_STATE_IDLE)
-	{
-		audio.musicBufferWriteSampleIndex = 0;
-		audio.musicBufferReadSampleIndex = 0;
 	}
 }
 
@@ -684,16 +665,22 @@ void RenderAudio(Engine &engine, AudioBuffer &audioBuffer)
 	// Render music
 	if ( audio.musicState == AUDIO_STATE_PLAYING )
 	{
-		u32 availableMusicSampleCount = audio.musicBufferWriteSampleIndex - audio.musicBufferReadSampleIndex;
-		u32 musicSampleCount = Min(audioBuffer.frameCount * 2, availableMusicSampleCount);
-		//LOG(Info, "%u / %u (%u)\n", audio.musicBufferReadSampleIndex, audio.musicBufferWriteSampleIndex, availableMusicSampleCount);
-		i16 *srcSample = audio.musicBuffer + audio.musicBufferReadSampleIndex;
+		const u32 writeIndex = audio.musicBufferWriteSampleIndex;
+		const u32 readIndex = audio.musicBufferReadSampleIndex;
+		FullReadBarrier();
+
+		const u32 mask = audio.musicBufferSampleCount - 1;
+		const u32 availableMusicSampleCount = writeIndex - readIndex;
+		const u32 musicSampleCount = Min(audioBuffer.frameCount * 2, availableMusicSampleCount);
 		f32 *dstSample = realSamples;
 		for (u32 i = 0; i < musicSampleCount; ++i)
 		{
-			*dstSample++ = (f32)*srcSample++;
+			*dstSample++ = (f32)audio.musicBuffer[(readIndex + i) & mask];
 		}
-		audio.musicBufferReadSampleIndex += musicSampleCount;
+
+		FullReadBarrier();
+
+		audio.musicBufferReadSampleIndex = readIndex + musicSampleCount;
 	}
 
 
@@ -886,7 +873,11 @@ void MusicPlay(Engine &engine, ID musicId)
 
 	if (musicId != audio.musicFile)
 	{
+		MusicStop(audio);
+
 		ResetArena( audio.moduleArena );
+		audio.module = nullptr;
+		audio.moduleReplay = nullptr;
 
 		MusicFile &musicFile = GetMusicFile(musicId);
 		DataChunk chunk = {};
@@ -919,7 +910,7 @@ void MusicPlay(Engine &engine, ID musicId)
 
 			if (module)
 			{
-				struct replay *replay = new_replay(module, 48000, 0, &audio.moduleArena);
+				struct replay *replay = new_replay(module, 48000, 1, &audio.moduleArena);
 
 				if (replay)
 				{
@@ -958,11 +949,12 @@ void MusicPause()
 
 void MusicStop(Audio &audio)
 {
-	AudioCmd cmd = { .type = AudioCmd_MusicStop };
-	AudioCmdQueue_Push(cmd);
+	audio.musicFile = {};
 
 	if ( audio.moduleReplay != nullptr ) {
 		replay_set_sequence_pos( audio.moduleReplay, 0 );
+		AudioCmd cmd = { .type = AudioCmd_MusicStop, .musicSkipTo = audio.musicBufferWriteSampleIndex };
+		AudioCmdQueue_Push(cmd);
 	}
 }
 

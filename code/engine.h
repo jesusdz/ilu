@@ -452,8 +452,8 @@ struct Audio
 
 	// Music play state
 	AudioState musicState;
-	u32 musicBufferReadSampleIndex;
-	u32 musicBufferWriteSampleIndex;
+	volatile_u32 musicBufferReadSampleIndex;
+	volatile_u32 musicBufferWriteSampleIndex;
 
 	u32 musicFileCount;
 	MusicFile musicFiles[MAX_MUSIC_FILES] = {};

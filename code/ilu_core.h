@@ -2858,7 +2858,7 @@ u32 RandomBelow(u32 count) { return RandomBelow(sGlobalRandomSeries, count); }
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // Alignment functions
 
-bool IsPowerOfTwo(u32 value)
+constexpr bool IsPowerOfTwo(u32 value)
 {
 	// First value in the below expression is for the case when value is 0
 	return value && (!(value & (value - 1)));
