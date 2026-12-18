@@ -418,7 +418,7 @@ static bool InitializeAudioDevice(Platform &platform)
 
 			const int32_t streamSampleRate = AAudioStream_getSampleRate(stream);
 			if ( streamSampleRate != (int32_t)audio.framesPerSecond ) {
-				LOG(Error, "- AAudioStream runs at %d Hz instead of %u Hz, audio will play off-pitch\n", streamSampleRate, audio.framesPerSecond);
+				LOG(Warning, "- AAudioStream runs at %d Hz instead of %u Hz, audio will play off-pitch\n", streamSampleRate, audio.framesPerSecond);
 			}
 
 			result = AAudioStream_requestStart(stream);

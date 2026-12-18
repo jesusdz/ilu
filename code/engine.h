@@ -478,6 +478,12 @@ struct Audio
 	Arena moduleArena;
 	struct replay *moduleReplay; // ibxm.h type
 
+	// The mixer's own handle to the open package: a File carries a seek position, so the
+	// game thread's engine.package.file must never be used from the mixing thread. Only the
+	// mixer opens and closes it, through AudioOpenPackage and AudioClosePackage, so the queue
+	// orders it after the StopAll that silences every source reading from it.
+	File packageFile;
+
 	bool initialized;
 };
 
@@ -1793,11 +1799,11 @@ struct RawFile
 	BinLocation location;
 };
 
-constexpr u32 BinAssetsVersion = 41; // 41: RawFile moved, so later struct ReflexIDs shifted
+constexpr u32 PackageVersion = 41; // 41: RawFile moved, so later struct ReflexIDs shifted
 
 #pragma pack(push, 1)
 
-struct BinAssetsHeader
+struct PackageHeader
 {
 	u32 magicNumber;
 	u32 version;
@@ -1833,11 +1839,11 @@ struct BinAssetsHeader
 #pragma pack(pop)
 
 
-struct BinAssets
+struct Package
 {
 	File file;
 
-	BinAssetsHeader header;
+	PackageHeader header;
 
 	SceneDesc scene;
 	BinShader *shaders;
@@ -1935,7 +1941,7 @@ struct Engine
 	Settings settings;
 	FrameTime time;
 
-	BinAssets package;
+	Package package;
 
 	Arena dataArenaStates[2];
 	u32 dataArenaStateCount;
@@ -1985,7 +1991,7 @@ void ResumeAudioSource(u32 handle);
 void StopAudioSource(u32 handle);
 
 void PreRenderMusic(Audio &audio);
-void RenderAudio(Engine &engine, AudioBuffer &audioBuffer); // Streams clips from engine.package
+void RenderAudio(Audio &audio, AudioBuffer &audioBuffer);
 
 MusicFile &GetMusicFile(ID musicId);
 ID CreateMusicFile(Audio &audio, const MusicFile &musicFileDesc);
@@ -1997,6 +2003,8 @@ void MusicStop(Audio &audio);
 bool MusicIsPlaying(const Audio &audio);
 
 void AudioStopAll(Audio &audio);
+void AudioOpenPackage(const char *filepath); // The mixer opens its own handle, after every earlier command
+void AudioClosePackage();
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // FUNCTIONS: Graphics

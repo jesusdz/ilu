@@ -374,7 +374,7 @@ ENGINE_API void EngineRenderAudio(Host &host, AudioBuffer &audioBuffer)
 	PROFILE_FLUSH();
 	PROFILE_BLOCK(RenderAudio);
 	Engine &engine = GetEngine();
-	RenderAudio(engine, audioBuffer);
+	RenderAudio(engine.audio, audioBuffer);
 }
 
 ENGINE_API void EngineWindowCleanup(Host &host)

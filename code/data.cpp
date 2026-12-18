@@ -1767,7 +1767,7 @@ static void PackageBuildFromAssets(const AssetDescriptors &descriptors, const ch
 	FILE *file = fopen(filepath, "wb");
 	if ( file )
 	{
-		u32 offset = sizeof( BinAssetsHeader );
+		u32 offset = sizeof( PackageHeader );
 
 		const ReflexStruct &sceneType = *ReflexGetStruct(ReflexID_SceneDesc);
 		const u32 sceneSize = DataPackedSize(sceneType);
@@ -2135,9 +2135,9 @@ static void PackageBuildFromAssets(const AssetDescriptors &descriptors, const ch
 		fwrite(binRoomDescs,      sizeof(binRoomDescs[0]),      roomCount,      file);
 
 		// Write file header last (string pool offset is now known)
-		const BinAssetsHeader fileHeader = {
+		const PackageHeader fileHeader = {
 			.magicNumber      = U32FromChars('I', 'R', 'I', 'S'),
-			.version          = BinAssetsVersion,
+			.version          = PackageVersion,
 			.sceneOffset      = sceneOffset,
 			.shadersOffset    = shadersOffset,
 			.shaderCount      = shaderCount,
@@ -2201,9 +2201,9 @@ static void ResolveBinEntityStrings(BinEntityDesc &d, const char *stringPool)
 	}
 }
 
-static BinAssets PackageOpenFile(Arena &dataArena, const char *filepath)
+static Package PackageOpenFile(Arena &dataArena, const char *filepath)
 {
-	BinAssets assets = {};
+	Package package = {};
 
 	File file = OpenFile( filepath, FileModeRead );
 	if ( !file.isOpen ) {
@@ -2211,118 +2211,118 @@ static BinAssets PackageOpenFile(Arena &dataArena, const char *filepath)
 		QUIT_ABNORMALLY();
 	}
 
-	if ( !ReadFromFile( file, &assets.header, sizeof(BinAssetsHeader) ) )
+	if ( !ReadFromFile( file, &package.header, sizeof(PackageHeader) ) )
 	{
 		LOG( Error, "Could not read file header from file %s\n", filepath );
 		QUIT_ABNORMALLY();
 	}
 
-	if (assets.header.magicNumber != U32FromChars('I', 'R', 'I', 'S'))
+	if (package.header.magicNumber != U32FromChars('I', 'R', 'I', 'S'))
 	{
 		LOG( Error, "Wrong magic number in file %s\n", filepath );
 		QUIT_ABNORMALLY();
 	}
 
-	if (assets.header.version != BinAssetsVersion)
+	if (package.header.version != PackageVersion)
 	{
-		LOG( Error, "Wrong version (%u, expected %u) in file %s. Rebuild the data files.\n", assets.header.version, BinAssetsVersion, filepath );
+		LOG( Error, "Wrong version (%u, expected %u) in file %s. Rebuild the data files.\n", package.header.version, PackageVersion, filepath );
 		QUIT_ABNORMALLY();
 	}
 
-	assets.shaders = PushArray(dataArena, BinShader, assets.header.shaderCount);
-	assets.entities = PushArray(dataArena, BinEntity, assets.header.entityCount);
-	assets.prefabs = PushArray(dataArena, BinPrefab, assets.header.prefabCount);
-	assets.rooms = PushZeroArray(dataArena, BinRoom, assets.header.roomCount);
+	package.shaders = PushArray(dataArena, BinShader, package.header.shaderCount);
+	package.entities = PushArray(dataArena, BinEntity, package.header.entityCount);
+	package.prefabs = PushArray(dataArena, BinPrefab, package.header.prefabCount);
+	package.rooms = PushZeroArray(dataArena, BinRoom, package.header.roomCount);
 
 	const char *stringPool = (const char*)PushDataFromFile(
-		dataArena, file, assets.header.stringPoolOffset, assets.header.stringPoolSize);
+		dataArena, file, package.header.stringPoolOffset, package.header.stringPoolSize);
 
 	// Scene
-	assets.scene = *(SceneDesc*)DataReadPackedArray(
-		dataArena, file, stringPool, *ReflexGetStruct(ReflexID_SceneDesc), assets.header.sceneOffset, 1);
+	package.scene = *(SceneDesc*)DataReadPackedArray(
+		dataArena, file, stringPool, *ReflexGetStruct(ReflexID_SceneDesc), package.header.sceneOffset, 1);
 
 	// Shaders
 	BinShaderDesc *binShaderDescs = (BinShaderDesc*)PushDataFromFile(
-		dataArena, file, assets.header.shadersOffset, assets.header.shaderCount * sizeof(BinShaderDesc));
-	for (u32 i = 0; i < assets.header.shaderCount; ++i)
+		dataArena, file, package.header.shadersOffset, package.header.shaderCount * sizeof(BinShaderDesc));
+	for (u32 i = 0; i < package.header.shaderCount; ++i)
 	{
 		BinShaderDesc &d = binShaderDescs[i];
 		d.name       = DataGetString( stringPool, d.name );
 		d.entryPoint = DataGetString( stringPool, d.entryPoint );
-		assets.shaders[i].desc  = &d;
-		assets.shaders[i].spirv = PushDataFromFile(dataArena, file, d.location.offset, d.location.size);
+		package.shaders[i].desc  = &d;
+		package.shaders[i].spirv = PushDataFromFile(dataArena, file, d.location.offset, d.location.size);
 	}
 
 	// Images
-	assets.images = (Texture*)DataReadPackedArray(
-		dataArena, file, stringPool, *ReflexGetStruct(ReflexID_Texture), assets.header.imagesOffset, assets.header.imageCount);
-	for (u32 i = 0; i < assets.header.imageCount; ++i)
+	package.images = (Texture*)DataReadPackedArray(
+		dataArena, file, stringPool, *ReflexGetStruct(ReflexID_Texture), package.header.imagesOffset, package.header.imageCount);
+	for (u32 i = 0; i < package.header.imageCount; ++i)
 	{
-		assets.images[i].flags = AssetFlag_Bin;
+		package.images[i].flags = AssetFlag_Bin;
 	}
 
 	// Fonts
-	assets.fonts = (Font*)DataReadPackedArray(
-		dataArena, file, stringPool, *ReflexGetStruct(ReflexID_Font), assets.header.fontsOffset, assets.header.fontCount);
-	for (u32 i = 0; i < assets.header.fontCount; ++i)
+	package.fonts = (Font*)DataReadPackedArray(
+		dataArena, file, stringPool, *ReflexGetStruct(ReflexID_Font), package.header.fontsOffset, package.header.fontCount);
+	for (u32 i = 0; i < package.header.fontCount; ++i)
 	{
-		assets.fonts[i].flags = AssetFlag_Bin;
+		package.fonts[i].flags = AssetFlag_Bin;
 	}
 
 	// AudioClips
-	assets.audioClips = (AudioClip*)DataReadPackedArray(
-		dataArena, file, stringPool, *ReflexGetStruct(ReflexID_AudioClip), assets.header.audioClipsOffset, assets.header.audioClipCount);
-	for (u32 i = 0; i < assets.header.audioClipCount; ++i)
+	package.audioClips = (AudioClip*)DataReadPackedArray(
+		dataArena, file, stringPool, *ReflexGetStruct(ReflexID_AudioClip), package.header.audioClipsOffset, package.header.audioClipCount);
+	for (u32 i = 0; i < package.header.audioClipCount; ++i)
 	{
-		assets.audioClips[i].flags = AssetFlag_Bin;
+		package.audioClips[i].flags = AssetFlag_Bin;
 	}
 
 	// MusicFiles
-	assets.musicFiles = (MusicFile*)DataReadPackedArray(
-		dataArena, file, stringPool, *ReflexGetStruct(ReflexID_MusicFile), assets.header.musicFilesOffset, assets.header.musicFileCount);
-	for (u32 i = 0; i < assets.header.musicFileCount; ++i)
+	package.musicFiles = (MusicFile*)DataReadPackedArray(
+		dataArena, file, stringPool, *ReflexGetStruct(ReflexID_MusicFile), package.header.musicFilesOffset, package.header.musicFileCount);
+	for (u32 i = 0; i < package.header.musicFileCount; ++i)
 	{
-		assets.musicFiles[i].flags = AssetFlag_Bin;
+		package.musicFiles[i].flags = AssetFlag_Bin;
 	}
 
 	// RawFiles
-	assets.rawFiles = (RawFile*)DataReadPackedArray(
-		dataArena, file, stringPool, *ReflexGetStruct(ReflexID_RawFile), assets.header.rawFilesOffset, assets.header.rawFileCount);
+	package.rawFiles = (RawFile*)DataReadPackedArray(
+		dataArena, file, stringPool, *ReflexGetStruct(ReflexID_RawFile), package.header.rawFilesOffset, package.header.rawFileCount);
 
 	// Materials
-	assets.materials = (Material*)DataReadPackedArray(
-		dataArena, file, stringPool, *ReflexGetStruct(ReflexID_Material), assets.header.materialsOffset, assets.header.materialCount);
+	package.materials = (Material*)DataReadPackedArray(
+		dataArena, file, stringPool, *ReflexGetStruct(ReflexID_Material), package.header.materialsOffset, package.header.materialCount);
 
 	// Sprites
-	if (assets.header.spriteCount > 0)
+	if (package.header.spriteCount > 0)
 	{
-		assets.sprites = (Sprite*)DataReadPackedArray(
-			dataArena, file, stringPool, *ReflexGetStruct(ReflexID_Sprite), assets.header.spritesOffset, assets.header.spriteCount);
+		package.sprites = (Sprite*)DataReadPackedArray(
+			dataArena, file, stringPool, *ReflexGetStruct(ReflexID_Sprite), package.header.spritesOffset, package.header.spriteCount);
 	}
 
 	// ParticleEffects
-	if (assets.header.particleEffectCount > 0)
+	if (package.header.particleEffectCount > 0)
 	{
-		assets.particleEffects = (ParticleEffect*)DataReadPackedArray(
-			dataArena, file, stringPool, *ReflexGetStruct(ReflexID_ParticleEffect), assets.header.particleEffectsOffset, assets.header.particleEffectCount);
+		package.particleEffects = (ParticleEffect*)DataReadPackedArray(
+			dataArena, file, stringPool, *ReflexGetStruct(ReflexID_ParticleEffect), package.header.particleEffectsOffset, package.header.particleEffectCount);
 	}
 
 	// Entities
 	BinEntityDesc *entityDescs = (BinEntityDesc*)PushDataFromFile(
-		dataArena, file, assets.header.entitiesOffset, assets.header.entityCount * sizeof(BinEntityDesc));
-	for (u32 i = 0; i < assets.header.entityCount; ++i)
+		dataArena, file, package.header.entitiesOffset, package.header.entityCount * sizeof(BinEntityDesc));
+	for (u32 i = 0; i < package.header.entityCount; ++i)
 	{
 		BinEntityDesc &d = entityDescs[i];
 		ResolveBinEntityStrings(d, stringPool);
-		assets.entities[i].desc = &d;
+		package.entities[i].desc = &d;
 	}
 
 	// Prefabs
-	if (assets.header.prefabCount > 0)
+	if (package.header.prefabCount > 0)
 	{
 		BinPrefabDesc *prefabDescs = (BinPrefabDesc*)PushDataFromFile(
-			dataArena, file, assets.header.prefabsOffset, assets.header.prefabCount * sizeof(BinPrefabDesc));
-		for (u32 i = 0; i < assets.header.prefabCount; ++i)
+			dataArena, file, package.header.prefabsOffset, package.header.prefabCount * sizeof(BinPrefabDesc));
+		for (u32 i = 0; i < package.header.prefabCount; ++i)
 		{
 			BinPrefabDesc &d = prefabDescs[i];
 			d.name = DataGetString(stringPool, d.name);
@@ -2330,43 +2330,43 @@ static BinAssets PackageOpenFile(Arena &dataArena, const char *filepath)
 			{
 				ResolveBinEntityStrings(d.entities[e], stringPool);
 			}
-			assets.prefabs[i].desc = &d;
+			package.prefabs[i].desc = &d;
 		}
 	}
 
 	// Rooms
-	if (assets.header.roomCount > 0)
+	if (package.header.roomCount > 0)
 	{
 		BinRoomDesc *roomDescs = (BinRoomDesc*)PushDataFromFile(
-			dataArena, file, assets.header.roomsOffset, assets.header.roomCount * sizeof(BinRoomDesc));
-		for (u32 i = 0; i < assets.header.roomCount; ++i)
+			dataArena, file, package.header.roomsOffset, package.header.roomCount * sizeof(BinRoomDesc));
+		for (u32 i = 0; i < package.header.roomCount; ++i)
 		{
 			BinRoomDesc &d = roomDescs[i];
 			d.name = DataGetString(stringPool, d.name);
-			assets.rooms[i].desc = &d;
+			package.rooms[i].desc = &d;
 			for (u32 l = 0; l < d.layerCount && l < ARRAY_COUNT(d.layers); ++l)
 			{
 				BinLayerDesc &ld = d.layers[l];
 				ld.name = DataGetString(stringPool, ld.name);
 				if (ld.tiles.size > 0)
 				{
-					assets.rooms[i].tiles[l] = (TileDesc*)PushDataFromFile(
+					package.rooms[i].tiles[l] = (TileDesc*)PushDataFromFile(
 						dataArena, file, ld.tiles.offset, ld.tiles.size);
 				}
 			}
 		}
 	}
 
-	assets.file = file;
+	package.file = file;
 
-	return assets;
+	return package;
 }
 
-static void PackageCloseFile(BinAssets &assets)
+static void PackageCloseFile(Package &package)
 {
-	if ( assets.file.isOpen )
+	if ( package.file.isOpen )
 	{
-		CloseFile(assets.file);
+		CloseFile(package.file);
 	}
 }
 
@@ -2398,6 +2398,7 @@ void PackageOpen(Engine &engine, const char *filepath)
 	{
 		engine.package = PackageOpenFile(DataArena, filepath);
 		engine.gfx.packageFile = engine.package.file;
+		AudioOpenPackage(filepath);
 		engine.localization.needsReload = true;
 	}
 }
@@ -2408,6 +2409,7 @@ void PackageClose(Engine &engine)
 	{
 		PackageCloseFile(engine.package);
 		engine.gfx.packageFile = {};
+		AudioClosePackage();
 		DataArenaPop(engine);
 	}
 }

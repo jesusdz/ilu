@@ -1348,13 +1348,13 @@ static ShaderSource GetShaderSource(Arena &arena, const char *shaderName)
 	return shaderSource;
 }
 
-static ShaderSource GetShaderSource(BinAssets &assets, const char *shaderName)
+static ShaderSource GetShaderSource(Package &package, const char *shaderName)
 {
 	byte *bytes = 0;
 	u32 size = 0;
-	for (u32 i = 0; i < assets.header.shaderCount; ++i)
+	for (u32 i = 0; i < package.header.shaderCount; ++i)
 	{
-		BinShader &loadedShader = assets.shaders[i];
+		BinShader &loadedShader = package.shaders[i];
 		if ( StrEq( loadedShader.desc->name, shaderName) )
 		{
 			bytes = loadedShader.spirv;
@@ -1364,9 +1364,9 @@ static ShaderSource GetShaderSource(BinAssets &assets, const char *shaderName)
 	if ( !bytes ) {
 		LOG( Error, "Could not find shader in assets: %s\n", shaderName );
 		LOG( Error, "Shaders in assets:\n");
-		for (u32 i = 0; i < assets.header.shaderCount; ++i)
+		for (u32 i = 0; i < package.header.shaderCount; ++i)
 		{
-			BinShader &loadedShader = assets.shaders[i];
+			BinShader &loadedShader = package.shaders[i];
 			LOG( Error, "- %s\n", loadedShader.desc->name);
 		}
 		QUIT_ABNORMALLY();

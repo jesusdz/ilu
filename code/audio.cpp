@@ -56,6 +56,8 @@ enum AudioCmdType : u32
 	AudioCmd_MusicPause,
 	AudioCmd_MusicStop,
 	AudioCmd_StopAll,
+	AudioCmd_PackageOpen,
+	AudioCmd_PackageClose,
 };
 
 struct AudioCmd
@@ -65,7 +67,10 @@ struct AudioCmd
 		u32 sourceHandle;
 		u32 musicSkipTo;
 	};
-	AudioSourceClip clip;
+	union {
+		AudioSourceClip clip;    // AudioCmd_SourcePlay
+		FilePath packagePath;    // AudioCmd_PackageOpen
+	};
 };
 
 struct AudioCmdQueue
@@ -77,23 +82,28 @@ struct AudioCmdQueue
 
 static AudioCmdQueue sAudioCmdQueue = {};
 
-static void AudioCmdQueue_Push(AudioCmd cmd)
+// False only when the queue is full and the command was dropped.
+static bool AudioCmdQueue_Push(const AudioCmd &cmd)
 {
-	if ( !GetHost().hasAudioOutput ) {
-		return; // No audio device: nothing would ever process the command
+	bool pushed = true;
+
+	if ( GetHost().hasAudioOutput )
+	{
+		AudioCmdQueue &queue = sAudioCmdQueue;
+		if ( queue.writePos - queue.readPos < AUDIO_CMD_QUEUE_CAPACITY )
+		{
+			queue.slots[queue.writePos % AUDIO_CMD_QUEUE_CAPACITY] = cmd;
+			FullWriteBarrier();
+			queue.writePos = queue.writePos + 1;
+		}
+		else
+		{
+			LOG(Warning, "Audio command queue is full, dropping command %u\n", (u32)cmd.type);
+			pushed = false;
+		}
 	}
 
-	AudioCmdQueue &queue = sAudioCmdQueue;
-	if ( queue.writePos - queue.readPos < AUDIO_CMD_QUEUE_CAPACITY )
-	{
-		queue.slots[queue.writePos % AUDIO_CMD_QUEUE_CAPACITY] = cmd;
-		FullWriteBarrier();
-		queue.writePos = queue.writePos + 1;
-	}
-	else
-	{
-		LOG(Warning, "Audio command queue is full, dropping command %u\n", (u32)cmd.type);
-	}
+	return pushed;
 }
 
 static void AudioCmdQueue_ProcessCommand(Audio &audio, const AudioCmd &cmd)
@@ -147,6 +157,16 @@ static void AudioCmdQueue_ProcessCommand(Audio &audio, const AudioCmd &cmd)
 			for (u32 i = 0; i < ARRAY_COUNT(audio.sources); ++i) {
 				audio.sources[i] = {};
 			}
+			break;
+		case AudioCmd_PackageOpen:
+			CloseFile(audio.packageFile);
+			audio.packageFile = OpenFile(cmd.packagePath.str, FileModeRead);
+			if ( !audio.packageFile.isOpen ) {
+				LOG(Warning, "Could not open %s for the audio mixer, packaged sounds will be silent\n", cmd.packagePath.str);
+			}
+			break;
+		case AudioCmd_PackageClose:
+			CloseFile(audio.packageFile);
 			break;
 	};
 }
@@ -639,10 +659,8 @@ void PreRenderMusic(Audio &audio)
 ////////////////////////////////////////////////////////////////////////
 // Audio mixer
 
-void RenderAudio(Engine &engine, AudioBuffer &audioBuffer)
+void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 {
-	Audio &audio = engine.audio;
-
 	if (!audio.initialized) {
 		return;
 	}
@@ -737,8 +755,10 @@ void RenderAudio(Engine &engine, AudioBuffer &audioBuffer)
 						const u32 chunkSampleCount = Min(AUDIO_CHUNK_SAMPLE_COUNT, sourceClip.sampleCount - firstSampleIndex);
 						if ( sourceClip.fromPackage )
 						{
-							FileSeek(engine.package.file, sourceClip.packageOffset + firstSampleIndex * sizeof(i16));
-							ReadFromFile(engine.package.file, chunk->samples, chunkSampleCount * sizeof(i16));
+							if ( !FileSeek(audio.packageFile, sourceClip.packageOffset + firstSampleIndex * sizeof(i16)) ||
+							     !ReadFromFile(audio.packageFile, chunk->samples, chunkSampleCount * sizeof(i16)) ) {
+								MemSet(chunk->samples, chunkSampleCount * sizeof(i16), 0);
+							}
 						}
 						else
 						{
@@ -974,5 +994,22 @@ void AudioStopAll(Audio &audio)
 
 	const AudioCmd cmd = { .type = AudioCmd_StopAll };
 	AudioCmdQueue_Push(cmd);
+}
+
+void AudioOpenPackage(const char *filepath)
+{
+	AudioCmd cmd = { .type = AudioCmd_PackageOpen };
+	StrCopyN(cmd.packagePath.str, filepath, MAX_PATH_LENGTH - 1);
+	if ( !AudioCmdQueue_Push(cmd) ) {
+		LOG(Warning, "Could not ask the audio mixer to open %s, packaged sounds will be silent\n", filepath);
+	}
+}
+
+void AudioClosePackage()
+{
+	const AudioCmd cmd = { .type = AudioCmd_PackageClose };
+	if ( !AudioCmdQueue_Push(cmd) ) {
+		LOG(Warning, "Could not ask the audio mixer to close the package\n");
+	}
 }
 

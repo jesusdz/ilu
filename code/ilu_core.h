@@ -1301,7 +1301,7 @@ File OpenFile(const char *filename, FileMode mode)
 		}
 #else
 		ASSERT(mode == FileModeRead); // TODO: Implement for write-only
-		file.handle = CreateFileA( filename, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_READONLY, NULL );
+		file.handle = CreateFileA( filename, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_READONLY, NULL );
 		if ( file.handle == INVALID_HANDLE_VALUE  ) {
 			Win32ReportError("CreateFileA");
 		} else {
