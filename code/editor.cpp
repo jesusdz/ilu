@@ -665,7 +665,7 @@ static void EditorUpdateInspectedAsset()
 	}
 
 	AudioStopAll(engine.audio);
-	inspector.audioSourceIndex = U32_MAX;
+	inspector.audioSourceHandle = INVALID_AUDIO_HANDLE;
 
 	// All three share a union, only the one `selected` names is live
 	if (inspector.selected.type == EditorSelectedType_FileImage) {
@@ -732,7 +732,7 @@ static void EditorUnselectAll()
 	editor.spriteSheet.textureId = {};
 	editor.inspector.nextSelected.value = 0;
 	editor.inspector.nextSelected.type = EditorSelectedType_None;
-	editor.inspector.audioSourceIndex = U32_MAX;
+	editor.inspector.audioSourceHandle = INVALID_AUDIO_HANDLE;
 }
 
 static void EditorRepointSpritesToDefaultTexture(Engine &engine, ID textureId)
@@ -787,7 +787,7 @@ static void EditorRemoveSelection()
 		case EditorSelectedType_Audio:
 			for (u32 i = 0; i < ARRAY_COUNT(engine.audio.sources); ++i) {
 				if ( engine.audio.sources[i].clip.clipKey == assetId.slot ) {
-					StopAudioSource(i);
+					StopAudioSource(engine.audio.sources[i].handle);
 				}
 			}
 			RemoveAudioClip(assetId);
@@ -1815,11 +1815,11 @@ static void EditorUpdateUI_Inspector()
 			if (inspector.tmpAudioClipId)
 			{
 				if (UI_Button(ui, "Play")) {
-					inspector.audioSourceIndex = PlayAudioClip(engine.audio, inspector.tmpAudioClipId);
+					inspector.audioSourceHandle = PlayAudioClip(engine.audio, inspector.tmpAudioClipId);
 				}
 				if (UI_Button(ui, "Stop")) {
-					StopAudioSource(inspector.audioSourceIndex);
-					inspector.audioSourceIndex = U32_MAX;
+					StopAudioSource(inspector.audioSourceHandle);
+					inspector.audioSourceHandle = INVALID_AUDIO_HANDLE;
 				}
 			}
 		}
@@ -2066,11 +2066,11 @@ static void EditorUpdateUI_Inspector()
 			if (inspector.selected.id)
 			{
 				if (UI_Button(ui, "Play")) {
-					inspector.audioSourceIndex = PlayAudioClip(engine.audio, inspector.selected.id);
+					inspector.audioSourceHandle = PlayAudioClip(engine.audio, inspector.selected.id);
 				}
 				if (UI_Button(ui, "Stop")) {
-					StopAudioSource(inspector.audioSourceIndex);
-					inspector.audioSourceIndex = U32_MAX;
+					StopAudioSource(inspector.audioSourceHandle);
+					inspector.audioSourceHandle = INVALID_AUDIO_HANDLE;
 				}
 			}
 		}
@@ -3725,7 +3725,7 @@ void EditorInitialize(Engine &engine)
 	SetCamera(editor.camera[ProjectionOrthographic]);
 
 	editor.spriteSheet.textureId = {};
-	editor.inspector.audioSourceIndex = U32_MAX;
+	editor.inspector.audioSourceHandle = INVALID_AUDIO_HANDLE;
 
 	editor.iconAsset = EditorLoadIcon("editor/file_32x32.png", "file_32x32");
 	editor.iconWav = EditorLoadIcon("editor/wav_32x32.png", "wav_32x32");

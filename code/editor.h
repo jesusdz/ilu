@@ -130,7 +130,7 @@ struct EditorInspector
 {
 	EditorSelection selected;
 	EditorSelection nextSelected;
-	u32 audioSourceIndex; // Source the inspector plays through
+	u32 audioSourceHandle; // Play the inspector started
 	// Preview asset built from the inspected file, discriminated by selected.type
 	// the same way EditorSelection is
 	union

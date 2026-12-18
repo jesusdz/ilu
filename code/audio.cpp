@@ -2,6 +2,47 @@
 #include "libs/ibxm/ibxm.h"
 
 ////////////////////////////////////////////////////////////////////////
+// Audio sources
+
+#define INVALID_AUDIO_CLIP U32_MAX
+#define INVALID_AUDIO_SOURCE_INDEX U32_MAX
+
+static u32 AllocateAudioSource(const Audio &audio)
+{
+	u32 oldestIndex = 0;
+
+	for (u32 i = 0; i < ARRAY_COUNT(audio.sources); ++i)
+	{
+		if (audio.sources[i].state == AUDIO_STATE_IDLE)
+		{
+			return i;
+		}
+		else if ((i32)(audio.sources[i].handle - audio.sources[oldestIndex].handle) < 0)
+		{
+			oldestIndex = i;
+		}
+	}
+
+	return oldestIndex;
+}
+
+static u32 FindAudioSource(const Audio &audio, u32 handle)
+{
+	if (handle != INVALID_AUDIO_HANDLE)
+	{
+		for (u32 i = 0; i < ARRAY_COUNT(audio.sources); ++i)
+		{
+			if (audio.sources[i].handle == handle)
+			{
+				return i;
+			}
+		}
+	}
+
+	return INVALID_AUDIO_SOURCE_INDEX;
+}
+
+////////////////////////////////////////////////////////////////////////
 // Audio command queue
 
 #define AUDIO_CMD_QUEUE_CAPACITY 64
@@ -22,7 +63,7 @@ struct AudioCmd
 {
 	AudioCmdType type;
 	union {
-		u32 sourceIndex; // For active audio sources
+		u32 sourceHandle;
 		u32 musicSkipTo;
 	};
 	AudioSourceClip clip;
@@ -54,24 +95,39 @@ static void AudioCmdQueue_ProcessCommand(Audio &audio, const AudioCmd &cmd)
 {
 	switch (cmd.type)
 	{
-		case AudioCmd_SourcePlay:
-			audio.sources[cmd.sourceIndex].clip = cmd.clip;
-			audio.sources[cmd.sourceIndex].lastWriteSampleIndex = 0;
-			audio.sources[cmd.sourceIndex].state = AUDIO_STATE_PLAYING;
+		case AudioCmd_SourcePlay: {
+			const u32 sourceIndex = AllocateAudioSource(audio);
+			audio.sources[sourceIndex].handle = cmd.sourceHandle;
+			audio.sources[sourceIndex].clip = cmd.clip;
+			audio.sources[sourceIndex].lastWriteSampleIndex = 0;
+			audio.sources[sourceIndex].state = AUDIO_STATE_PLAYING;
 			break;
-		case AudioCmd_SourcePause:
-			if ( audio.sources[cmd.sourceIndex].state == AUDIO_STATE_PLAYING ) {
-				audio.sources[cmd.sourceIndex].state = AUDIO_STATE_PAUSED;
+		}
+		case AudioCmd_SourcePause: {
+			const u32 sourceIndex = FindAudioSource(audio, cmd.sourceHandle);
+			if ( sourceIndex != INVALID_AUDIO_SOURCE_INDEX ) {
+				if ( audio.sources[sourceIndex].state == AUDIO_STATE_PLAYING ) {
+					audio.sources[sourceIndex].state = AUDIO_STATE_PAUSED;
+				}
 			}
 			break;
-		case AudioCmd_SourceResume:
-			if ( audio.sources[cmd.sourceIndex].state == AUDIO_STATE_PAUSED ) {
-				audio.sources[cmd.sourceIndex].state = AUDIO_STATE_PLAYING;
+		}
+		case AudioCmd_SourceResume: {
+			const u32 sourceIndex = FindAudioSource(audio, cmd.sourceHandle);
+			if ( sourceIndex != INVALID_AUDIO_SOURCE_INDEX ) {
+				if ( audio.sources[sourceIndex].state == AUDIO_STATE_PAUSED ) {
+					audio.sources[sourceIndex].state = AUDIO_STATE_PLAYING;
+				}
 			}
 			break;
-		case AudioCmd_SourceStop:
-			audio.sources[cmd.sourceIndex] = {};
+		}
+		case AudioCmd_SourceStop: {
+			const u32 sourceIndex = FindAudioSource(audio, cmd.sourceHandle);
+			if ( sourceIndex != INVALID_AUDIO_SOURCE_INDEX ) {
+				audio.sources[sourceIndex] = {};
+			}
 			break;
+		}
 		case AudioCmd_MusicPlay:
 			audio.musicState = AUDIO_STATE_PLAYING;
 			break;
@@ -83,6 +139,9 @@ static void AudioCmdQueue_ProcessCommand(Audio &audio, const AudioCmd &cmd)
 			audio.musicBufferReadSampleIndex = cmd.musicSkipTo;
 			break;
 		case AudioCmd_StopAll:
+			for (u32 i = 0; i < ARRAY_COUNT(audio.sources); ++i) {
+				audio.sources[i] = {};
+			}
 			break;
 	};
 }
@@ -147,6 +206,9 @@ bool InitializeAudio(Audio &audio, Arena &globalArena)
 	last->next = &audio.audioChunkSentinel;
 	audio.audioChunkSentinel.next = first;
 	audio.audioChunkSentinel.prev = last;
+
+	// Audio sources
+	audio.nextSourceHandle = 1;
 
 	// Allocate music buffer
 
@@ -492,103 +554,63 @@ void CompactAudio(Audio &audio)
 	COMPACT_ARRAY_BY_ID(MusicFile, audio.musicFiles, audio.musicFileCount, id, nullptr, nullptr, nullptr);
 }
 
-#define INVALID_AUDIO_CLIP U32_MAX
-#define INVALID_AUDIO_SOURCE U32_MAX
-
-u32 FindFreeAudioSource(const Audio &audio)
-{
-	for (u32 i = 0; i < ARRAY_COUNT(audio.sources); ++i)
-	{
-		if (audio.sources[i].state == AUDIO_STATE_IDLE)
-		{
-			return i;
-		}
-	}
-
-	return INVALID_AUDIO_SOURCE;
-}
-
 u32 PlayAudioClip(Audio &audio, ID clipId)
 {
-	u32 audioSourceIndex = INVALID_AUDIO_SOURCE;
+	u32 handle = INVALID_AUDIO_HANDLE;
 
 	if (clipId)
 	{
-		audioSourceIndex = FindFreeAudioSource(audio);
-
-		if (audioSourceIndex != INVALID_AUDIO_SOURCE)
-		{
-			const AudioClip &audioClip = GetAudioClip(clipId);
-
-			AudioCmd cmd = { .type = AudioCmd_SourcePlay, .sourceIndex = audioSourceIndex };
-			cmd.clip.clipKey = clipId.slot;
-			cmd.clip.sampleCount = audioClip.sampleCount;
-			cmd.clip.packageOffset = audioClip.location.offset;
-			cmd.clip.fromPackage = IsAssetFromPackage(audioClip.flags);
-			if ( audioClip.filename ) {
-				StrCopyN(cmd.clip.filename.str, audioClip.filename, MAX_PATH_LENGTH - 1);
-			}
-
-			AudioCmdQueue_Push(cmd);
+		if (audio.nextSourceHandle == INVALID_AUDIO_HANDLE) {
+			audio.nextSourceHandle++;
 		}
-		else
-		{
-			LOG(Warning, "No available source to play audio clip\n");
+		handle = audio.nextSourceHandle++;
+
+		const AudioClip &audioClip = GetAudioClip(clipId);
+
+		AudioCmd cmd = { .type = AudioCmd_SourcePlay, .sourceHandle = handle };
+		cmd.clip.clipKey = clipId.slot;
+		cmd.clip.sampleCount = audioClip.sampleCount;
+		cmd.clip.packageOffset = audioClip.location.offset;
+		cmd.clip.fromPackage = IsAssetFromPackage(audioClip.flags);
+		if ( audioClip.filename ) {
+			StrCopyN(cmd.clip.filename.str, audioClip.filename, MAX_PATH_LENGTH - 1);
 		}
+
+		AudioCmdQueue_Push(cmd);
 	}
 	else
 	{
 		LOG(Warning, "Cannot play an invalid audio clip\n");
 	}
 
-	return audioSourceIndex;
+	return handle;
 }
 
-void PauseAudioSource(u32 audioSourceIndex)
+void PauseAudioSource(u32 handle)
 {
-	if ( audioSourceIndex < MAX_AUDIO_SOURCES )
+	if ( handle != INVALID_AUDIO_HANDLE )
 	{
-		AudioCmd cmd = { .type = AudioCmd_SourcePause, .sourceIndex = audioSourceIndex };
+		AudioCmd cmd = { .type = AudioCmd_SourcePause, .sourceHandle = handle };
 		AudioCmdQueue_Push(cmd);
 	}
 }
 
-void ResumeAudioSource(u32 audioSourceIndex)
+void ResumeAudioSource(u32 handle)
 {
-	if ( audioSourceIndex < MAX_AUDIO_SOURCES )
+	if ( handle != INVALID_AUDIO_HANDLE )
 	{
-		AudioCmd cmd = { .type = AudioCmd_SourceResume, .sourceIndex = audioSourceIndex };
+		AudioCmd cmd = { .type = AudioCmd_SourceResume, .sourceHandle = handle };
 		AudioCmdQueue_Push(cmd);
 	}
 }
 
-void StopAudioSource(u32 audioSourceIndex)
+void StopAudioSource(u32 handle)
 {
-	if ( audioSourceIndex < MAX_AUDIO_SOURCES )
+	if ( handle != INVALID_AUDIO_HANDLE )
 	{
-		AudioCmd cmd = { .type = AudioCmd_SourceStop, .sourceIndex = audioSourceIndex };
+		AudioCmd cmd = { .type = AudioCmd_SourceStop, .sourceHandle = handle };
 		AudioCmdQueue_Push(cmd);
 	}
-}
-
-bool IsActiveAudioSource(const Audio &audio, u32 audioSourceIndex)
-{
-	bool active = false;
-	if (audioSourceIndex < ARRAY_COUNT(audio.sources)) {
-		const AudioSource &audioSource = audio.sources[audioSourceIndex];
-		active = audioSource.state != AUDIO_STATE_IDLE;
-	}
-	return active;
-}
-
-bool IsPausedAudioSource(const Audio &audio, u32 audioSourceIndex)
-{
-	bool paused = false;
-	if (audioSourceIndex < ARRAY_COUNT(audio.sources)) {
-		const AudioSource &audioSource = audio.sources[audioSourceIndex];
-		paused = audioSource.state == AUDIO_STATE_PAUSED;
-	}
-	return paused;
 }
 
 
@@ -971,9 +993,7 @@ void AudioStopAll(Audio &audio)
 {
 	MusicStop(audio);
 
-	for (u32 i = 0; i < MAX_AUDIO_SOURCES; ++i)
-	{
-		StopAudioSource(i);
-	}
+	const AudioCmd cmd = { .type = AudioCmd_StopAll };
+	AudioCmdQueue_Push(cmd);
 }
 

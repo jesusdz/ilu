@@ -370,6 +370,7 @@ struct BinScriptDesc
 
 #define MAX_AUDIO_CLIPS 16
 #define MAX_AUDIO_SOURCES 16
+#define INVALID_AUDIO_HANDLE 0u
 #define AUDIO_CHUNK_SAMPLE_COUNT (48000u/4u)
 
 #define MAX_MUSIC_FILES 16
@@ -417,6 +418,7 @@ struct AudioSourceClip
 
 struct AudioSource
 {
+	u32 handle;
 	AudioSourceClip clip;
 	u32 lastWriteSampleIndex = 0;
 	AudioState state;
@@ -450,7 +452,10 @@ struct Audio
 	u32 clipCount;
 	AudioClip clips[MAX_AUDIO_CLIPS] = {};
 
+	// sources[] is written only by the mixer, which picks the source for each play.
+	// The game names a play by its handle, never by a source index.
 	AudioSource sources[MAX_AUDIO_SOURCES] = {};
+	u32 nextSourceHandle; // Game thread only
 
 	// Circular list of audio chunks
 	AudioChunk audioChunkSentinel;
@@ -1976,12 +1981,10 @@ ID CreateAudioClip(Audio &audio, const AudioClip &audioClipDesc);
 ID GetOrCreateAudioClip(Audio &audio, const AudioClip &audioClipDesc);
 void RemoveAudioClip(ID clipId); // Deferred, takes effect on the next CompactAudio
 void CompactAudio(Audio &audio);
-u32 PlayAudioClip(Audio &audio, ID clipId);
-bool IsActiveAudioSource(const Audio &audio, u32 audioSourceIndex);
-bool IsPausedAudioSource(const Audio &audio, u32 audioSourceIndex);
-void PauseAudioSource(u32 audioSourceIndex);
-void ResumeAudioSource(u32 audioSourceIndex);
-void StopAudioSource(u32 audioSourceIndex);
+u32 PlayAudioClip(Audio &audio, ID clipId); // Returns a handle, INVALID_AUDIO_HANDLE if clipId is invalid
+void PauseAudioSource(u32 handle);
+void ResumeAudioSource(u32 handle);
+void StopAudioSource(u32 handle);
 
 void PreRenderMusic(Audio &audio);
 void RenderAudio(Engine &engine, AudioBuffer &audioBuffer); // Streams clips from engine.package
