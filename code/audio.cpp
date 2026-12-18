@@ -304,10 +304,14 @@ struct WAVE_fmt
 
 #pragma pack(pop)
 
-bool LoadAudioClipFromWAVFile(const char *filename, Arena &arena, AudioClip &audioClip, void **outSamples)
+#define WAVE_FORMAT_PCM 1
+#define WAVE_FMT_PCM_SIZE 16
+#define WAVE_FRAME_SIZE (2 * sizeof(i16))
+
+static FILE *WAVOpen(const char *filename)
 {
 	// TODO(jesus): maybe revisit where MakePath is needed?
-	FilePath path = MakePath(AssetDir, filename);
+	const FilePath path = MakePath(AssetDir, filename);
 
 	FILE *file = fopen(path.str, "rb");
 
@@ -315,70 +319,120 @@ bool LoadAudioClipFromWAVFile(const char *filename, Arena &arena, AudioClip &aud
 		file = fopen(filename, "rb");
 	}
 
-	if (file != nullptr)
+	if ( file == nullptr ) {
+		LOG(Warning, "Could not open sound file %s\n", filename);
+	}
+
+	return file;
+}
+
+// Leaves the file at the first byte of the data chunk. Sizes near I32_MAX are refused: fseek
+// takes a 32-bit long on Windows, and a skip that wraps negative could loop forever.
+static bool WAVReadHeaders(FILE *file, const char *filename, u32 &dataSize)
+{
+	WAVE_fmt fmt = {};
+	bool foundFmt = false;
+	bool foundData = false;
+	bool valid = true;
+
+	WAVE_header header = {};
+	const size_t headerCount = fread(&header, sizeof(header), 1, file);
+	if ( headerCount != 1 || header.ChunkID != RIFF_RIFF || header.Format != RIFF_WAVE ) {
+		LOG(Warning, "Sound file %s is not a RIFF WAVE file\n", filename);
+		valid = false;
+	}
+
+	while ( valid && !foundData )
 	{
-		WAVE_header Header;
-		WAVE_chunk Chunk;
-		WAVE_fmt Fmt;
-		u32 dataSize;
-		void *data = nullptr;
+		WAVE_chunk chunk = {};
+		const size_t chunkCount = fread(&chunk, sizeof(chunk), 1, file);
+		if ( chunkCount != 1 ) {
+			LOG(Warning, "Sound file %s has no data chunk\n", filename);
+			valid = false;
+		} else if ( chunk.Size > I32_MAX - 1 ) {
+			LOG(Warning, "Sound file %s has a chunk of %u bytes\n", filename, chunk.Size);
+			valid = false;
+		} else if ( chunk.ID != RIFF_data ) {
+			u32 skipSize = chunk.Size + (chunk.Size & 1);
+			if ( chunk.ID == RIFF_fmt ) {
+				if ( chunk.Size < WAVE_FMT_PCM_SIZE ) {
+					LOG(Warning, "Sound file %s has a fmt chunk of only %u bytes\n", filename, chunk.Size);
+					valid = false;
+				} else {
+					const u32 readSize = Min(chunk.Size, (u32)sizeof(fmt));
+					const size_t fmtCount = fread(&fmt, readSize, 1, file);
+					if ( fmtCount != 1 ) {
+						LOG(Warning, "Sound file %s has a truncated fmt chunk\n", filename);
+						valid = false;
+					}
+					foundFmt = true;
+					skipSize -= readSize;
+				}
+			}
+			if ( valid ) {
+				const int seekResult = fseek(file, (long)skipSize, SEEK_CUR);
+				if ( seekResult != 0 ) {
+					LOG(Warning, "Sound file %s is truncated\n", filename);
+					valid = false;
+				}
+			}
+		} else if ( foundFmt ) { // chunkID == RIFF_data
+			dataSize = chunk.Size - chunk.Size % WAVE_FRAME_SIZE;
+			foundData = true;
+		} else {
+			LOG(Warning, "Sound file %s has its data chunk before its fmt chunk\n", filename);
+			valid = false;
+		}
+	}
 
-		fread(&Header, sizeof(Header), 1, file);
-		ASSERT(Header.ChunkID == RIFF_RIFF); // "RIFF"
-		ASSERT(Header.Format == RIFF_WAVE); // "WAVE"
+	if ( valid &&
+	     ( fmt.AudioFormat != WAVE_FORMAT_PCM || fmt.SampleRate != 48000 ||
+	       fmt.NumChannels != 2 || fmt.BitsPerSample != 16 ) ) {
+		LOG(Warning, "Sound file %s is format %u, %u Hz, %u channels, %u bits: only 16-bit stereo PCM at 48000 Hz is supported\n",
+			filename, (u32)fmt.AudioFormat, fmt.SampleRate, (u32)fmt.NumChannels, (u32)fmt.BitsPerSample);
+		valid = false;
+	}
 
-		while (1)
+	return valid;
+}
+
+bool LoadAudioClipFromWAVFile(const char *filename, Arena &arena, AudioClip &audioClip, void **outSamples)
+{
+	bool ok = false;
+
+	FILE *file = WAVOpen(filename);
+	if ( file != nullptr )
+	{
+		u32 dataSize = 0;
+		if ( WAVReadHeaders(file, filename, dataSize) )
 		{
-			fread(&Chunk, sizeof(Chunk), 1, file);
-			if (feof(file)) {
-				break;
+			if ( outSamples == nullptr ) {
+				ok = true;
+			} else if ( dataSize <= arena.size - arena.used ) {
+				void *data = PushSize(arena, dataSize);
+				if ( fread(data, dataSize, 1, file) == 1 ) {
+					*outSamples = data;
+					ok = true;
+				} else {
+					LOG(Warning, "Sound file %s is truncated\n", filename);
+				}
+			} else {
+				LOG(Warning, "Sound file %s does not fit in arena %s (%u bytes)\n", filename, arena.name, dataSize);
 			}
 
-			switch (Chunk.ID)
-			{
-				case RIFF_fmt:
-					fread(&Fmt, Chunk.Size, 1, file);
-					ASSERT(Fmt.AudioFormat == 1); // 1 means PCM
-					ASSERT(Fmt.SampleRate == 48000);
-					ASSERT(Fmt.NumChannels == 2);
-					ASSERT(Fmt.BitsPerSample == 16);
-					break;
-				case RIFF_data:
-					ASSERT(data == nullptr);
-					dataSize = Chunk.Size;
-					if (outSamples != nullptr)
-					{
-						data = PushSize(arena, dataSize);
-						ASSERT(data != nullptr);
-						fread(data, dataSize, 1, file);
-						*outSamples = data;
-					}
-					else
-					{
-						fseek(file, dataSize, SEEK_CUR);
-					}
-					break;
-				default:
-					ASSERT(Chunk.Size > 0);
-					fseek(file, Chunk.Size, SEEK_CUR);
-					break;
+			if ( ok ) {
+				audioClip.filename = filename;
+				audioClip.sampleSize = sizeof(i16);
+				audioClip.samplingRate = 48000;
+				audioClip.channelCount = 2;
+				audioClip.sampleCount = dataSize / sizeof(i16);
 			}
 		}
 
-		audioClip.filename = filename;
-		audioClip.sampleSize = Fmt.BitsPerSample / 8;
-		audioClip.samplingRate = Fmt.SampleRate;
-		audioClip.channelCount = Fmt.NumChannels;
-		audioClip.sampleCount = dataSize / audioClip.sampleSize;
-
 		fclose(file);
-		return true;
 	}
-	else
-	{
-		LOG(Warning, "Could not load sound file %s\n", filename);
-		return false;
-	}
+
+	return ok;
 }
 
 bool LoadAudioClipFromWAVFile(const char *filename, AudioClip &audioClip)
@@ -389,60 +443,41 @@ bool LoadAudioClipFromWAVFile(const char *filename, AudioClip &audioClip)
 
 bool LoadSamplesFromWAVFile(const char *filename, void *samples, u32 firstSampleIndex, u32 sampleCount)
 {
-	FilePath path = MakePath(AssetDir, filename);
+	bool ok = false;
+	const u64 readOffset = (u64)firstSampleIndex * sizeof(i16);
+	const u64 readSize = (u64)sampleCount * sizeof(i16);
 
-	FILE *file = fopen(path.str, "rb");
-	if (file != nullptr)
+	FILE *file = WAVOpen(filename);
+	if ( file != nullptr )
 	{
-		WAVE_header Header;
-		WAVE_chunk Chunk;
-		WAVE_fmt Fmt;
-		const u32 dataOffset = firstSampleIndex * sizeof(i16);
-		const u32 dataSize = sampleCount * sizeof(i16);
-
-		fread(&Header, sizeof(Header), 1, file);
-		ASSERT(Header.ChunkID == RIFF_RIFF); // "RIFF"
-		ASSERT(Header.Format == RIFF_WAVE); // "WAVE"
-
-		bool keepReading = true;
-
-		while (keepReading)
+		u32 dataSize = 0;
+		if ( WAVReadHeaders(file, filename, dataSize) )
 		{
-			fread(&Chunk, sizeof(Chunk), 1, file);
-			if (feof(file)) {
-				break;
-			}
-
-			switch (Chunk.ID)
+			if ( readOffset + readSize <= dataSize )
 			{
-				case RIFF_fmt:
-					fread(&Fmt, Chunk.Size, 1, file);
-					ASSERT(Fmt.AudioFormat == 1); // 1 means PCM
-					ASSERT(Fmt.SampleRate == 48000);
-					ASSERT(Fmt.NumChannels == 2);
-					ASSERT(Fmt.BitsPerSample == 16);
-					break;
-				case RIFF_data:
-					ASSERT( dataOffset + dataSize <= Chunk.Size );
-					fseek(file, dataOffset, SEEK_CUR);
-					fread(samples, dataSize, 1, file);
-					keepReading = false;
-					break;
-				default:
-					ASSERT(Chunk.Size > 0);
-					fseek(file, Chunk.Size, SEEK_CUR);
-					break;
+				if ( fseek(file, (long)readOffset, SEEK_CUR) == 0 )
+				{
+					if ( fread(samples, readSize, 1, file) == 1 ) {
+						ok = true;
+					} else {
+						LOG(Warning, "Sound file %s is truncated\n", filename);
+					}
+				} else {
+					LOG(Warning, "Could not seek to sample %u in sound file %s\n", firstSampleIndex, filename);
+				}
+			} else {
+				LOG(Warning, "Sound file %s changed since its clip was created\n", filename);
 			}
 		}
 
 		fclose(file);
-		return true;
 	}
-	else
-	{
-		LOG(Warning, "Could not load sound file %s\n", filename);
-		return false;
+
+	if ( !ok ) {
+		MemSet(samples, (u32)readSize, 0);
 	}
+
+	return ok;
 }
 
 
@@ -755,8 +790,12 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 						const u32 chunkSampleCount = Min(AUDIO_CHUNK_SAMPLE_COUNT, sourceClip.sampleCount - firstSampleIndex);
 						if ( sourceClip.fromPackage )
 						{
-							if ( !FileSeek(audio.packageFile, sourceClip.packageOffset + firstSampleIndex * sizeof(i16)) ||
-							     !ReadFromFile(audio.packageFile, chunk->samples, chunkSampleCount * sizeof(i16)) ) {
+							const bool seeked = FileSeek(audio.packageFile, sourceClip.packageOffset + firstSampleIndex * sizeof(i16));
+							bool read = false;
+							if ( seeked ) {
+								read = ReadFromFile(audio.packageFile, chunk->samples, chunkSampleCount * sizeof(i16));
+							}
+							if ( !read ) {
 								MemSet(chunk->samples, chunkSampleCount * sizeof(i16), 0);
 							}
 						}
@@ -920,11 +959,18 @@ void MusicPlay(Engine &engine, ID musicId)
 			byte *bytes = PushArray(audio.moduleArena, byte, musicFile.location.size);
 			if ( !bytes ) {
 				LOG(Warning, "Could not load music file %s (not enough space in the MOD arena)\n", musicFile.name);
-			} else if ( !FileSeek(engine.package.file, musicFile.location.offset) || !ReadFromFile(engine.package.file, bytes, musicFile.location.size) ) {
-				LOG(Warning, "Could not read music file %s from the package\n", musicFile.name);
 			} else {
-				chunk.bytes = bytes;
-				chunk.size = musicFile.location.size;
+				const bool seeked = FileSeek(engine.package.file, musicFile.location.offset);
+				bool read = false;
+				if ( seeked ) {
+					read = ReadFromFile(engine.package.file, bytes, musicFile.location.size);
+				}
+				if ( read ) {
+					chunk.bytes = bytes;
+					chunk.size = musicFile.location.size;
+				} else {
+					LOG(Warning, "Could not read music file %s from the package\n", musicFile.name);
+				}
 			}
 		}
 
