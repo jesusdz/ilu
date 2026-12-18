@@ -270,7 +270,7 @@ struct WAVE_fmt
 
 #define WAVE_FORMAT_PCM 1
 #define WAVE_FMT_PCM_SIZE 16
-#define WAVE_FRAME_SIZE (2 * sizeof(i16))
+#define WAVE_FRAME_SIZE (AUDIO_CHANNEL_COUNT * sizeof(i16))
 
 static FILE *WAVOpen(const char *filename)
 {
@@ -350,10 +350,10 @@ static bool WAVReadHeaders(FILE *file, const char *filename, u32 &dataSize)
 	}
 
 	if ( valid &&
-	     ( fmt.AudioFormat != WAVE_FORMAT_PCM || fmt.SampleRate != 48000 ||
-	       fmt.NumChannels != 2 || fmt.BitsPerSample != 16 ) ) {
-		LOG(Warning, "Sound file %s is format %u, %u Hz, %u channels, %u bits: only 16-bit stereo PCM at 48000 Hz is supported\n",
-			filename, (u32)fmt.AudioFormat, fmt.SampleRate, (u32)fmt.NumChannels, (u32)fmt.BitsPerSample);
+	     ( fmt.AudioFormat != WAVE_FORMAT_PCM || fmt.SampleRate != AUDIO_FRAMES_PER_SECOND ||
+	       fmt.NumChannels != AUDIO_CHANNEL_COUNT || fmt.BitsPerSample != 16 ) ) {
+		LOG(Warning, "Sound file %s is format %u, %u Hz, %u channels, %u bits: only 16-bit PCM with %u channels at %u Hz is supported\n",
+			filename, (u32)fmt.AudioFormat, fmt.SampleRate, (u32)fmt.NumChannels, (u32)fmt.BitsPerSample, AUDIO_CHANNEL_COUNT, AUDIO_FRAMES_PER_SECOND);
 		valid = false;
 	}
 
@@ -387,8 +387,8 @@ bool LoadAudioClipFromWAVFile(const char *filename, Arena &arena, AudioClip &aud
 			if ( ok ) {
 				audioClip.filename = filename;
 				audioClip.sampleSize = sizeof(i16);
-				audioClip.samplingRate = 48000;
-				audioClip.channelCount = 2;
+				audioClip.samplingRate = AUDIO_FRAMES_PER_SECOND;
+				audioClip.channelCount = AUDIO_CHANNEL_COUNT;
 				audioClip.sampleCount = dataSize / sizeof(i16);
 			}
 		}
@@ -449,13 +449,13 @@ bool LoadSamplesFromWAVFile(const char *filename, void *samples, u32 firstSample
 ////////////////////////////////////////////////////////////////////////
 // MOD file loading
 
-static i32 mixedSamples[48000/3];
+static i32 mixedSamples[AUDIO_FRAMES_PER_SECOND/3];
 
 // returns the number of mono samples loaded
 static u32 LoadSamplesFromModFile(struct replay *replay, i16 *ring, u32 ringMask, u32 writeIndex)
 {
 	const i32 renderedFrameCount = replay_get_audio(replay, mixedSamples, 0);
-	const u32 renderedSampleCount = (u32)renderedFrameCount * 2;
+	const u32 renderedSampleCount = (u32)renderedFrameCount * AUDIO_CHANNEL_COUNT;
 	ASSERT(renderedSampleCount <= ARRAY_COUNT(mixedSamples));
 
 	for (u32 i = 0; i < renderedSampleCount; ++i)
@@ -623,7 +623,7 @@ void PreRenderMusic(Audio &audio)
 
 		const u32 mask = audio.musicBufferSampleCount - 1;
 		const u32 maxTickSampleCount = ARRAY_COUNT(mixedSamples);
-		const u32 maxAheadSampleCount = 48000 * 2;
+		const u32 maxAheadSampleCount = AUDIO_FRAMES_PER_SECOND * AUDIO_CHANNEL_COUNT;
 		const float budgetSeconds = 0.007f;
 		ASSERT(maxAheadSampleCount + maxTickSampleCount <= audio.musicBufferSampleCount);
 
@@ -672,14 +672,13 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 
 	Scratch scratch;
 
-	f32 *realSamples = PushArray(scratch.arena, f32, audioBuffer.frameCount * 2 );
+	const u32 outputSampleCount = audioBuffer.frameCount * AUDIO_CHANNEL_COUNT;
+	f32 *realSamples = PushArray(scratch.arena, f32, outputSampleCount);
 
 	// Clear sound buffer
-	f32 *samplePtr = realSamples;
-	for (u32 i = 0; i < audioBuffer.frameCount; ++i)
+	for (u32 i = 0; i < outputSampleCount; ++i)
 	{
-		*samplePtr++ = 0.0f;
-		*samplePtr++ = 0.0f;
+		realSamples[i] = 0.0f;
 	}
 
 	// Render music
@@ -690,7 +689,7 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 		FullReadBarrier();
 
 		const u32 mask = audio.musicBufferSampleCount - 1;
-		const u32 neededSampleCount = audioBuffer.frameCount * 2;
+		const u32 neededSampleCount = outputSampleCount;
 		const u32 unreadSampleCount = writeIndex - readIndex;
 		const u32 readSampleCount = Min(neededSampleCount, unreadSampleCount);
 		// An empty ring is not counted: the first callbacks after MusicPlay or MusicResume
@@ -730,7 +729,7 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 				const u32 prefetchChunkCount = nextChunkIndex - currChunkIndex + 1;
 				ASSERT(prefetchChunkCount <= 2);
 
-				u32 requestedSampleCount = audioBuffer.frameCount * 2;
+				u32 requestedSampleCount = outputSampleCount;
 
 				f32 *dstSample = realSamples;
 
@@ -817,12 +816,9 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 	}
 
 	// Convert f32 samples back to i16 samples
-	f32 *srcSample = realSamples;
-	i16 *dstSample = audioBuffer.samples;
-	for (u32 i = 0; i < audioBuffer.frameCount; ++i)
+	for (u32 i = 0; i < outputSampleCount; ++i)
 	{
-		*dstSample++ = (i16)Clamp(*srcSample++, -32768.0f, 32767.0f);
-		*dstSample++ = (i16)Clamp(*srcSample++, -32768.0f, 32767.0f);
+		audioBuffer.samples[i] = (i16)Clamp(realSamples[i], -32768.0f, 32767.0f);
 	}
 }
 
@@ -954,7 +950,8 @@ void MusicPlay(Engine &engine, ID musicId)
 
 			if (module)
 			{
-				struct replay *replay = new_replay(module, 48000, 1, &audio.moduleArena);
+				ASSERT(calculate_mix_buf_len(AUDIO_FRAMES_PER_SECOND) <= (i32)ARRAY_COUNT(mixedSamples));
+				struct replay *replay = new_replay(module, AUDIO_FRAMES_PER_SECOND, 1, &audio.moduleArena);
 
 				if (replay)
 				{
