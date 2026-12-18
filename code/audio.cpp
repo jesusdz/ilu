@@ -243,6 +243,7 @@ bool InitializeAudio(Audio &audio, Arena &globalArena)
 
 	audio.musicBufferReadSampleIndex = 0;
 	audio.musicBufferWriteSampleIndex = 0;
+	audio.musicUnderrunCount = 0;
 
 	// Mod track
 
@@ -668,11 +669,11 @@ void PreRenderMusic(Audio &audio)
 		while ( GetSecondsElapsed(beginClock, GetClock()) < budgetSeconds )
 		{
 			const u32 readIndex = audio.musicBufferReadSampleIndex;
-			const u32 writtenSampleCount = writeIndex - readIndex;
-			ASSERT(writtenSampleCount <= audio.musicBufferSampleCount);
+			const u32 unreadSampleCount = writeIndex - readIndex;
+			ASSERT(unreadSampleCount <= audio.musicBufferSampleCount);
 
-			const u32 freeSampleCount = audio.musicBufferSampleCount - writtenSampleCount;
-			if ( writtenSampleCount >= maxAheadSampleCount || freeSampleCount < maxTickSampleCount )
+			const u32 freeSampleCount = audio.musicBufferSampleCount - unreadSampleCount;
+			if ( unreadSampleCount >= maxAheadSampleCount || freeSampleCount < maxTickSampleCount )
 			{
 				break;
 			}
@@ -726,17 +727,23 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 		FullReadBarrier();
 
 		const u32 mask = audio.musicBufferSampleCount - 1;
-		const u32 availableMusicSampleCount = writeIndex - readIndex;
-		const u32 musicSampleCount = Min(audioBuffer.frameCount * 2, availableMusicSampleCount);
+		const u32 neededSampleCount = audioBuffer.frameCount * 2;
+		const u32 unreadSampleCount = writeIndex - readIndex;
+		const u32 readSampleCount = Min(neededSampleCount, unreadSampleCount);
+		// An empty ring is not counted: the first callbacks after MusicPlay or MusicResume
+		// always find one, since PreRenderMusic only starts once the mixer is PLAYING.
+		if ( unreadSampleCount > 0 && unreadSampleCount < neededSampleCount ) {
+			audio.musicUnderrunCount = audio.musicUnderrunCount + 1;
+		}
 		f32 *dstSample = realSamples;
-		for (u32 i = 0; i < musicSampleCount; ++i)
+		for (u32 i = 0; i < readSampleCount; ++i)
 		{
 			*dstSample++ = (f32)audio.musicBuffer[(readIndex + i) & mask];
 		}
 
 		FullReadBarrier();
 
-		audio.musicBufferReadSampleIndex = readIndex + musicSampleCount;
+		audio.musicBufferReadSampleIndex = readIndex + readSampleCount;
 	}
 
 

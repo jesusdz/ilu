@@ -468,6 +468,7 @@ struct Audio
 	AudioState musicState;
 	volatile_u32 musicBufferReadSampleIndex;
 	volatile_u32 musicBufferWriteSampleIndex;
+	volatile_u32 musicUnderrunCount; // Mixer callbacks that ran out of music partway
 
 	u32 musicFileCount;
 	MusicFile musicFiles[MAX_MUSIC_FILES] = {};
