@@ -593,7 +593,10 @@ void StopAudioSource(u32 audioSourceIndex)
 void PreRenderAudio(Audio &audio)
 {
 	CompactAudio(audio);
+}
 
+void PreRenderMusic(Audio &audio)
+{
 	Clock beginClock = GetClock();
 
 	if ( audio.musicState == AUDIO_STATE_PLAYING && audio.moduleReplay != nullptr )

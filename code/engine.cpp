@@ -344,6 +344,8 @@ ENGINE_API void EngineFrame(Host &host)
 		UI_EndFrame(ui);
 #endif
 
+		PreRenderMusic(engine.audio);
+
 		// The audio pools are missing on purpose, CompactAudio runs on the mixing thread.
 		CompactRooms(engine.scene);
 		CompactEntities(engine.scene);

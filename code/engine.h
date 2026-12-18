@@ -1975,6 +1975,7 @@ void ResumeAudioSource(u32 audioSourceIndex);
 void StopAudioSource(u32 audioSourceIndex);
 
 void PreRenderAudio(Audio &audio);
+void PreRenderMusic(Audio &audio);
 void RenderAudio(Engine &engine, AudioBuffer &audioBuffer); // Streams clips from engine.package
 
 MusicFile &GetMusicFile(ID musicId);
