@@ -786,7 +786,7 @@ static void EditorRemoveSelection()
 
 		case EditorSelectedType_Audio:
 			for (u32 i = 0; i < ARRAY_COUNT(engine.audio.sources); ++i) {
-				if ( engine.audio.sources[i].clip == assetId ) {
+				if ( engine.audio.sources[i].clip.clipKey == assetId.slot ) {
 					StopAudioSource(i);
 				}
 			}

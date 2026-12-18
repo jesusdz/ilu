@@ -10,6 +10,7 @@ enum AudioCmdType : u32
 {
 	AudioCmd_SourcePlay,
 	AudioCmd_SourcePause,
+	AudioCmd_SourceResume,
 	AudioCmd_SourceStop,
 	AudioCmd_MusicPlay,
 	AudioCmd_MusicPause,
@@ -24,6 +25,7 @@ struct AudioCmd
 		u32 sourceIndex; // For active audio sources
 		u32 musicSkipTo;
 	};
+	AudioSourceClip clip;
 };
 
 struct AudioCmdQueue
@@ -48,15 +50,24 @@ static void AudioCmdQueue_Push(AudioCmd cmd)
 	queue.writePos = queue.writePos + 1;
 }
 
-static void AudioCmdQueue_ProcessCommand(Audio &audio, AudioCmd cmd)
+static void AudioCmdQueue_ProcessCommand(Audio &audio, const AudioCmd &cmd)
 {
 	switch (cmd.type)
 	{
 		case AudioCmd_SourcePlay:
+			audio.sources[cmd.sourceIndex].clip = cmd.clip;
+			audio.sources[cmd.sourceIndex].lastWriteSampleIndex = 0;
 			audio.sources[cmd.sourceIndex].state = AUDIO_STATE_PLAYING;
 			break;
 		case AudioCmd_SourcePause:
-			audio.sources[cmd.sourceIndex].state = AUDIO_STATE_PAUSED;
+			if ( audio.sources[cmd.sourceIndex].state == AUDIO_STATE_PLAYING ) {
+				audio.sources[cmd.sourceIndex].state = AUDIO_STATE_PAUSED;
+			}
+			break;
+		case AudioCmd_SourceResume:
+			if ( audio.sources[cmd.sourceIndex].state == AUDIO_STATE_PAUSED ) {
+				audio.sources[cmd.sourceIndex].state = AUDIO_STATE_PLAYING;
+			}
 			break;
 		case AudioCmd_SourceStop:
 			audio.sources[cmd.sourceIndex] = {};
@@ -469,21 +480,11 @@ void RemoveAudioClip(ID id)
 {
 	if (id)
 	{
-		// Marks only. The clip keeps its samples until CompactAudio, which runs on the
-		// mixing thread, so anything mid-playback still has something valid to read.
 		GetAudioClip(id).id = {};
 		Invalidate(id);
 	}
 }
 
-// Closing the gaps moves clip storage, and RenderAudio reads that storage by index,
-// so this must run on the thread that mixes rather than from the frame loop.
-// PreRenderAudio calls it, right before the mixer would next look anything up.
-//
-// TODO(jesus): that holds where USE_AUDIO_THREAD is 1 (win32, linux), where
-// PreRenderAudio and RenderAudio are both driven by AudioThread. On Android
-// USE_AUDIO_THREAD is 0 and AAudio calls RenderAudio from its own thread while
-// PreRenderAudio runs on the main one, so the two can overlap there.
 void CompactAudio(Audio &audio)
 {
 	COMPACT_ARRAY_BY_ID(AudioClip, audio.clips, audio.clipCount, id, nullptr, nullptr, nullptr);
@@ -493,21 +494,6 @@ void CompactAudio(Audio &audio)
 
 #define INVALID_AUDIO_CLIP U32_MAX
 #define INVALID_AUDIO_SOURCE U32_MAX
-
-//u32 FindAudioClipIndex(Engine &engine, const char *name)
-//{
-//	u32 audioClipIndex = INVALID_AUDIO_CLIP;
-//	for (u32 i = 0; i < audio.clipCount; ++i)
-//	{
-//		const AudioClip &audioClip = audio.clips[i];
-//		if (StrEq(audioClip.name, name))
-//		{
-//			audioClipIndex = INVALID_AUDIO_CLIP;
-//			break;
-//		}
-//	}
-//	return audioClipIndex;
-//}
 
 u32 FindFreeAudioSource(const Audio &audio)
 {
@@ -524,24 +510,65 @@ u32 FindFreeAudioSource(const Audio &audio)
 
 u32 PlayAudioClip(Audio &audio, ID clipId)
 {
-	const u32 audioSourceIndex = FindFreeAudioSource(audio);
+	u32 audioSourceIndex = INVALID_AUDIO_SOURCE;
 
-	if (audioSourceIndex == INVALID_AUDIO_SOURCE)
+	if (clipId)
 	{
-		LOG(Warning, "No available source to play audio clip\n");
+		audioSourceIndex = FindFreeAudioSource(audio);
+
+		if (audioSourceIndex != INVALID_AUDIO_SOURCE)
+		{
+			const AudioClip &audioClip = GetAudioClip(clipId);
+
+			AudioCmd cmd = { .type = AudioCmd_SourcePlay, .sourceIndex = audioSourceIndex };
+			cmd.clip.clipKey = clipId.slot;
+			cmd.clip.sampleCount = audioClip.sampleCount;
+			cmd.clip.packageOffset = audioClip.location.offset;
+			cmd.clip.fromPackage = IsAssetFromPackage(audioClip.flags);
+			if ( audioClip.filename ) {
+				StrCopyN(cmd.clip.filename.str, audioClip.filename, MAX_PATH_LENGTH - 1);
+			}
+
+			AudioCmdQueue_Push(cmd);
+		}
+		else
+		{
+			LOG(Warning, "No available source to play audio clip\n");
+		}
 	}
 	else
 	{
-		AudioSource &audioSource = audio.sources[audioSourceIndex];
-		audioSource.clip = clipId;
-		audioSource.lastWriteSampleIndex = 0;
-
-
-		AudioCmd cmd = { .type = AudioCmd_SourcePlay, .sourceIndex = audioSourceIndex };
-		AudioCmdQueue_Push(cmd);
+		LOG(Warning, "Cannot play an invalid audio clip\n");
 	}
 
 	return audioSourceIndex;
+}
+
+void PauseAudioSource(u32 audioSourceIndex)
+{
+	if ( audioSourceIndex < MAX_AUDIO_SOURCES )
+	{
+		AudioCmd cmd = { .type = AudioCmd_SourcePause, .sourceIndex = audioSourceIndex };
+		AudioCmdQueue_Push(cmd);
+	}
+}
+
+void ResumeAudioSource(u32 audioSourceIndex)
+{
+	if ( audioSourceIndex < MAX_AUDIO_SOURCES )
+	{
+		AudioCmd cmd = { .type = AudioCmd_SourceResume, .sourceIndex = audioSourceIndex };
+		AudioCmdQueue_Push(cmd);
+	}
+}
+
+void StopAudioSource(u32 audioSourceIndex)
+{
+	if ( audioSourceIndex < MAX_AUDIO_SOURCES )
+	{
+		AudioCmd cmd = { .type = AudioCmd_SourceStop, .sourceIndex = audioSourceIndex };
+		AudioCmdQueue_Push(cmd);
+	}
 }
 
 bool IsActiveAudioSource(const Audio &audio, u32 audioSourceIndex)
@@ -564,36 +591,10 @@ bool IsPausedAudioSource(const Audio &audio, u32 audioSourceIndex)
 	return paused;
 }
 
-void PauseAudioSource(u32 audioSourceIndex)
-{
-	AudioCmd cmd = { .type = AudioCmd_SourcePause, .sourceIndex = audioSourceIndex };
-	AudioCmdQueue_Push(cmd);
-}
-
-void ResumeAudioSource(u32 audioSourceIndex)
-{
-	AudioCmd cmd = { .type = AudioCmd_SourcePlay, .sourceIndex = audioSourceIndex };
-	AudioCmdQueue_Push(cmd);
-}
-
-void StopAudioSource(u32 audioSourceIndex)
-{
-	if ( audioSourceIndex < MAX_AUDIO_SOURCES )
-	{
-		AudioCmd cmd = { .type = AudioCmd_SourceStop, .sourceIndex = audioSourceIndex };
-		AudioCmdQueue_Push(cmd);
-	}
-}
-
 
 
 ////////////////////////////////////////////////////////////////////////
 // Music pre-render
-
-void PreRenderAudio(Audio &audio)
-{
-	CompactAudio(audio);
-}
 
 void PreRenderMusic(Audio &audio)
 {
@@ -688,103 +689,104 @@ void RenderAudio(Engine &engine, AudioBuffer &audioBuffer)
 
 
 	// Render audio clips
-	for (u32 i = 0; i < ARRAY_COUNT(audio.sources); ++i)
+	for (u32 sourceIndex = 0; sourceIndex < ARRAY_COUNT(audio.sources); ++sourceIndex)
 	{
-		AudioSource &audioSource = audio.sources[i];
+		AudioSource &audioSource = audio.sources[sourceIndex];
 
-		bool audioSourceIsValid = (bool)audioSource.clip;
-
-		if ( audioSourceIsValid && audioSource.state == AUDIO_STATE_PLAYING )
+		if ( audioSource.state == AUDIO_STATE_PLAYING )
 		{
-			AudioClip &audioClip = GetAudioClip(audioSource.clip);
+			const AudioSourceClip &sourceClip = audioSource.clip;
+			bool finished = sourceClip.sampleCount == 0;
 
-			const u32 chunkCount = (audioClip.sampleCount - 1) / AUDIO_CHUNK_SAMPLE_COUNT + 1;
-			const u32 currChunkIndex = audioSource.lastWriteSampleIndex / AUDIO_CHUNK_SAMPLE_COUNT;
-			const u32 nextChunkIndex = Min(currChunkIndex + 1, chunkCount - 1);
-
-			const u32 chunkIndices[] = { currChunkIndex, nextChunkIndex };
-			const u32 prefetchChunkCount = nextChunkIndex - currChunkIndex + 1;
-			ASSERT(prefetchChunkCount <= 2);
-
-			u32 requestedSampleCount = audioBuffer.frameCount * 2;
-
-			f32 *dstSample = realSamples;
-
-			for (u32 i = 0; i < prefetchChunkCount; ++i)
+			if ( !finished )
 			{
-				const u32 chunkIndex = chunkIndices[i];
-				const u32 firstSampleIndex = chunkIndex * AUDIO_CHUNK_SAMPLE_COUNT;
+				const u32 chunkCount = (sourceClip.sampleCount - 1) / AUDIO_CHUNK_SAMPLE_COUNT + 1;
+				const u32 currChunkIndex = audioSource.lastWriteSampleIndex / AUDIO_CHUNK_SAMPLE_COUNT;
+				const u32 nextChunkIndex = Min(currChunkIndex + 1, chunkCount - 1);
 
-				// Search chunk
-				AudioChunk *chunk = audio.audioChunkSentinel.next;
-				AudioChunk *end = &audio.audioChunkSentinel;
-				while (chunk != end)
+				const u32 chunkIndices[] = { currChunkIndex, nextChunkIndex };
+				const u32 prefetchChunkCount = nextChunkIndex - currChunkIndex + 1;
+				ASSERT(prefetchChunkCount <= 2);
+
+				u32 requestedSampleCount = audioBuffer.frameCount * 2;
+
+				f32 *dstSample = realSamples;
+
+				for (u32 prefetchIndex = 0; prefetchIndex < prefetchChunkCount; ++prefetchIndex)
 				{
-					if ( audioSource.clip == chunk->clipId && chunkIndex == chunk->index ) {
-						break;
-					}
-					chunk = chunk->next;
-				}
+					const u32 chunkIndex = chunkIndices[prefetchIndex];
+					const u32 firstSampleIndex = chunkIndex * AUDIO_CHUNK_SAMPLE_COUNT;
 
-				// No chunk found, get LRU and populate it
-				if ( chunk == end )
-				{
-					chunk = audio.audioChunkSentinel.prev;
-					chunk->clipId = audioSource.clip;
-					chunk->index = chunkIndex;
-
-					const u32 chunkSampleCount = (chunkIndex == chunkCount - 1) ? audioClip.sampleCount % AUDIO_CHUNK_SAMPLE_COUNT : AUDIO_CHUNK_SAMPLE_COUNT;
-					if ( IsAssetFromPackage(audioClip.flags) )
+					// Search chunk
+					AudioChunk *chunk = audio.audioChunkSentinel.next;
+					AudioChunk *end = &audio.audioChunkSentinel;
+					while (chunk != end)
 					{
-						FileSeek(engine.package.file, audioClip.location.offset + firstSampleIndex * sizeof(i16));
-						ReadFromFile(engine.package.file, chunk->samples, chunkSampleCount * sizeof(i16));
+						if ( sourceClip.clipKey == chunk->clipKey && chunkIndex == chunk->index ) {
+							break;
+						}
+						chunk = chunk->next;
 					}
-					else
+
+					// No chunk found, get LRU and populate it
+					if ( chunk == end )
 					{
-						LoadSamplesFromWAVFile(audioClip.filename, chunk->samples, firstSampleIndex, chunkSampleCount);
+						chunk = audio.audioChunkSentinel.prev;
+						chunk->clipKey = sourceClip.clipKey;
+						chunk->index = chunkIndex;
+
+						const u32 chunkSampleCount = Min(AUDIO_CHUNK_SAMPLE_COUNT, sourceClip.sampleCount - firstSampleIndex);
+						if ( sourceClip.fromPackage )
+						{
+							FileSeek(engine.package.file, sourceClip.packageOffset + firstSampleIndex * sizeof(i16));
+							ReadFromFile(engine.package.file, chunk->samples, chunkSampleCount * sizeof(i16));
+						}
+						else
+						{
+							LoadSamplesFromWAVFile(sourceClip.filename.str, chunk->samples, firstSampleIndex, chunkSampleCount);
+						}
 					}
+
+					// Remove chunk from the list
+					chunk->next->prev = chunk->prev;
+					chunk->prev->next = chunk->next;
+					// Put it back first in the list
+					chunk->next = audio.audioChunkSentinel.next;
+					chunk->prev = &audio.audioChunkSentinel;
+					chunk->next->prev = chunk;
+					chunk->prev->next = chunk;
+
+					// Copy requested samples from chunk to real samples
+					const i16 *srcSample = chunk->samples + audioSource.lastWriteSampleIndex - firstSampleIndex;
+
+					const u32 remainingClipSampleCount = sourceClip.sampleCount - audioSource.lastWriteSampleIndex;
+					const u32 remainingChunkSampleCount = firstSampleIndex + AUDIO_CHUNK_SAMPLE_COUNT - audioSource.lastWriteSampleIndex;
+					const u32 remainingSampleCount = Min(remainingClipSampleCount, remainingChunkSampleCount);
+					const u32 sampleCount = Min(remainingSampleCount, requestedSampleCount);
+
+					for (u32 sampleIndex = 0; sampleIndex < sampleCount; ++sampleIndex)
+					{
+						*dstSample += (f32)*srcSample;
+						dstSample++;
+						srcSample++;
+					}
+
+					audioSource.lastWriteSampleIndex += sampleCount;
+					if (audioSource.lastWriteSampleIndex >= sourceClip.sampleCount)
+					{
+						finished = true;
+					}
+
+					requestedSampleCount -= sampleCount;
 				}
-
-				// Remove chunk from the list
-				chunk->next->prev = chunk->prev;
-				chunk->prev->next = chunk->next;
-				// Put it back first in the list
-				chunk->next = audio.audioChunkSentinel.next;
-				chunk->prev = &audio.audioChunkSentinel;
-				chunk->next->prev = chunk;
-				chunk->prev->next = chunk;
-
-				// Copy requested samples from chunk to real samples
-				const i16 *srcSample = chunk->samples + audioSource.lastWriteSampleIndex - firstSampleIndex;
-
-				const u32 remainingClipSampleCount = audioClip.sampleCount - audioSource.lastWriteSampleIndex;
-				const u32 remainingChunkSampleCount = firstSampleIndex + AUDIO_CHUNK_SAMPLE_COUNT - audioSource.lastWriteSampleIndex;
-				const u32 remainingSampleCount = Min(remainingClipSampleCount, remainingChunkSampleCount);
-				const u32 sampleCount = Min(remainingSampleCount, requestedSampleCount);
-
-				for (u32 sampleIndex = 0; sampleIndex < sampleCount; ++sampleIndex)
-				{
-					*dstSample += (f32)*srcSample;
-					dstSample++;
-					srcSample++;
-				}
-
-				audioSource.lastWriteSampleIndex += sampleCount;
-				if (audioSource.lastWriteSampleIndex >= audioClip.sampleCount)
-				{
-					audioSourceIsValid = false;
-				}
-
-				requestedSampleCount -= sampleCount;
 			}
 
 			FullWriteBarrier();
-		}
 
-		if ( !audioSourceIsValid )
-		{
-			// This implies AUDIO_STATE_IDLE
-			audioSource = {};
+			if ( finished )
+			{
+				audioSource = {};
+			}
 		}
 	}
 
@@ -860,7 +862,6 @@ void DestroyMusicFile(ID id)
 {
 	if ( id )
 	{
-		// Marks only, see RemoveAudioClip
 		GetMusicFile(id).id = {};
 		Invalidate(id);
 	}

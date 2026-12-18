@@ -115,7 +115,6 @@ struct Platform
 	void (*EngineModuleUnloading)(Host &);
 	bool (*EngineInitializeSystems)(Host &);
 	void (*EngineFrame)(Host &);
-	void (*EnginePreRenderAudio)(Host &);
 	void (*EngineRenderAudio)(Host &, AudioBuffer &audioBuffer);
 	void (*EngineCleanupSystems)(Host &);
 	bool (*EngineWindowInitialize)(Host &);
@@ -471,11 +470,6 @@ static void UpdateKeyModifiers(Window &window)
 static void UpdateAudio(Platform &platform)
 {
 	UpdateAudioDevice(platform);
-
-	if ( platform.EnginePreRenderAudio )
-	{
-		platform.EnginePreRenderAudio(platform.host);
-	}
 }
 
 static bool InitializeAudio(Platform &platform)
@@ -486,11 +480,6 @@ static bool InitializeAudio(Platform &platform)
 	{
 		LOG(Info, "- EngineRenderAudio not provided, audio system not required\n");
 		return true;
-	}
-
-	if ( platform.EnginePreRenderAudio == nullptr )
-	{
-		LOG(Info, "- EnginePreRenderAudio not provided (you might want it to pre-render costly stuff)\n");
 	}
 
 	PlatformAudio &audio = platform.audio;
@@ -1172,7 +1161,6 @@ static bool LoadEngineDLL(Platform &platform)
 
 	// The engine is allowed to ship without audio
 	LOAD_ENGINE_SYMBOL_OPTIONAL(EngineRenderAudio,    void (*)(Host &, AudioBuffer &));
-	LOAD_ENGINE_SYMBOL_OPTIONAL(EnginePreRenderAudio, void (*)(Host &));
 
 	// Platform interface exposed to engine
 	platform.host.platformAPI.PlatformQuit        = PlatformQuit;

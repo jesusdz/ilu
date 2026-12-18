@@ -346,7 +346,7 @@ ENGINE_API void EngineFrame(Host &host)
 
 		PreRenderMusic(engine.audio);
 
-		// The audio pools are missing on purpose, CompactAudio runs on the mixing thread.
+		CompactAudio(engine.audio);
 		CompactRooms(engine.scene);
 		CompactEntities(engine.scene);
 		CompactSprites(engine.scene);
@@ -368,17 +368,9 @@ ENGINE_API void EngineFrame(Host &host)
 	UpdateFrameTime(engine.time);
 }
 
-ENGINE_API void EnginePreRenderAudio(Host &host)
-{
-	PROFILE_THREAD("Audio");
-	PROFILE_FLUSH();
-	PROFILE_BLOCK(PreRenderAudio);
-	Engine &engine = GetEngine();
-	PreRenderAudio(engine.audio);
-}
-
 ENGINE_API void EngineRenderAudio(Host &host, AudioBuffer &audioBuffer)
 {
+	PROFILE_THREAD("Audio");
 	PROFILE_FLUSH();
 	PROFILE_BLOCK(RenderAudio);
 	Engine &engine = GetEngine();

@@ -2437,7 +2437,7 @@ void SceneClean(Engine &engine)
 	CompactMaterials(engine.gfx);
 	CompactTextures(engine.gfx);
 	CompactFonts(engine.gfx);
-	// The audio pools are not compacted here: only the mixing thread may move that
+	CompactAudio(engine.audio);
 
 	PackageClose(engine);
 	engine.game.sceneTxtPath = {};

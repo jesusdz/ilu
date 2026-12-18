@@ -403,16 +403,28 @@ enum AudioState
 	AUDIO_STATE_PAUSED,
 };
 
+// What the mixer needs from a clip, copied when the sound starts: the mixer never resolves
+// the clip's ID, and the filename is copied because the clip's string can be freed with
+// the scene's data arena while the mixer is still streaming from that file.
+struct AudioSourceClip
+{
+	u32 clipKey;
+	u32 sampleCount;
+	u32 packageOffset;
+	bool fromPackage;
+	FilePath filename;
+};
+
 struct AudioSource
 {
-	ID clip;
+	AudioSourceClip clip;
 	u32 lastWriteSampleIndex = 0;
 	AudioState state;
 };
 
 struct AudioChunk
 {
-	ID clipId;
+	u32 clipKey;
 	u32 index;
 	i16 samples[AUDIO_CHUNK_SAMPLE_COUNT];
 	AudioChunk *prev;
@@ -435,9 +447,6 @@ struct MusicFile
 
 struct Audio
 {
-	// Compact, no holes, like the rest of the pools. Unlike the rest, these are read
-	// by the mixing thread, so CompactAudio is what closes the gaps and it runs from
-	// PreRenderAudio rather than from the frame loop. See CompactAudio.
 	u32 clipCount;
 	AudioClip clips[MAX_AUDIO_CLIPS] = {};
 
@@ -1974,7 +1983,6 @@ void PauseAudioSource(u32 audioSourceIndex);
 void ResumeAudioSource(u32 audioSourceIndex);
 void StopAudioSource(u32 audioSourceIndex);
 
-void PreRenderAudio(Audio &audio);
 void PreRenderMusic(Audio &audio);
 void RenderAudio(Engine &engine, AudioBuffer &audioBuffer); // Streams clips from engine.package
 
