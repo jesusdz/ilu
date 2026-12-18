@@ -912,21 +912,29 @@ void MusicPlay(Engine &engine, ID musicId)
 		{
 			const char *filename = musicFile.filename;
 			FilePath filePath = MakePath( AssetDir, filename );
-			chunk = *PushFile( audio.moduleArena, filePath.str );
-
-			if ( chunk.bytes != nullptr ) {
-				LOG(Info, "%s loaded correctly from disk\n", filename);
+			DataChunk *chunkPtr = PushFile( audio.moduleArena, filePath.str );
+			if ( !chunkPtr ) {
+				LOG(Warning, "Could not read music file %s (missing, empty or unreadable)\n", filePath.str);
+			} else if ( !chunkPtr->bytes ) {
+				LOG(Warning, "Could not load music file %s (not enough space in the MOD arena)\n", filename);
+			} else {
+				chunk = *chunkPtr;
 			}
 		}
 		else
 		{
-			FileSeek(engine.package.file, musicFile.location.offset);
-			chunk.size = musicFile.location.size;
-			chunk.bytes = PushArray(audio.moduleArena, byte, chunk.size);
-			ReadFromFile(engine.package.file, chunk.bytes, chunk.size);
+			byte *bytes = PushArray(audio.moduleArena, byte, musicFile.location.size);
+			if ( !bytes ) {
+				LOG(Warning, "Could not load music file %s (not enough space in the MOD arena)\n", musicFile.name);
+			} else if ( !FileSeek(engine.package.file, musicFile.location.offset) || !ReadFromFile(engine.package.file, bytes, musicFile.location.size) ) {
+				LOG(Warning, "Could not read music file %s from the package\n", musicFile.name);
+			} else {
+				chunk.bytes = bytes;
+				chunk.size = musicFile.location.size;
+			}
 		}
 
-		if ( chunk.bytes != nullptr )
+		if ( chunk.bytes )
 		{
 			char message[64];
 			struct data data;
