@@ -433,6 +433,42 @@ struct AudioChunk
 	AudioChunk *next;
 };
 
+#define AUDIO_CMD_QUEUE_CAPACITY 64
+
+enum AudioCmdType : u32
+{
+	AudioCmd_SourcePlay,
+	AudioCmd_SourcePause,
+	AudioCmd_SourceResume,
+	AudioCmd_SourceStop,
+	AudioCmd_MusicPlay,
+	AudioCmd_MusicPause,
+	AudioCmd_MusicStop,
+	AudioCmd_StopAll,
+	AudioCmd_PackageOpen,
+	AudioCmd_PackageClose,
+};
+
+struct AudioCmd
+{
+	AudioCmdType type;
+	union {
+		u32 sourceHandle;
+		u32 musicSkipTo;
+	};
+	union {
+		AudioSourceClip clip;    // AudioCmd_SourcePlay
+		FilePath packagePath;    // AudioCmd_PackageOpen
+	};
+};
+
+struct AudioCmdQueue
+{
+	AudioCmd slots[AUDIO_CMD_QUEUE_CAPACITY];
+	volatile_u32 writePos;
+	volatile_u32 readPos;
+};
+
 REFLEX()
 struct MusicFile
 {
@@ -456,6 +492,8 @@ struct Audio
 	// The game names a play by its handle, never by a source index.
 	AudioSource sources[MAX_AUDIO_SOURCES] = {};
 	u32 nextSourceHandle; // Game thread only
+
+	AudioCmdQueue cmdQueue;
 
 	// Circular list of audio chunks
 	AudioChunk audioChunkSentinel;

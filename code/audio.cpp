@@ -44,44 +44,6 @@ static u32 FindAudioSource(const Audio &audio, u32 handle)
 ////////////////////////////////////////////////////////////////////////
 // Audio command queue
 
-#define AUDIO_CMD_QUEUE_CAPACITY 64
-
-enum AudioCmdType : u32
-{
-	AudioCmd_SourcePlay,
-	AudioCmd_SourcePause,
-	AudioCmd_SourceResume,
-	AudioCmd_SourceStop,
-	AudioCmd_MusicPlay,
-	AudioCmd_MusicPause,
-	AudioCmd_MusicStop,
-	AudioCmd_StopAll,
-	AudioCmd_PackageOpen,
-	AudioCmd_PackageClose,
-};
-
-struct AudioCmd
-{
-	AudioCmdType type;
-	union {
-		u32 sourceHandle;
-		u32 musicSkipTo;
-	};
-	union {
-		AudioSourceClip clip;    // AudioCmd_SourcePlay
-		FilePath packagePath;    // AudioCmd_PackageOpen
-	};
-};
-
-struct AudioCmdQueue
-{
-	AudioCmd slots[AUDIO_CMD_QUEUE_CAPACITY];
-	volatile_u32 writePos;
-	volatile_u32 readPos;
-};
-
-static AudioCmdQueue sAudioCmdQueue = {};
-
 // False only when the queue is full and the command was dropped.
 static bool AudioCmdQueue_Push(const AudioCmd &cmd)
 {
@@ -89,7 +51,7 @@ static bool AudioCmdQueue_Push(const AudioCmd &cmd)
 
 	if ( GetHost().hasAudioOutput )
 	{
-		AudioCmdQueue &queue = sAudioCmdQueue;
+		AudioCmdQueue &queue = GetEngine().audio.cmdQueue;
 		if ( queue.writePos - queue.readPos < AUDIO_CMD_QUEUE_CAPACITY )
 		{
 			queue.slots[queue.writePos % AUDIO_CMD_QUEUE_CAPACITY] = cmd;
@@ -173,14 +135,15 @@ static void AudioCmdQueue_ProcessCommand(Audio &audio, const AudioCmd &cmd)
 
 static void AudioCmdQueue_Process(Audio &audio)
 {
-	AudioCmdQueue &queue = sAudioCmdQueue;
-    while (queue.readPos != queue.writePos)
-    {
-        const AudioCmd &cmd = queue.slots[queue.readPos % AUDIO_CMD_QUEUE_CAPACITY];
-        AudioCmdQueue_ProcessCommand(audio, cmd);
-        FullReadBarrier();
-        queue.readPos = queue.readPos + 1;
-    }
+	AudioCmdQueue &queue = audio.cmdQueue;
+	while (queue.readPos != queue.writePos)
+	{
+		FullReadBarrier();
+		const AudioCmd &cmd = queue.slots[queue.readPos % AUDIO_CMD_QUEUE_CAPACITY];
+		AudioCmdQueue_ProcessCommand(audio, cmd);
+		FullReadBarrier();
+		queue.readPos = queue.readPos + 1;
+	}
 }
 
 
