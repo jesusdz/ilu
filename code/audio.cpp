@@ -795,8 +795,8 @@ void RenderAudio(Engine &engine, AudioBuffer &audioBuffer)
 	i16 *dstSample = audioBuffer.samples;
 	for (u32 i = 0; i < audioBuffer.frameCount; ++i)
 	{
-		*dstSample++ = (i16)*srcSample++;
-		*dstSample++ = (i16)*srcSample++;
+		*dstSample++ = (i16)Clamp(*srcSample++, -32768.0f, 32767.0f);
+		*dstSample++ = (i16)Clamp(*srcSample++, -32768.0f, 32767.0f);
 	}
 }
 
