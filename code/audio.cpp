@@ -4,7 +4,6 @@
 ////////////////////////////////////////////////////////////////////////
 // Audio sources
 
-#define INVALID_AUDIO_CLIP U32_MAX
 #define INVALID_AUDIO_SOURCE_INDEX U32_MAX
 
 static u32 AllocateAudioSource(const Audio &audio)
@@ -85,10 +84,16 @@ static void AudioCmdQueue_Push(AudioCmd cmd)
 	}
 
 	AudioCmdQueue &queue = sAudioCmdQueue;
-	ASSERT( queue.writePos - queue.readPos < AUDIO_CMD_QUEUE_CAPACITY );
-	queue.slots[queue.writePos % AUDIO_CMD_QUEUE_CAPACITY] = cmd;
-	FullWriteBarrier();
-	queue.writePos = queue.writePos + 1;
+	if ( queue.writePos - queue.readPos < AUDIO_CMD_QUEUE_CAPACITY )
+	{
+		queue.slots[queue.writePos % AUDIO_CMD_QUEUE_CAPACITY] = cmd;
+		FullWriteBarrier();
+		queue.writePos = queue.writePos + 1;
+	}
+	else
+	{
+		LOG(Warning, "Audio command queue is full, dropping command %u\n", (u32)cmd.type);
+	}
 }
 
 static void AudioCmdQueue_ProcessCommand(Audio &audio, const AudioCmd &cmd)
@@ -165,7 +170,7 @@ static void AudioCmdQueue_Process(Audio &audio)
 // At 48000 Hz, 2 channels, 2 bytes per mono sample, 1MB is about 6 seconds of audio
 
 #define AUDIO_CHUNK_MEMORY MB(4)
-#define AUDIO_MUSIC_MEMORY MB(4)
+#define AUDIO_MUSIC_MEMORY KB(256)
 #define AUDIO_MODULE_MEMORY MB(2)
 
 CT_ASSERT(IsPowerOfTwo(AUDIO_MUSIC_MEMORY / sizeof(i16)));
@@ -238,7 +243,7 @@ bool InitializeAudio(Audio &audio, Arena &globalArena)
 ////////////////////////////////////////////////////////////////////////
 // WAV file loading
 
-#define QUAD_CHAR(a,b,c,d) (a) | (b<<8) | (c<<16) | (d<<24)
+#define QUAD_CHAR(a,b,c,d) ((a) | ((b)<<8) | ((c)<<16) | ((d)<<24))
 
 enum RIFFCode
 {
@@ -373,7 +378,7 @@ bool LoadSamplesFromWAVFile(const char *filename, void *samples, u32 firstSample
 		WAVE_chunk Chunk;
 		WAVE_fmt Fmt;
 		const u32 dataOffset = firstSampleIndex * sizeof(i16);
-		const u32 dataSize = sampleCount * sizeof(i16);;
+		const u32 dataSize = sampleCount * sizeof(i16);
 
 		fread(&Header, sizeof(Header), 1, file);
 		ASSERT(Header.ChunkID == RIFF_RIFF); // "RIFF"
@@ -420,44 +425,15 @@ bool LoadSamplesFromWAVFile(const char *filename, void *samples, u32 firstSample
 	}
 }
 
+
+
+////////////////////////////////////////////////////////////////////////
+// MOD file loading
+
 static i32 mixedSamples[48000/3];
 
-void LoadSamplesFromModFile(struct replay *replay, void *samples, u32 firstSampleIndex, u32 sampleCount)
-{
-	ASSERT(firstSampleIndex % 2 == 0);
-	ASSERT(sampleCount % 2 == 0);
-	i32 stereoSampleCount = U32ToI32(sampleCount/2);
-	i32 firstStereoSample = U32ToI32(firstSampleIndex/2);
-	i32 lastStereoSample = firstStereoSample + stereoSampleCount;
-
-	//i32 currentStereoSample = ModuleReplaySetSamplePos(replay, firstStereoSample);
-	i32 currentStereoSample = replay_seek(replay, firstStereoSample);
-	ASSERT(currentStereoSample <= firstStereoSample);
-
-	LOG(Info, "SetPos(%d) vs. WantPos(%u)\n", currentStereoSample, firstStereoSample);
-
-	i16 *dstSamples = (i16*)samples;
-
-	while (currentStereoSample < lastStereoSample)
-	{
-		i32 *srcSamples = mixedSamples;
-		i32 renderedStereoSampleCount = replay_get_audio(replay, srcSamples, 0 );
-		LOG(Info, "- Rendered %u stereo samples\n", renderedStereoSampleCount);
-
-		for (u32 i = 0; i < renderedStereoSampleCount && currentStereoSample < lastStereoSample; ++i)
-		{
-			if ( currentStereoSample >= firstStereoSample && currentStereoSample < lastStereoSample )
-			{
-				*dstSamples++ = ClipI32ToI16( *srcSamples++ );
-				*dstSamples++ = ClipI32ToI16( *srcSamples++ );
-			}
-			++currentStereoSample;
-		}
-	}
-}
-
 // returns the number of mono samples loaded
-u32 LoadSamplesFromModFile(struct replay *replay, i16 *ring, u32 ringMask, u32 writeIndex)
+static u32 LoadSamplesFromModFile(struct replay *replay, i16 *ring, u32 ringMask, u32 writeIndex)
 {
 	const i32 renderedFrameCount = replay_get_audio(replay, mixedSamples, 0);
 	const u32 renderedSampleCount = (u32)renderedFrameCount * 2;
@@ -630,6 +606,7 @@ void PreRenderMusic(Audio &audio)
 		const u32 maxTickSampleCount = ARRAY_COUNT(mixedSamples);
 		const u32 maxAheadSampleCount = 48000 * 2;
 		const float budgetSeconds = 0.007f;
+		ASSERT(maxAheadSampleCount + maxTickSampleCount <= audio.musicBufferSampleCount);
 
 		u32 writeIndex = audio.musicBufferWriteSampleIndex;
 
@@ -678,7 +655,7 @@ void RenderAudio(Engine &engine, AudioBuffer &audioBuffer)
 
 	Scratch scratch;
 
-	f32 *realSamples = PushArray(scratch.arena, f32, audioBuffer.frameCount * 2.0f );
+	f32 *realSamples = PushArray(scratch.arena, f32, audioBuffer.frameCount * 2 );
 
 	// Clear sound buffer
 	f32 *samplePtr = realSamples;
@@ -803,8 +780,6 @@ void RenderAudio(Engine &engine, AudioBuffer &audioBuffer)
 				}
 			}
 
-			FullWriteBarrier();
-
 			if ( finished )
 			{
 				audioSource = {};
@@ -902,7 +877,6 @@ void MusicPlay(Engine &engine, ID musicId)
 		MusicStop(audio);
 
 		ResetArena( audio.moduleArena );
-		audio.module = nullptr;
 		audio.moduleReplay = nullptr;
 
 		MusicFile &musicFile = GetMusicFile(musicId);
@@ -948,16 +922,13 @@ void MusicPlay(Engine &engine, ID musicId)
 
 				if (replay)
 				{
-					audio.module = module;
 					audio.moduleReplay = replay;
 					audio.musicFile = musicId;
-					audio.moduleSampleCount = replay_calculate_duration( audio.moduleReplay ) * 2;
 				}
 				else
 				{
 					LOG(Warning, "Could not create music file replay\n");
 					ResetArena(audio.moduleArena);
-					audio.module = nullptr;
 				}
 			}
 			else

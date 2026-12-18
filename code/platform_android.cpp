@@ -416,6 +416,11 @@ static bool InitializeAudioDevice(Platform &platform)
 			// aaudio_format_t dataFormat = AAudioStream_getDataFormat(stream);
 			// if (dataFormat == AAUDIO_FORMAT_PCM_I16) { }
 
+			const int32_t streamSampleRate = AAudioStream_getSampleRate(stream);
+			if ( streamSampleRate != (int32_t)audio.framesPerSecond ) {
+				LOG(Error, "- AAudioStream runs at %d Hz instead of %u Hz, audio will play off-pitch\n", streamSampleRate, audio.framesPerSecond);
+			}
+
 			result = AAudioStream_requestStart(stream);
 			if ( result == AAUDIO_OK )
 			{

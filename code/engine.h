@@ -476,8 +476,6 @@ struct Audio
 
 	// MOD tracks
 	Arena moduleArena;
-	u32 moduleSampleCount;
-	struct module *module; // ibxm.h type
 	struct replay *moduleReplay; // ibxm.h type
 
 	bool initialized;
