@@ -79,7 +79,7 @@ static void AudioCmdQueue_ProcessCommand(Audio &audio, const AudioCmd &cmd)
 			const u32 sourceIndex = AllocateAudioSource(audio);
 			audio.sources[sourceIndex].handle = cmd.sourceHandle;
 			audio.sources[sourceIndex].clip = cmd.clip;
-			audio.sources[sourceIndex].lastWriteSampleIndex = 0;
+			audio.sources[sourceIndex].playSampleIndex = 0;
 			audio.sources[sourceIndex].state = AUDIO_STATE_PLAYING;
 			break;
 		}
@@ -109,10 +109,10 @@ static void AudioCmdQueue_ProcessCommand(Audio &audio, const AudioCmd &cmd)
 			break;
 		}
 		case AudioCmd_MusicPlay:
-			if (cmd.music.valid && (cmd.music.reload || !audio.moduleReplay)) {
+			if (cmd.music.valid && (cmd.music.reload || !audio.musicReplay)) {
 				MusicLoad(audio, cmd.music);
 			}
-			if (audio.moduleReplay) {
+			if (audio.musicReplay) {
 				audio.musicState = AUDIO_STATE_PLAYING;
 			}
 			break;
@@ -163,7 +163,7 @@ static void AudioCmdQueue_Process(Audio &audio)
 
 #define AUDIO_CHUNK_MEMORY MB(4)
 #define AUDIO_MODULE_MEMORY MB(2)
-#define AUDIO_MODULE_MIX_SAMPLE_COUNT (AUDIO_FRAMES_PER_SECOND/3) // One replay tick at the slowest tempo (32 BPM)
+#define AUDIO_MUSIC_TICK_SAMPLE_COUNT (AUDIO_FRAMES_PER_SECOND/3) // One replay tick at the slowest tempo (32 BPM)
 
 bool InitializeAudio(Audio &audio, Arena &globalArena)
 {
@@ -204,20 +204,20 @@ bool InitializeAudio(Audio &audio, Arena &globalArena)
 	audio.nextSourceHandle = 1;
 
 	// Allocate music mix buffer
-	audio.moduleMixSamples = PushArray(globalArena, i32, AUDIO_MODULE_MIX_SAMPLE_COUNT);
-	if ( audio.moduleMixSamples == nullptr )
+	audio.musicTickSamples = PushArray(globalArena, i32, AUDIO_MUSIC_TICK_SAMPLE_COUNT);
+	if ( audio.musicTickSamples == nullptr )
 	{
 		LOG(Error, "- Could not allocate the music mix buffer\n");
 		return false;
 	}
-	audio.moduleMixSampleCount = 0;
-	audio.moduleMixReadIndex = 0;
+	audio.musicTickSampleCount = 0;
+	audio.musicTickReadIndex = 0;
 
 	// Mod track
-	audio.moduleArena = PushSubArena(globalArena, AUDIO_MODULE_MEMORY, "MOD arena");
-	audio.moduleReplay = nullptr;
+	audio.musicArena = PushSubArena(globalArena, AUDIO_MODULE_MEMORY, "MOD arena");
+	audio.musicReplay = nullptr;
 	audio.musicState = AUDIO_STATE_IDLE;
-	audio.musicFile = {};
+	audio.requestedMusic = {};
 
 	// Initialized!
 	FullWriteBarrier();
@@ -456,10 +456,10 @@ bool LoadSamplesFromWAVFile(const char *filename, void *samples, u32 firstSample
 static void MusicUnload(Audio &audio)
 {
 	audio.musicState = AUDIO_STATE_IDLE;
-	audio.moduleReplay = nullptr;
-	audio.moduleMixSampleCount = 0;
-	audio.moduleMixReadIndex = 0;
-	ResetArena(audio.moduleArena);
+	audio.musicReplay = nullptr;
+	audio.musicTickSampleCount = 0;
+	audio.musicTickReadIndex = 0;
+	ResetArena(audio.musicArena);
 }
 
 static void MusicLoad(Audio &audio, const MusicSource &source)
@@ -470,7 +470,7 @@ static void MusicLoad(Audio &audio, const MusicSource &source)
 
 	if ( source.fromPackage )
 	{
-		byte *bytes = PushArray(audio.moduleArena, byte, source.packageSize);
+		byte *bytes = PushArray(audio.musicArena, byte, source.packageSize);
 		if ( bytes ) {
 			const bool seeked = FileSeek(audio.packageFile, source.packageOffset);
 			bool read = false;
@@ -489,7 +489,7 @@ static void MusicLoad(Audio &audio, const MusicSource &source)
 	}
 	else
 	{
-		DataChunk *chunkPtr = PushFile( audio.moduleArena, source.filepath.str );
+		DataChunk *chunkPtr = PushFile( audio.musicArena, source.filepath.str );
 		if ( chunkPtr ) {
 			chunk = *chunkPtr;
 		} else {
@@ -503,16 +503,16 @@ static void MusicLoad(Audio &audio, const MusicSource &source)
 		struct data data;
 		data.buffer = (char*)chunk.bytes;
 		data.length = chunk.size;
-		struct module *module = module_load(&data, message, &audio.moduleArena);
+		struct module *module = module_load(&data, message, &audio.musicArena);
 
 		if (module)
 		{
-			ASSERT(calculate_mix_buf_len(AUDIO_FRAMES_PER_SECOND) <= (i32)AUDIO_MODULE_MIX_SAMPLE_COUNT);
-			struct replay *replay = new_replay(module, AUDIO_FRAMES_PER_SECOND, 1, &audio.moduleArena);
+			ASSERT(calculate_mix_buf_len(AUDIO_FRAMES_PER_SECOND) <= (i32)AUDIO_MUSIC_TICK_SAMPLE_COUNT);
+			struct replay *replay = new_replay(module, AUDIO_FRAMES_PER_SECOND, 1, &audio.musicArena);
 
 			if (replay)
 			{
-				audio.moduleReplay = replay;
+				audio.musicReplay = replay;
 			}
 			else
 			{
@@ -525,9 +525,9 @@ static void MusicLoad(Audio &audio, const MusicSource &source)
 		}
 	}
 
-	if ( audio.moduleReplay == nullptr )
+	if ( audio.musicReplay == nullptr )
 	{
-		ResetArena(audio.moduleArena);
+		ResetArena(audio.musicArena);
 	}
 }
 
@@ -700,7 +700,7 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 	}
 
 	// Render music
-	if ( audio.musicState == AUDIO_STATE_PLAYING && audio.moduleReplay != nullptr )
+	if ( audio.musicState == AUDIO_STATE_PLAYING && audio.musicReplay != nullptr )
 	{
 		// Mixes the playing track into samples, a replay tick at a time. A tick rarely matches the
 		// callback length, so what is left of the last one is kept for the next callback.
@@ -709,27 +709,27 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 
 		while ( mixedCount < outputSampleCount )
 		{
-			if ( audio.moduleMixReadIndex == audio.moduleMixSampleCount )
+			if ( audio.musicTickReadIndex == audio.musicTickSampleCount )
 			{
-				const i32 frameCount = replay_get_audio(audio.moduleReplay, audio.moduleMixSamples, 0);
-				audio.moduleMixSampleCount = (u32)frameCount * AUDIO_CHANNEL_COUNT;
-				audio.moduleMixReadIndex = 0;
-				ASSERT(audio.moduleMixSampleCount <= AUDIO_MODULE_MIX_SAMPLE_COUNT);
+				const i32 frameCount = replay_get_audio(audio.musicReplay, audio.musicTickSamples, 0);
+				audio.musicTickSampleCount = (u32)frameCount * AUDIO_CHANNEL_COUNT;
+				audio.musicTickReadIndex = 0;
+				ASSERT(audio.musicTickSampleCount <= AUDIO_MUSIC_TICK_SAMPLE_COUNT);
 
-				if ( audio.moduleMixSampleCount == 0 ) {
+				if ( audio.musicTickSampleCount == 0 ) {
 					break;
 				}
 			}
 
-			const u32 count = Min(outputSampleCount - mixedCount, audio.moduleMixSampleCount - audio.moduleMixReadIndex);
-			const i32 *src = audio.moduleMixSamples + audio.moduleMixReadIndex;
+			const u32 count = Min(outputSampleCount - mixedCount, audio.musicTickSampleCount - audio.musicTickReadIndex);
+			const i32 *src = audio.musicTickSamples + audio.musicTickReadIndex;
 			f32 *dst = realSamples + mixedCount;
 			for (u32 i = 0; i < count; ++i)
 			{
 				dst[i] += (f32)ClipI32ToI16(src[i]);
 			}
 
-			audio.moduleMixReadIndex += count;
+			audio.musicTickReadIndex += count;
 			mixedCount += count;
 		}
 	}
@@ -747,7 +747,7 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 			if ( !finished )
 			{
 				const u32 chunkCount = (sourceClip.sampleCount - 1) / AUDIO_CHUNK_SAMPLE_COUNT + 1;
-				const u32 currChunkIndex = audioSource.lastWriteSampleIndex / AUDIO_CHUNK_SAMPLE_COUNT;
+				const u32 currChunkIndex = audioSource.playSampleIndex / AUDIO_CHUNK_SAMPLE_COUNT;
 				const u32 nextChunkIndex = Min(currChunkIndex + 1, chunkCount - 1);
 
 				const u32 chunkIndices[] = { currChunkIndex, nextChunkIndex };
@@ -809,10 +809,10 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 					chunk->prev->next = chunk;
 
 					// Copy requested samples from chunk to real samples
-					const i16 *srcSample = chunk->samples + audioSource.lastWriteSampleIndex - firstSampleIndex;
+					const i16 *srcSample = chunk->samples + audioSource.playSampleIndex - firstSampleIndex;
 
-					const u32 remainingClipSampleCount = sourceClip.sampleCount - audioSource.lastWriteSampleIndex;
-					const u32 remainingChunkSampleCount = firstSampleIndex + AUDIO_CHUNK_SAMPLE_COUNT - audioSource.lastWriteSampleIndex;
+					const u32 remainingClipSampleCount = sourceClip.sampleCount - audioSource.playSampleIndex;
+					const u32 remainingChunkSampleCount = firstSampleIndex + AUDIO_CHUNK_SAMPLE_COUNT - audioSource.playSampleIndex;
 					const u32 remainingSampleCount = Min(remainingClipSampleCount, remainingChunkSampleCount);
 					const u32 sampleCount = Min(remainingSampleCount, requestedSampleCount);
 
@@ -823,8 +823,8 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 						srcSample++;
 					}
 
-					audioSource.lastWriteSampleIndex += sampleCount;
-					if (audioSource.lastWriteSampleIndex >= sourceClip.sampleCount)
+					audioSource.playSampleIndex += sampleCount;
+					if (audioSource.playSampleIndex >= sourceClip.sampleCount)
 					{
 						finished = true;
 					}
@@ -934,14 +934,14 @@ void MusicPlay(Engine &engine, ID musicId)
 			cmd.music.filepath = MakePath( AssetDir, musicFile.filename );
 		}
 		cmd.music.valid = true;
-		cmd.music.reload = musicId != audio.musicFile; // Same track: resume it, don't restart it
+		cmd.music.reload = musicId != audio.requestedMusic; // Same track: resume it, don't restart it
 	}
 
 	// Only a delivered command changes the track: if it were dropped, the next play of the
 	// same ID would not ask for a reload and the mixer would resume the previous track.
 	if ( AudioCmdQueue_Push(cmd) && musicId )
 	{
-		audio.musicFile = musicId;
+		audio.requestedMusic = musicId;
 	}
 }
 
@@ -953,7 +953,7 @@ void MusicPause()
 
 void MusicStop(Audio &audio)
 {
-	audio.musicFile = {};
+	audio.requestedMusic = {};
 	const AudioCmd cmd = { .type = AudioCmd_MusicStop };
 	AudioCmdQueue_Push(cmd);
 }

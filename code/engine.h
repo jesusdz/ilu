@@ -422,7 +422,7 @@ struct AudioSource
 {
 	u32 handle;
 	AudioSourceClip clip;
-	u32 lastWriteSampleIndex = 0;
+	u32 playSampleIndex = 0;
 	AudioState state;
 };
 
@@ -511,15 +511,15 @@ struct Audio
 	u32 musicFileCount;
 	MusicFile musicFiles[MAX_MUSIC_FILES] = {};
 
-	ID musicFile; // Music file last delivered to the mixer by MusicPlay, game thread only
+	ID requestedMusic; // Music file last delivered to the mixer by MusicPlay, game thread only
 
 	// MOD tracks
 	AudioState musicState;
-	Arena moduleArena;
-	struct replay *moduleReplay; // ibxm.h type
-	u32 moduleMixSampleCount;
-	u32 moduleMixReadIndex;
-	i32 *moduleMixSamples;
+	Arena musicArena;
+	struct replay *musicReplay; // ibxm.h type
+	u32 musicTickSampleCount;
+	u32 musicTickReadIndex;
+	i32 *musicTickSamples;
 
 	// The mixer's own handle to the open package: a File carries a seek position, so the
 	// game thread's engine.package.file must never be used from the mixing thread. Only the

@@ -794,7 +794,7 @@ static void EditorRemoveSelection()
 			break;
 
 		case EditorSelectedType_Music:
-			if ( engine.audio.musicFile == assetId ) {
+			if ( engine.audio.requestedMusic == assetId ) {
 				MusicStop(engine.audio);
 			}
 			DestroyMusicFile(assetId);
