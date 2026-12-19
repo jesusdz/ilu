@@ -344,8 +344,6 @@ ENGINE_API void EngineFrame(Host &host)
 		UI_EndFrame(ui);
 #endif
 
-		PreRenderMusic(engine.audio);
-
 		CompactAudio(engine.audio);
 		CompactRooms(engine.scene);
 		CompactEntities(engine.scene);

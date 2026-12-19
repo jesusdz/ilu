@@ -44,6 +44,9 @@ static u32 FindAudioSource(const Audio &audio, u32 handle)
 ////////////////////////////////////////////////////////////////////////
 // Audio command queue
 
+static void MusicUnload(Audio &audio);
+static void MusicLoad(Audio &audio, const MusicSource &source);
+
 // False only when the queue is full and the command was dropped.
 static bool AudioCmdQueue_Push(const AudioCmd &cmd)
 {
@@ -106,14 +109,20 @@ static void AudioCmdQueue_ProcessCommand(Audio &audio, const AudioCmd &cmd)
 			break;
 		}
 		case AudioCmd_MusicPlay:
-			audio.musicState = AUDIO_STATE_PLAYING;
+			if (cmd.music.valid && (cmd.music.reload || !audio.moduleReplay)) {
+				MusicLoad(audio, cmd.music);
+			}
+			if (audio.moduleReplay) {
+				audio.musicState = AUDIO_STATE_PLAYING;
+			}
 			break;
 		case AudioCmd_MusicPause:
-			audio.musicState = AUDIO_STATE_PAUSED;
+			if (audio.musicState == AUDIO_STATE_PLAYING) {
+				audio.musicState = AUDIO_STATE_PAUSED;
+			}
 			break;
 		case AudioCmd_MusicStop:
-			audio.musicState = AUDIO_STATE_IDLE;
-			audio.musicBufferReadSampleIndex = cmd.musicSkipTo;
+			MusicUnload(audio);
 			break;
 		case AudioCmd_StopAll:
 			for (u32 i = 0; i < ARRAY_COUNT(audio.sources); ++i) {
@@ -153,15 +162,12 @@ static void AudioCmdQueue_Process(Audio &audio)
 // At 48000 Hz, 2 channels, 2 bytes per mono sample, 1MB is about 6 seconds of audio
 
 #define AUDIO_CHUNK_MEMORY MB(4)
-#define AUDIO_MUSIC_MEMORY KB(256)
 #define AUDIO_MODULE_MEMORY MB(2)
-
-CT_ASSERT(IsPowerOfTwo(AUDIO_MUSIC_MEMORY / sizeof(i16)));
+#define AUDIO_MODULE_MIX_SAMPLE_COUNT (AUDIO_FRAMES_PER_SECOND/3) // One replay tick at the slowest tempo (32 BPM)
 
 bool InitializeAudio(Audio &audio, Arena &globalArena)
 {
 	// Allocate audio chunks
-
 	const u32 totalChunkCount = AUDIO_CHUNK_MEMORY / sizeof(AudioChunk);
 
 	// Make sure we at least have as many audio chunks as twice the number of
@@ -181,7 +187,6 @@ bool InitializeAudio(Audio &audio, Arena &globalArena)
 	}
 
 	// Initialize doubly linked list of chunks
-
 	for (u32 i = 0; i < totalChunkCount; ++i)
 	{
 		chunks[i].next = &chunks[i+1];
@@ -198,24 +203,23 @@ bool InitializeAudio(Audio &audio, Arena &globalArena)
 	// Audio sources
 	audio.nextSourceHandle = 1;
 
-	// Allocate music buffer
-
-	const u32 musicMonoSampleCount = AUDIO_MUSIC_MEMORY / sizeof(i16);
-	audio.musicBuffer = PushArray(globalArena, i16, musicMonoSampleCount);
-	audio.musicBufferSampleCount = musicMonoSampleCount;
-
-	audio.musicBufferReadSampleIndex = 0;
-	audio.musicBufferWriteSampleIndex = 0;
-	audio.musicUnderrunCount = 0;
+	// Allocate music mix buffer
+	audio.moduleMixSamples = PushArray(globalArena, i32, AUDIO_MODULE_MIX_SAMPLE_COUNT);
+	if ( audio.moduleMixSamples == nullptr )
+	{
+		LOG(Error, "- Could not allocate the music mix buffer\n");
+		return false;
+	}
+	audio.moduleMixSampleCount = 0;
+	audio.moduleMixReadIndex = 0;
 
 	// Mod track
-
 	audio.moduleArena = PushSubArena(globalArena, AUDIO_MODULE_MEMORY, "MOD arena");
-
+	audio.moduleReplay = nullptr;
+	audio.musicState = AUDIO_STATE_IDLE;
 	audio.musicFile = {};
 
 	// Initialized!
-
 	FullWriteBarrier();
 	audio.initialized = true;
 
@@ -449,23 +453,83 @@ bool LoadSamplesFromWAVFile(const char *filename, void *samples, u32 firstSample
 ////////////////////////////////////////////////////////////////////////
 // MOD file loading
 
-static i32 mixedSamples[AUDIO_FRAMES_PER_SECOND/3];
-
-// returns the number of mono samples loaded
-static u32 LoadSamplesFromModFile(struct replay *replay, i16 *ring, u32 ringMask, u32 writeIndex)
+static void MusicUnload(Audio &audio)
 {
-	const i32 renderedFrameCount = replay_get_audio(replay, mixedSamples, 0);
-	const u32 renderedSampleCount = (u32)renderedFrameCount * AUDIO_CHANNEL_COUNT;
-	ASSERT(renderedSampleCount <= ARRAY_COUNT(mixedSamples));
-
-	for (u32 i = 0; i < renderedSampleCount; ++i)
-	{
-		ring[(writeIndex + i) & ringMask] = ClipI32ToI16( mixedSamples[i] );
-	}
-
-	return renderedSampleCount;
+	audio.musicState = AUDIO_STATE_IDLE;
+	audio.moduleReplay = nullptr;
+	audio.moduleMixSampleCount = 0;
+	audio.moduleMixReadIndex = 0;
+	ResetArena(audio.moduleArena);
 }
 
+static void MusicLoad(Audio &audio, const MusicSource &source)
+{
+	MusicUnload(audio);
+
+	DataChunk chunk = {};
+
+	if ( source.fromPackage )
+	{
+		byte *bytes = PushArray(audio.moduleArena, byte, source.packageSize);
+		if ( bytes ) {
+			const bool seeked = FileSeek(audio.packageFile, source.packageOffset);
+			bool read = false;
+			if ( seeked ) {
+				read = ReadFromFile(audio.packageFile, bytes, source.packageSize);
+			}
+			if ( read ) {
+				chunk.bytes = bytes;
+				chunk.size = source.packageSize;
+			} else {
+				LOG(Warning, "Could not read music at package offset %u from the package\n", source.packageOffset);
+			}
+		} else {
+			LOG(Warning, "Could not load music at package offset %u (not enough space in the MOD arena)\n", source.packageOffset);
+		}
+	}
+	else
+	{
+		DataChunk *chunkPtr = PushFile( audio.moduleArena, source.filepath.str );
+		if ( chunkPtr ) {
+			chunk = *chunkPtr;
+		} else {
+			LOG(Warning, "Could not read music file %s (missing, empty, unreadable or too big for the MOD arena)\n", source.filepath.str);
+		}
+	}
+
+	if ( chunk.bytes )
+	{
+		char message[64];
+		struct data data;
+		data.buffer = (char*)chunk.bytes;
+		data.length = chunk.size;
+		struct module *module = module_load(&data, message, &audio.moduleArena);
+
+		if (module)
+		{
+			ASSERT(calculate_mix_buf_len(AUDIO_FRAMES_PER_SECOND) <= (i32)AUDIO_MODULE_MIX_SAMPLE_COUNT);
+			struct replay *replay = new_replay(module, AUDIO_FRAMES_PER_SECOND, 1, &audio.moduleArena);
+
+			if (replay)
+			{
+				audio.moduleReplay = replay;
+			}
+			else
+			{
+				LOG(Warning, "Could not create music file replay\n");
+			}
+		}
+		else
+		{
+			LOG(Warning, "Could not load music file: %s\n", message);
+		}
+	}
+
+	if ( audio.moduleReplay == nullptr )
+	{
+		ResetArena(audio.moduleArena);
+	}
+}
 
 
 ////////////////////////////////////////////////////////////////////////
@@ -609,52 +673,6 @@ void StopAudioSource(u32 handle)
 }
 
 
-
-////////////////////////////////////////////////////////////////////////
-// Music pre-render
-
-void PreRenderMusic(Audio &audio)
-{
-	Clock beginClock = GetClock();
-
-	if ( audio.musicState == AUDIO_STATE_PLAYING && audio.moduleReplay != nullptr )
-	{
-		struct replay *replay = audio.moduleReplay;
-
-		const u32 mask = audio.musicBufferSampleCount - 1;
-		const u32 maxTickSampleCount = ARRAY_COUNT(mixedSamples);
-		const u32 maxAheadSampleCount = AUDIO_FRAMES_PER_SECOND * AUDIO_CHANNEL_COUNT;
-		const float budgetSeconds = 0.007f;
-		ASSERT(maxAheadSampleCount + maxTickSampleCount <= audio.musicBufferSampleCount);
-
-		u32 writeIndex = audio.musicBufferWriteSampleIndex;
-
-		while ( GetSecondsElapsed(beginClock, GetClock()) < budgetSeconds )
-		{
-			const u32 readIndex = audio.musicBufferReadSampleIndex;
-			const u32 unreadSampleCount = writeIndex - readIndex;
-			ASSERT(unreadSampleCount <= audio.musicBufferSampleCount);
-
-			const u32 freeSampleCount = audio.musicBufferSampleCount - unreadSampleCount;
-			if ( unreadSampleCount >= maxAheadSampleCount || freeSampleCount < maxTickSampleCount )
-			{
-				break;
-			}
-
-			const u32 loadedSampleCount = LoadSamplesFromModFile(replay, audio.musicBuffer, mask, writeIndex);
-			writeIndex += loadedSampleCount;
-
-			FullWriteBarrier();
-			audio.musicBufferWriteSampleIndex = writeIndex;
-
-			if ( loadedSampleCount == 0 )
-			{
-				break;
-			}
-		}
-	}
-}
-
 ////////////////////////////////////////////////////////////////////////
 // Audio mixer
 
@@ -682,32 +700,39 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 	}
 
 	// Render music
-	if ( audio.musicState == AUDIO_STATE_PLAYING )
+	if ( audio.musicState == AUDIO_STATE_PLAYING && audio.moduleReplay != nullptr )
 	{
-		const u32 writeIndex = audio.musicBufferWriteSampleIndex;
-		const u32 readIndex = audio.musicBufferReadSampleIndex;
-		FullReadBarrier();
+		// Mixes the playing track into samples, a replay tick at a time. A tick rarely matches the
+		// callback length, so what is left of the last one is kept for the next callback.
 
-		const u32 mask = audio.musicBufferSampleCount - 1;
-		const u32 neededSampleCount = outputSampleCount;
-		const u32 unreadSampleCount = writeIndex - readIndex;
-		const u32 readSampleCount = Min(neededSampleCount, unreadSampleCount);
-		// An empty ring is not counted: the first callbacks after MusicPlay or MusicResume
-		// always find one, since PreRenderMusic only starts once the mixer is PLAYING.
-		if ( unreadSampleCount > 0 && unreadSampleCount < neededSampleCount ) {
-			audio.musicUnderrunCount = audio.musicUnderrunCount + 1;
-		}
-		f32 *dstSample = realSamples;
-		for (u32 i = 0; i < readSampleCount; ++i)
+		u32 mixedCount = 0;
+
+		while ( mixedCount < outputSampleCount )
 		{
-			*dstSample++ = (f32)audio.musicBuffer[(readIndex + i) & mask];
+			if ( audio.moduleMixReadIndex == audio.moduleMixSampleCount )
+			{
+				const i32 frameCount = replay_get_audio(audio.moduleReplay, audio.moduleMixSamples, 0);
+				audio.moduleMixSampleCount = (u32)frameCount * AUDIO_CHANNEL_COUNT;
+				audio.moduleMixReadIndex = 0;
+				ASSERT(audio.moduleMixSampleCount <= AUDIO_MODULE_MIX_SAMPLE_COUNT);
+
+				if ( audio.moduleMixSampleCount == 0 ) {
+					break;
+				}
+			}
+
+			const u32 count = Min(outputSampleCount - mixedCount, audio.moduleMixSampleCount - audio.moduleMixReadIndex);
+			const i32 *src = audio.moduleMixSamples + audio.moduleMixReadIndex;
+			f32 *dst = realSamples + mixedCount;
+			for (u32 i = 0; i < count; ++i)
+			{
+				dst[i] += (f32)ClipI32ToI16(src[i]);
+			}
+
+			audio.moduleMixReadIndex += count;
+			mixedCount += count;
 		}
-
-		FullReadBarrier();
-
-		audio.musicBufferReadSampleIndex = readIndex + readSampleCount;
 	}
-
 
 	// Render audio clips
 	for (u32 sourceIndex = 0; sourceIndex < ARRAY_COUNT(audio.sources); ++sourceIndex)
@@ -893,107 +918,44 @@ void MusicPlay(Engine &engine, ID musicId)
 {
 	Audio &audio = engine.audio;
 
-	if (!musicId) {
-		return;
+	// A null musicId sends a command without a source: the mixer resumes the loaded track, if any
+	AudioCmd cmd = { .type = AudioCmd_MusicPlay };
+
+	if ( musicId )
+	{
+		const MusicFile &musicFile = GetMusicFile(musicId);
+		const bool fromPackage = !IsAssetFromFile(musicFile.flags);
+
+		cmd.music.fromPackage = fromPackage;
+		if (fromPackage) {
+			cmd.music.packageOffset = musicFile.location.offset;
+			cmd.music.packageSize = musicFile.location.size;
+		} else if (musicFile.filename) {
+			cmd.music.filepath = MakePath( AssetDir, musicFile.filename );
+		}
+		cmd.music.valid = true;
+		cmd.music.reload = musicId != audio.musicFile; // Same track: resume it, don't restart it
 	}
 
-	if (musicId != audio.musicFile)
+	// Only a delivered command changes the track: if it were dropped, the next play of the
+	// same ID would not ask for a reload and the mixer would resume the previous track.
+	if ( AudioCmdQueue_Push(cmd) && musicId )
 	{
-		MusicStop(audio);
-
-		ResetArena( audio.moduleArena );
-		audio.moduleReplay = nullptr;
-
-		MusicFile &musicFile = GetMusicFile(musicId);
-		DataChunk chunk = {};
-
-		if ( IsAssetFromFile(musicFile.flags) )
-		{
-			const char *filename = musicFile.filename;
-			FilePath filePath = MakePath( AssetDir, filename );
-			DataChunk *chunkPtr = PushFile( audio.moduleArena, filePath.str );
-			if ( !chunkPtr ) {
-				LOG(Warning, "Could not read music file %s (missing, empty or unreadable)\n", filePath.str);
-			} else if ( !chunkPtr->bytes ) {
-				LOG(Warning, "Could not load music file %s (not enough space in the MOD arena)\n", filename);
-			} else {
-				chunk = *chunkPtr;
-			}
-		}
-		else
-		{
-			byte *bytes = PushArray(audio.moduleArena, byte, musicFile.location.size);
-			if ( !bytes ) {
-				LOG(Warning, "Could not load music file %s (not enough space in the MOD arena)\n", musicFile.name);
-			} else {
-				const bool seeked = FileSeek(engine.package.file, musicFile.location.offset);
-				bool read = false;
-				if ( seeked ) {
-					read = ReadFromFile(engine.package.file, bytes, musicFile.location.size);
-				}
-				if ( read ) {
-					chunk.bytes = bytes;
-					chunk.size = musicFile.location.size;
-				} else {
-					LOG(Warning, "Could not read music file %s from the package\n", musicFile.name);
-				}
-			}
-		}
-
-		if ( chunk.bytes )
-		{
-			char message[64];
-			struct data data;
-			data.buffer = (char*)chunk.bytes;
-			data.length = chunk.size;
-			struct module *module = module_load(&data, message, &audio.moduleArena);
-
-			if (module)
-			{
-				ASSERT(calculate_mix_buf_len(AUDIO_FRAMES_PER_SECOND) <= (i32)ARRAY_COUNT(mixedSamples));
-				struct replay *replay = new_replay(module, AUDIO_FRAMES_PER_SECOND, 1, &audio.moduleArena);
-
-				if (replay)
-				{
-					audio.moduleReplay = replay;
-					audio.musicFile = musicId;
-				}
-				else
-				{
-					LOG(Warning, "Could not create music file replay\n");
-					ResetArena(audio.moduleArena);
-				}
-			}
-			else
-			{
-				LOG(Warning, "Could not load music file: %s\n", message);
-				ResetArena(audio.moduleArena);
-			}
-		}
-	}
-
-	if ( audio.moduleReplay != nullptr )
-	{
-		AudioCmd cmd = { .type = AudioCmd_MusicPlay };
-		AudioCmdQueue_Push(cmd);
+		audio.musicFile = musicId;
 	}
 }
 
 void MusicPause()
 {
-	AudioCmd cmd = { .type = AudioCmd_MusicPause };
+	const AudioCmd cmd = { .type = AudioCmd_MusicPause };
 	AudioCmdQueue_Push(cmd);
 }
 
 void MusicStop(Audio &audio)
 {
 	audio.musicFile = {};
-
-	if ( audio.moduleReplay != nullptr ) {
-		replay_set_sequence_pos( audio.moduleReplay, 0 );
-		AudioCmd cmd = { .type = AudioCmd_MusicStop, .musicSkipTo = audio.musicBufferWriteSampleIndex };
-		AudioCmdQueue_Push(cmd);
-	}
+	const AudioCmd cmd = { .type = AudioCmd_MusicStop };
+	AudioCmdQueue_Push(cmd);
 }
 
 bool MusicIsPlaying(const Audio &audio)

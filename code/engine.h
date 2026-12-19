@@ -435,6 +435,16 @@ struct AudioChunk
 	AudioChunk *next;
 };
 
+struct MusicSource
+{
+	bool fromPackage;
+	u32 packageOffset;
+	u32 packageSize;
+	FilePath filepath;
+	bool valid;
+	bool reload;
+};
+
 #define AUDIO_CMD_QUEUE_CAPACITY 64
 
 enum AudioCmdType : u32
@@ -454,13 +464,11 @@ enum AudioCmdType : u32
 struct AudioCmd
 {
 	AudioCmdType type;
+	u32 sourceHandle;
 	union {
-		u32 sourceHandle;
-		u32 musicSkipTo;
-	};
-	union {
-		AudioSourceClip clip;    // AudioCmd_SourcePlay
 		FilePath packagePath;    // AudioCmd_PackageOpen
+		AudioSourceClip clip;    // AudioCmd_SourcePlay
+		MusicSource music;       // AudioCmd_MusicPlay
 	};
 };
 
@@ -500,24 +508,18 @@ struct Audio
 	// Circular list of audio chunks
 	AudioChunk audioChunkSentinel;
 
-	// Music ring buffer
-	i16 *musicBuffer;
-	u32 musicBufferSampleCount; // Mono samples count
-
-	// Music play state
-	AudioState musicState;
-	volatile_u32 musicBufferReadSampleIndex;
-	volatile_u32 musicBufferWriteSampleIndex;
-	volatile_u32 musicUnderrunCount; // Mixer callbacks that ran out of music partway
-
 	u32 musicFileCount;
 	MusicFile musicFiles[MAX_MUSIC_FILES] = {};
 
-	ID musicFile; // Music file being played
+	ID musicFile; // Music file last delivered to the mixer by MusicPlay, game thread only
 
 	// MOD tracks
+	AudioState musicState;
 	Arena moduleArena;
 	struct replay *moduleReplay; // ibxm.h type
+	u32 moduleMixSampleCount;
+	u32 moduleMixReadIndex;
+	i32 *moduleMixSamples;
 
 	// The mixer's own handle to the open package: a File carries a seek position, so the
 	// game thread's engine.package.file must never be used from the mixing thread. Only the
@@ -2031,14 +2033,13 @@ void PauseAudioSource(u32 handle);
 void ResumeAudioSource(u32 handle);
 void StopAudioSource(u32 handle);
 
-void PreRenderMusic(Audio &audio);
 void RenderAudio(Audio &audio, AudioBuffer &audioBuffer);
 
 MusicFile &GetMusicFile(ID musicId);
 ID CreateMusicFile(Audio &audio, const MusicFile &musicFileDesc);
 ID GetOrCreateMusicFile(Audio &audio, const MusicFile &musicFileDesc);
 void DestroyMusicFile(ID musicId);
-void MusicPlay(Engine &engine, ID musicId); // Streams the module from engine.package
+void MusicPlay(Engine &engine, ID musicId); // The mixer loads it; a null ID resumes the paused track
 void MusicPause();
 void MusicStop(Audio &audio);
 bool MusicIsPlaying(const Audio &audio);
