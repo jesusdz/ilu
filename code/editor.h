@@ -39,14 +39,14 @@ enum EditorSelectedType
 	EditorSelectedType_Material,
 	EditorSelectedType_Texture,
 	EditorSelectedType_Font,
-	EditorSelectedType_Audio,
+	EditorSelectedType_Sound,
 	EditorSelectedType_Music,
 	EditorSelectedType_Sprite,
 	EditorSelectedType_Prefab,
 	EditorSelectedType_ParticleEffect,
 	// File
 	EditorSelectedType_FileImage,
-	EditorSelectedType_FileAudio,
+	EditorSelectedType_FileSound,
 	EditorSelectedType_FileMusic,
 	EditorSelectedType_FileUnknown,
 	// Count
@@ -67,13 +67,13 @@ constexpr const char *EditorSelectedTypeName[] = {
 	"Material",
 	"Texture",
 	"Font",
-	"Audio",
+	"Sound",
 	"Music",
 	"Sprite",
 	"Prefab",
 	"Particle effect",
 	"Image file",
-	"Audio file",
+	"Sound file",
 	"Music file",
 	"Unknown file type",
 };
@@ -130,13 +130,13 @@ struct EditorInspector
 {
 	EditorSelection selected;
 	EditorSelection nextSelected;
-	u32 audioSourceHandle; // Play the inspector started
+	u32 voiceHandle; // Play the inspector started
 	// Preview asset built from the inspected file, discriminated by selected.type
 	// the same way EditorSelection is
 	union
 	{
 		ID tmpTextureId;
-		ID tmpAudioClipId;
+		ID tmpSoundId;
 		ID tmpMusicId;
 	};
 };

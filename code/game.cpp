@@ -41,7 +41,7 @@ struct GameController
 REFLEX(Script)
 struct MainMenu
 {
-	REFLEX(MusicFile)
+	REFLEX(Music)
 	ID music;
 
 	i32 selectedItem;
@@ -106,7 +106,7 @@ struct PlayerController
 	REFLEX(Sprite)
 	ID sprPlayerClimb;
 
-	REFLEX(AudioClip)
+	REFLEX(Sound)
 	ID sndJump;
 
 	float2 speed;
@@ -319,7 +319,7 @@ static void StartJump(PlayerController &script)
 	script.secondsSinceJump = 0.0f;
 	script.secondsSinceGrounded = kJumpCoyoteSeconds;
 	script.speed.y = kJumpSpeed;
-	PlayAudioClip(script.sndJump);
+	PlaySound(script.sndJump);
 }
 
 static bool TryDropThrough(PlayerController &script, float2 &pos, float2 crawlSize, bool canStand, PlayerState &nextState)

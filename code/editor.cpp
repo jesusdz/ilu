@@ -581,11 +581,11 @@ static void EditorSelectFont(ID fontId)
 	editor.inspector.nextSelected.type = EditorSelectedType_Font;
 }
 
-static void EditorSelectAudioClip(ID clipId)
+static void EditorSelectSound(ID soundId)
 {
 	Editor &editor = GetEditor();
-	editor.inspector.nextSelected.id = clipId;
-	editor.inspector.nextSelected.type = EditorSelectedType_Audio;
+	editor.inspector.nextSelected.id = soundId;
+	editor.inspector.nextSelected.type = EditorSelectedType_Sound;
 }
 
 static void EditorSelectMusic(ID musicId)
@@ -626,12 +626,12 @@ static void EditorSelectFileImage(FileNode *node)
 	editor.inspector.nextSelected.type = EditorSelectedType_FileImage;
 }
 
-static void EditorSelectFileAudio(FileNode *node)
+static void EditorSelectFileSound(FileNode *node)
 {
 	Editor &editor = GetEditor();
 	editor.context.selectedFile = node;
 	editor.inspector.nextSelected.file = node;
-	editor.inspector.nextSelected.type = EditorSelectedType_FileAudio;
+	editor.inspector.nextSelected.type = EditorSelectedType_FileSound;
 }
 
 static void EditorSelectFileMusic(FileNode *node)
@@ -665,18 +665,18 @@ static void EditorUpdateInspectedAsset()
 	}
 
 	AudioStopAll(engine.audio);
-	inspector.audioSourceHandle = INVALID_AUDIO_HANDLE;
+	inspector.voiceHandle = INVALID_VOICE_HANDLE;
 
 	// All three share a union, only the one `selected` names is live
 	if (inspector.selected.type == EditorSelectedType_FileImage) {
 		WaitDeviceIdle(gpu);
 		RemoveTexture(engine.gfx, inspector.tmpTextureId);
 	}
-	if (inspector.selected.type == EditorSelectedType_FileAudio) {
-		RemoveAudioClip(inspector.tmpAudioClipId);
+	if (inspector.selected.type == EditorSelectedType_FileSound) {
+		RemoveSound(inspector.tmpSoundId);
 	}
 	if (inspector.selected.type == EditorSelectedType_FileMusic) {
-		DestroyMusicFile(inspector.tmpMusicId);
+		DestroyMusic(inspector.tmpMusicId);
 	}
 	inspector.tmpTextureId = {};
 
@@ -703,21 +703,21 @@ static void EditorUpdateInspectedAsset()
 		};
 		inspector.tmpTextureId = CreateTexture(engine.gfx, desc);
 	}
-	else if (inspector.selected.type == EditorSelectedType_FileAudio) {
-		const AudioClip desc = {
-			.name = InternString("inspected_audio_clip"),
+	else if (inspector.selected.type == EditorSelectedType_FileSound) {
+		const Sound desc = {
+			.name = InternString("inspected_sound"),
 			.filename = filename,
 			.flags = AssetFlag_DontSave,
 		};
-		inspector.tmpAudioClipId = CreateAudioClip(engine.audio, desc);
+		inspector.tmpSoundId = CreateSound(engine.audio, desc);
 	}
 	else if (inspector.selected.type == EditorSelectedType_FileMusic) {
-		const MusicFile desc = {
+		const Music desc = {
 			.name = InternString("inspected_music_file"),
 			.filename = filename,
 			.flags = AssetFlag_DontSave,
 		};
-		inspector.tmpMusicId = CreateMusicFile(engine.audio, desc);
+		inspector.tmpMusicId = CreateMusic(engine.audio, desc);
 	}
 }
 
@@ -732,7 +732,7 @@ static void EditorUnselectAll()
 	editor.spriteSheet.textureId = {};
 	editor.inspector.nextSelected.value = 0;
 	editor.inspector.nextSelected.type = EditorSelectedType_None;
-	editor.inspector.audioSourceHandle = INVALID_AUDIO_HANDLE;
+	editor.inspector.voiceHandle = INVALID_VOICE_HANDLE;
 }
 
 static void EditorRepointSpritesToDefaultTexture(Engine &engine, ID textureId)
@@ -784,20 +784,16 @@ static void EditorRemoveSelection()
 			RemoveFont(engine.gfx, assetId);
 			break;
 
-		case EditorSelectedType_Audio:
-			for (u32 i = 0; i < ARRAY_COUNT(engine.audio.sources); ++i) {
-				if ( engine.audio.sources[i].clip.clipKey == assetId.slot ) {
-					StopAudioSource(engine.audio.sources[i].handle);
-				}
-			}
-			RemoveAudioClip(assetId);
+		case EditorSelectedType_Sound:
+			StopSoundVoices(assetId);
+			RemoveSound(assetId);
 			break;
 
 		case EditorSelectedType_Music:
 			if ( engine.audio.requestedMusic == assetId ) {
 				MusicStop(engine.audio);
 			}
-			DestroyMusicFile(assetId);
+			DestroyMusic(assetId);
 			break;
 
 		case EditorSelectedType_Sprite:
@@ -1213,31 +1209,31 @@ static void EditorUpdateUI_Outliner()
 		}
 	}
 
-	if ( UI_Section(ui, "AudioClips") )
+	if ( UI_Section(ui, "Sounds") )
 	{
-		for (u32 i = 0; i < audio.clipCount; ++i)
+		for (u32 i = 0; i < audio.soundCount; ++i)
 		{
-			const AudioClip &desc = audio.clips[i];
+			const Sound &desc = audio.sounds[i];
 
 			if ( UI_Button(ui, desc.name) ) {
-				EditorSelectAudioClip(desc.id);
+				EditorSelectSound(desc.id);
 			}
 			EditorIDDragSource(desc.id, editor.iconAsset);
-			EditorAssetContextMenu("AudioClipContext", EditorSelectedType_Audio, desc.id);
+			EditorAssetContextMenu("SoundContext", EditorSelectedType_Sound, desc.id);
 		}
 	}
 
-	if ( UI_Section(ui, "MusicFiles") )
+	if ( UI_Section(ui, "Music") )
 	{
-		for (u32 i = 0; i < audio.musicFileCount; ++i)
+		for (u32 i = 0; i < audio.musicCount; ++i)
 		{
-			const MusicFile &desc = audio.musicFiles[i];
+			const Music &desc = audio.musics[i];
 
 			if ( UI_Button(ui, desc.name) ) {
 				EditorSelectMusic(desc.id);
 			}
 			EditorIDDragSource(desc.id, editor.iconAsset);
-			EditorAssetContextMenu("MusicFileContext", EditorSelectedType_Music, desc.id);
+			EditorAssetContextMenu("MusicContext", EditorSelectedType_Music, desc.id);
 		}
 	}
 
@@ -1333,7 +1329,7 @@ static void EditorUpdateUI_Assets()
 		{
 			if ( isWav )
 			{
-				EditorSelectFileAudio(node);
+				EditorSelectFileSound(node);
 			}
 			else if ( isMusic )
 			{
@@ -1808,18 +1804,18 @@ static void EditorUpdateUI_Inspector()
 				EditorSelectTexture(textureId);
 			}
 		}
-		else if (inspector.selected.type == EditorSelectedType_FileAudio)
+		else if (inspector.selected.type == EditorSelectedType_FileSound)
 		{
-			UI_SeparatorLabel(ui, "Audio");
+			UI_SeparatorLabel(ui, "Sound");
 
-			if (inspector.tmpAudioClipId)
+			if (inspector.tmpSoundId)
 			{
 				if (UI_Button(ui, "Play")) {
-					inspector.audioSourceHandle = PlayAudioClip(engine.audio, inspector.tmpAudioClipId);
+					inspector.voiceHandle = PlaySound(engine.audio, inspector.tmpSoundId);
 				}
 				if (UI_Button(ui, "Stop")) {
-					StopAudioSource(inspector.audioSourceHandle);
-					inspector.audioSourceHandle = INVALID_AUDIO_HANDLE;
+					StopSound(inspector.voiceHandle);
+					inspector.voiceHandle = INVALID_VOICE_HANDLE;
 				}
 			}
 		}
@@ -2061,16 +2057,16 @@ static void EditorUpdateUI_Inspector()
 				UI_Image(ui, atlasImage, float2{(f32)atlas.size.x, (f32)atlas.size.y}, UIWidgetFlag_Expand | UIWidgetFlag_Centered);
 			}
 		}
-		else if (inspector.selected.type == EditorSelectedType_Audio)
+		else if (inspector.selected.type == EditorSelectedType_Sound)
 		{
 			if (inspector.selected.id)
 			{
 				if (UI_Button(ui, "Play")) {
-					inspector.audioSourceHandle = PlayAudioClip(engine.audio, inspector.selected.id);
+					inspector.voiceHandle = PlaySound(engine.audio, inspector.selected.id);
 				}
 				if (UI_Button(ui, "Stop")) {
-					StopAudioSource(inspector.audioSourceHandle);
-					inspector.audioSourceHandle = INVALID_AUDIO_HANDLE;
+					StopSound(inspector.voiceHandle);
+					inspector.voiceHandle = INVALID_VOICE_HANDLE;
 				}
 			}
 		}
@@ -2537,31 +2533,31 @@ static void EditorUpdateUI_DragAndDropLost()
 		}
 		else if (node->type == FileNodeType_Sound)
 		{
-			//LOG(Info, "AudioClip asset dropped: %s\n", node->filename);
+			//LOG(Info, "Sound asset dropped: %s\n", node->filename);
 
 			const char *basename = NameFromFilename(node->filename);
-			const char *clipname = MakeName("snd_%s", basename);
+			const char *soundName = MakeName("snd_%s", basename);
 
-			const AudioClip desc = {
-				.name = clipname,
+			const Sound desc = {
+				.name = soundName,
 				.filename = node->filename,
 				//.flags = AssetFlag_DontSave,
 			};
-			const ID clipId = GetOrCreateAudioClip(engine.audio, desc);
+			const ID soundId = GetOrCreateSound(engine.audio, desc);
 		}
 		else if (node->type == FileNodeType_Music)
 		{
-			//LOG(Info, "MusicFile asset dropped: %s\n", node->filename);
+			//LOG(Info, "Music asset dropped: %s\n", node->filename);
 
 			const char *basename = NameFromFilename(node->filename);
 			const char *modname = MakeName("mod_%s", basename);
 
-			const MusicFile desc = {
+			const Music desc = {
 				.name = modname,
 				.filename = node->filename,
 				//.flags = AssetFlag_DontSave,
 			};
-			const ID musicId = GetOrCreateMusicFile(engine.audio, desc);
+			const ID musicId = GetOrCreateMusic(engine.audio, desc);
 		}
 	}
 }
@@ -3725,7 +3721,7 @@ void EditorInitialize(Engine &engine)
 	SetCamera(editor.camera[ProjectionOrthographic]);
 
 	editor.spriteSheet.textureId = {};
-	editor.inspector.audioSourceHandle = INVALID_AUDIO_HANDLE;
+	editor.inspector.voiceHandle = INVALID_VOICE_HANDLE;
 
 	editor.iconAsset = EditorLoadIcon("editor/file_32x32.png", "file_32x32");
 	editor.iconWav = EditorLoadIcon("editor/wav_32x32.png", "wav_32x32");

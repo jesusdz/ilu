@@ -57,8 +57,8 @@ inline ReflexID PropertyIDType(const ReflexMember &member)
 	if ( flags & ReflexMetaFlag_Font )           return ReflexID_Font;
 	if ( flags & ReflexMetaFlag_Layer )          return ReflexID_Layer;
 	if ( flags & ReflexMetaFlag_ParticleEffect ) return ReflexID_ParticleEffect;
-	if ( flags & ReflexMetaFlag_AudioClip )      return ReflexID_AudioClip;
-	if ( flags & ReflexMetaFlag_MusicFile )      return ReflexID_MusicFile;
+	if ( flags & ReflexMetaFlag_Sound )          return ReflexID_Sound;
+	if ( flags & ReflexMetaFlag_Music )          return ReflexID_Music;
 	if ( flags & ReflexMetaFlag_Entity )         return ReflexID_Entity;
 	if ( flags & ReflexMetaFlag_Room )           return ReflexID_Room;
 	if ( flags & ReflexMetaFlag_Prefab )         return ReflexID_Prefab;
@@ -368,17 +368,17 @@ struct BinScriptDesc
 // TYPES: Audio
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define MAX_AUDIO_CLIPS 16
-#define MAX_AUDIO_SOURCES 16
-#define INVALID_AUDIO_HANDLE 0u
+#define MAX_SOUNDS 16
+#define MAX_VOICES 16
+#define INVALID_VOICE_HANDLE 0u
 #define AUDIO_FRAMES_PER_SECOND 48000u
 #define AUDIO_CHANNEL_COUNT 2u
 #define AUDIO_CHUNK_SAMPLE_COUNT (AUDIO_FRAMES_PER_SECOND * AUDIO_CHANNEL_COUNT / 8u)
 
-#define MAX_MUSIC_FILES 16
+#define MAX_MUSICS 16
 
 REFLEX()
-struct AudioClip
+struct Sound
 {
 	REFLEX()
 	ID id;
@@ -406,29 +406,29 @@ enum AudioState
 	AUDIO_STATE_PAUSED,
 };
 
-// What the mixer needs from a clip, copied when the sound starts: the mixer never resolves
-// the clip's ID, and the filename is copied because the clip's string can be freed with
-// the scene's data arena while the mixer is still streaming from that file.
-struct AudioSourceClip
+// What the mixer needs from a sound, copied when the sound starts: the mixer never resolves
+// the sound's ID, and the filename is copied because the sound's string can be freed with
+//:q the scene's data arena while the mixer is still streaming from that file.
+struct SoundSource
 {
-	u32 clipKey;
+	u32 soundKey;
 	u32 sampleCount;
 	u32 packageOffset;
 	bool fromPackage;
 	FilePath filename;
 };
 
-struct AudioSource
+struct Voice
 {
 	u32 handle;
-	AudioSourceClip clip;
+	SoundSource sound;
 	u32 playSampleIndex = 0;
 	AudioState state;
 };
 
 struct AudioChunk
 {
-	u32 clipKey;
+	u32 soundKey;
 	u32 index;
 	i16 samples[AUDIO_CHUNK_SAMPLE_COUNT];
 	AudioChunk *prev;
@@ -449,10 +449,11 @@ struct MusicSource
 
 enum AudioCmdType : u32
 {
-	AudioCmd_SourcePlay,
-	AudioCmd_SourcePause,
-	AudioCmd_SourceResume,
-	AudioCmd_SourceStop,
+	AudioCmd_SoundPlay,
+	AudioCmd_SoundPause,
+	AudioCmd_SoundResume,
+	AudioCmd_SoundStop,
+	AudioCmd_SoundStopVoices,
 	AudioCmd_MusicPlay,
 	AudioCmd_MusicPause,
 	AudioCmd_MusicStop,
@@ -464,10 +465,11 @@ enum AudioCmdType : u32
 struct AudioCmd
 {
 	AudioCmdType type;
-	u32 sourceHandle;
+	u32 voiceHandle;
 	union {
 		FilePath packagePath;    // AudioCmd_PackageOpen
-		AudioSourceClip clip;    // AudioCmd_SourcePlay
+		SoundSource sound;       // AudioCmd_SoundPlay
+		u32 soundKey;            // AudioCmd_SoundStopVoices
 		MusicSource music;       // AudioCmd_MusicPlay
 	};
 };
@@ -480,7 +482,7 @@ struct AudioCmdQueue
 };
 
 REFLEX()
-struct MusicFile
+struct Music
 {
 	REFLEX()
 	ID id;
@@ -495,23 +497,23 @@ struct MusicFile
 
 struct Audio
 {
-	u32 clipCount;
-	AudioClip clips[MAX_AUDIO_CLIPS] = {};
+	u32 soundCount;
+	Sound sounds[MAX_SOUNDS] = {};
 
-	// sources[] is written only by the mixer, which picks the source for each play.
-	// The game names a play by its handle, never by a source index.
-	AudioSource sources[MAX_AUDIO_SOURCES] = {};
-	u32 nextSourceHandle; // Game thread only
+	// voices[] is written only by the mixer, which picks the voice for each play.
+	// The game names a play by its handle, never by a voice index.
+	Voice voices[MAX_VOICES] = {};
+	u32 nextVoiceHandle; // Game thread only
 
 	AudioCmdQueue cmdQueue;
 
 	// Circular list of audio chunks
 	AudioChunk audioChunkSentinel;
 
-	u32 musicFileCount;
-	MusicFile musicFiles[MAX_MUSIC_FILES] = {};
+	u32 musicCount;
+	Music musics[MAX_MUSICS] = {};
 
-	ID requestedMusic; // Music file last delivered to the mixer by MusicPlay, game thread only
+	ID requestedMusic; // Music last delivered to the mixer by MusicPlay, game thread only
 
 	// MOD tracks
 	AudioState musicState;
@@ -524,7 +526,7 @@ struct Audio
 	// The mixer's own handle to the open package: a File carries a seek position, so the
 	// game thread's engine.package.file must never be used from the mixing thread. Only the
 	// mixer opens and closes it, through AudioOpenPackage and AudioClosePackage, so the queue
-	// orders it after the StopAll that silences every source reading from it.
+	// orders it after the StopAll that silences every voice reading from it.
 	File packageFile;
 
 	bool initialized;
@@ -1818,11 +1820,11 @@ struct AssetDescriptors
 	RoomDesc *roomDescs;
 	u32 roomDescCount;
 
-	AudioClip *audioClipDescs;
-	u32 audioClipDescCount;
+	Sound *soundDescs;
+	u32 soundDescCount;
 
-	MusicFile *musicFileDescs;
-	u32 musicFileDescCount;
+	Music *musicDescs;
+	u32 musicDescCount;
 
 	const char **rawFileNames;
 	u32 rawFileCount;
@@ -1857,10 +1859,10 @@ struct PackageHeader
 	u32 imageCount;
 	u32 fontsOffset;
 	u32 fontCount;
-	u32 audioClipsOffset;
-	u32 audioClipCount;
-	u32 musicFilesOffset;
-	u32 musicFileCount;
+	u32 soundsOffset;
+	u32 soundCount;
+	u32 musicsOffset;
+	u32 musicCount;
 	u32 rawFilesOffset;
 	u32 rawFileCount;
 	u32 materialsOffset;
@@ -1892,8 +1894,8 @@ struct Package
 	BinShader *shaders;
 	Texture *images;
 	Font *fonts;
-	AudioClip *audioClips;
-	MusicFile *musicFiles;
+	Sound *sounds;
+	Music *musics;
 	RawFile *rawFiles;
 	Material *materials;
 	Sprite *sprites;
@@ -2020,25 +2022,26 @@ void RunTriggerHooks(Engine &engine);
 
 bool InitializeAudio(Audio &audio, Arena &globalArena);
 
-bool LoadAudioClipFromWAVFile(const char *filename, Arena &arena, AudioClip &audioClip, void **outSamples);
+bool LoadSoundFromWAVFile(const char *filename, Arena &arena, Sound &sound, void **outSamples);
 bool LoadSamplesFromWAVFile(const char *filename, void *samples, u32 firstSampleIndex, u32 sampleCount);
 
-AudioClip &GetAudioClip(ID clipId);
-ID CreateAudioClip(Audio &audio, const AudioClip &audioClipDesc);
-ID GetOrCreateAudioClip(Audio &audio, const AudioClip &audioClipDesc);
-void RemoveAudioClip(ID clipId); // Deferred, takes effect on the next CompactAudio
+Sound &GetSound(ID soundId);
+ID CreateSound(Audio &audio, const Sound &soundDesc);
+ID GetOrCreateSound(Audio &audio, const Sound &soundDesc);
+void RemoveSound(ID soundId); // Deferred, takes effect on the next CompactAudio
 void CompactAudio(Audio &audio);
-u32 PlayAudioClip(Audio &audio, ID clipId); // Returns a handle, INVALID_AUDIO_HANDLE if clipId is invalid
-void PauseAudioSource(u32 handle);
-void ResumeAudioSource(u32 handle);
-void StopAudioSource(u32 handle);
+u32 PlaySound(Audio &audio, ID soundId); // Returns a handle, INVALID_VOICE_HANDLE if soundId is invalid
+void PauseSound(u32 handle);
+void ResumeSound(u32 handle);
+void StopSound(u32 handle);
+void StopSoundVoices(ID soundId); // Stops every voice playing soundId, the mixer finds them
 
 void RenderAudio(Audio &audio, AudioBuffer &audioBuffer);
 
-MusicFile &GetMusicFile(ID musicId);
-ID CreateMusicFile(Audio &audio, const MusicFile &musicFileDesc);
-ID GetOrCreateMusicFile(Audio &audio, const MusicFile &musicFileDesc);
-void DestroyMusicFile(ID musicId);
+Music &GetMusic(ID musicId);
+ID CreateMusic(Audio &audio, const Music &musicDesc);
+ID GetOrCreateMusic(Audio &audio, const Music &musicDesc);
+void DestroyMusic(ID musicId);
 void MusicPlay(Engine &engine, ID musicId); // The mixer loads it; a null ID resumes the paused track
 void MusicPause();
 void MusicStop(Audio &audio);

@@ -381,8 +381,8 @@ static void AssetDescriptorsSave(const char *path, const AssetDescriptors &asset
 	AssetDescriptorsWriteAsset(ctx, "Sprites", ReflexID_Sprite, assets.spriteDescs, assets.spriteDescCount);
 	AssetDescriptorsWriteAsset(ctx, "Materials", ReflexID_Material, assets.materialDescs, assets.materialDescCount);
 	AssetDescriptorsWriteAsset(ctx, "ParticleEffects", ReflexID_ParticleEffect, assets.particleEffectDescs, assets.particleEffectDescCount);
-	AssetDescriptorsWriteAsset(ctx, "AudioClips", ReflexID_AudioClip, assets.audioClipDescs, assets.audioClipDescCount);
-	AssetDescriptorsWriteAsset(ctx, "MusicFiles", ReflexID_MusicFile, assets.musicFileDescs, assets.musicFileDescCount);
+	AssetDescriptorsWriteAsset(ctx, "Sounds", ReflexID_Sound, assets.soundDescs, assets.soundDescCount);
+	AssetDescriptorsWriteAsset(ctx, "Music", ReflexID_Music, assets.musicDescs, assets.musicDescCount);
 
 	WriteSectionLine(ctx, "Entities");
 
@@ -1301,8 +1301,8 @@ static const String sParticleEffectStr = MakeString("ParticleEffect");
 static const String sEntityStr = MakeString("Entity");
 static const String sPrefabStr = MakeString("Prefab");
 static const String sRoomStr = MakeString("Room");
-static const String sAudioClipStr = MakeString("AudioClip");
-static const String sMusicFileStr = MakeString("MusicFile");
+static const String sSoundStr = MakeString("Sound");
+static const String sMusicStr = MakeString("Music");
 
 static void DParser_ConsumeAsset( DParser &parser, bool countOnly, ReflexID reflexId, void *descs, u32 &count )
 {
@@ -1358,13 +1358,13 @@ static void DParseDescriptors(DParser &parser, bool countOnly)
 			} else if ( StrEq(type, sParticleEffectStr) ) {
 				DParser_ConsumeAsset( parser, countOnly, ReflexID_ParticleEffect, descriptors.particleEffectDescs, descriptors.particleEffectDescCount );
 
-			// AudioClip
-			} else if ( StrEq(type, sAudioClipStr) ) {
-				DParser_ConsumeAsset( parser, countOnly, ReflexID_AudioClip, descriptors.audioClipDescs, descriptors.audioClipDescCount );
+			// Sound
+			} else if ( StrEq(type, sSoundStr) ) {
+				DParser_ConsumeAsset( parser, countOnly, ReflexID_Sound, descriptors.soundDescs, descriptors.soundDescCount );
 
-			// MusicFile
-			} else if ( StrEq(type, sMusicFileStr) ) {
-				DParser_ConsumeAsset( parser, countOnly, ReflexID_MusicFile, descriptors.musicFileDescs, descriptors.musicFileDescCount );
+			// Music
+			} else if ( StrEq(type, sMusicStr) ) {
+				DParser_ConsumeAsset( parser, countOnly, ReflexID_Music, descriptors.musicDescs, descriptors.musicDescCount );
 
 			// Entity
 			} else if ( StrEq(type, sEntityStr) ) {
@@ -1477,10 +1477,10 @@ static AssetDescriptors AssetDescriptorsParse(const char *filepath, Arena &arena
 				descriptors.prefabDescCount = 0;
 				descriptors.roomDescs = PushZeroArray(arena, RoomDesc, descriptors.roomDescCount);
 				descriptors.roomDescCount = 0;
-				descriptors.audioClipDescs = PushZeroArray(arena, AudioClip, descriptors.audioClipDescCount);
-				descriptors.audioClipDescCount = 0;
-				descriptors.musicFileDescs = PushZeroArray(arena, MusicFile, descriptors.musicFileDescCount);
-				descriptors.musicFileDescCount = 0;
+				descriptors.soundDescs = PushZeroArray(arena, Sound, descriptors.soundDescCount);
+				descriptors.soundDescCount = 0;
+				descriptors.musicDescs = PushZeroArray(arena, Music, descriptors.musicDescCount);
+				descriptors.musicDescCount = 0;
 
 				parser = DParser_Init(tokenList, arena, descriptors);
 				DParseDescriptors(parser, false);
@@ -1789,17 +1789,17 @@ static void PackageBuildFromAssets(const AssetDescriptors &descriptors, const ch
 		const u32 fontsSize = fontCount * fontStride;
 		const u32 fontsOffset = PostIncrement(&offset, fontsSize);
 
-		const u32 audioClipCount = descriptors.audioClipDescCount;
-		const ReflexStruct &audioClipType = *ReflexGetStruct(ReflexID_AudioClip);
-		const u32 audioClipStride = DataPackedSize(audioClipType);
-		const u32 audioClipsSize = audioClipCount * audioClipStride;
-		const u32 audioClipsOffset = PostIncrement(&offset, audioClipsSize);
+		const u32 soundCount = descriptors.soundDescCount;
+		const ReflexStruct &soundType = *ReflexGetStruct(ReflexID_Sound);
+		const u32 soundStride = DataPackedSize(soundType);
+		const u32 soundsSize = soundCount * soundStride;
+		const u32 soundsOffset = PostIncrement(&offset, soundsSize);
 
-		const u32 musicFileCount = descriptors.musicFileDescCount;
-		const ReflexStruct &musicFileType = *ReflexGetStruct(ReflexID_MusicFile);
-		const u32 musicFileStride = DataPackedSize(musicFileType);
-		const u32 musicFilesSize = musicFileCount * musicFileStride;
-		const u32 musicFilesOffset = PostIncrement(&offset, musicFilesSize);
+		const u32 musicCount = descriptors.musicDescCount;
+		const ReflexStruct &musicType = *ReflexGetStruct(ReflexID_Music);
+		const u32 musicStride = DataPackedSize(musicType);
+		const u32 musicsSize = musicCount * musicStride;
+		const u32 musicsOffset = PostIncrement(&offset, musicsSize);
 
 		const u32 rawFileCount = descriptors.rawFileCount;
 		const ReflexStruct &rawFileType = *ReflexGetStruct(ReflexID_RawFile);
@@ -1845,8 +1845,8 @@ static void PackageBuildFromAssets(const AssetDescriptors &descriptors, const ch
 		BinShaderDesc *binShaderDescs = PushArray(tempArena, BinShaderDesc, shaderCount);
 		u8 *binImageDescs = PushZeroArray(tempArena, u8, imagesSize);
 		u8 *binFontDescs = PushZeroArray(tempArena, u8, fontsSize);
-		u8 *binAudioClipDescs = PushZeroArray(tempArena, u8, audioClipsSize);
-		u8 *binMusicFileDescs = PushZeroArray(tempArena, u8, musicFilesSize);
+		u8 *binSoundDescs = PushZeroArray(tempArena, u8, soundsSize);
+		u8 *binMusicDescs = PushZeroArray(tempArena, u8, musicsSize);
 		u8 *binRawFileDescs = PushZeroArray(tempArena, u8, rawFilesSize);
 		u8 *binMaterialDescs = PushZeroArray(tempArena, u8, materialsSize);
 		u8 *binSpriteDescs = PushZeroArray(tempArena, u8, spritesSize);
@@ -1956,28 +1956,28 @@ static void PackageBuildFromAssets(const AssetDescriptors &descriptors, const ch
 			DataPackStruct(stringPool, fontType, binFontDescs + i * fontStride, &d);
 		}
 
-		// AudioClips
-		for (u32 i = 0; i < audioClipCount; ++i)
+		// Sounds
+		for (u32 i = 0; i < soundCount; ++i)
 		{
-			const AudioClip &desc = descriptors.audioClipDescs[i];
+			const Sound &desc = descriptors.soundDescs[i];
 
 			const FilePath path = MakePath(AssetDir, desc.filename);
 
-			AudioClip audioClip = {};
+			Sound sound = {};
 			Arena scratch = MakeSubArena(tempArena, "Scratch - PackageBuildFromAssets");
 			void *samples = nullptr;
-			const bool ok = LoadAudioClipFromWAVFile(path.str, scratch, audioClip, &samples);
+			const bool ok = LoadSoundFromWAVFile(path.str, scratch, sound, &samples);
 
-			const u64 payloadSize = audioClip.sampleCount * audioClip.sampleSize;
+			const u64 payloadSize = sound.sampleCount * sound.sampleSize;
 
-			AudioClip d = desc;
-			d.sampleCount     = audioClip.sampleCount;
-			d.samplingRate    = audioClip.samplingRate;
-			d.sampleSize      = audioClip.sampleSize;
-			d.channelCount    = audioClip.channelCount;
+			Sound d = desc;
+			d.sampleCount     = sound.sampleCount;
+			d.samplingRate    = sound.samplingRate;
+			d.sampleSize      = sound.sampleSize;
+			d.channelCount    = sound.channelCount;
 			d.location.offset = PostIncrement(&offset, payloadSize);
 			d.location.size   = U64ToU32(payloadSize);
-			DataPackStruct(stringPool, audioClipType, binAudioClipDescs + i * audioClipStride, &d);
+			DataPackStruct(stringPool, soundType, binSoundDescs + i * soundStride, &d);
 
 			if ( ok ) {
 				fwrite(samples, payloadSize, 1, file);
@@ -1986,14 +1986,14 @@ static void PackageBuildFromAssets(const AssetDescriptors &descriptors, const ch
 			}
 		}
 
-		// MusicFiles
-		for (u32 i = 0; i < musicFileCount; ++i)
+		// Music
+		for (u32 i = 0; i < musicCount; ++i)
 		{
-			const MusicFile &desc = descriptors.musicFileDescs[i];
+			const Music &desc = descriptors.musicDescs[i];
 
 			const FilePath path = MakePath(AssetDir, desc.filename);
 
-			MusicFile d = desc;
+			Music d = desc;
 
 			Arena scratch = MakeSubArena(tempArena, "Scratch - PackageBuildFromAssets");
 			DataChunk *fileChunk = PushFile(scratch, path.str);
@@ -2009,7 +2009,7 @@ static void PackageBuildFromAssets(const AssetDescriptors &descriptors, const ch
 				LOG(Error, "Could not read music file %s, it is packed empty.\n", path.str);
 			}
 
-			DataPackStruct(stringPool, musicFileType, binMusicFileDescs + i * musicFileStride, &d);
+			DataPackStruct(stringPool, musicType, binMusicDescs + i * musicStride, &d);
 		}
 
 		// RawFiles
@@ -2124,8 +2124,8 @@ static void PackageBuildFromAssets(const AssetDescriptors &descriptors, const ch
 		fwrite(binShaderDescs,    sizeof(binShaderDescs[0]),    shaderCount,    file);
 		fwrite(binImageDescs,     imagesSize,                   1,              file);
 		fwrite(binFontDescs,      fontsSize,                    1,              file);
-		fwrite(binAudioClipDescs, audioClipsSize,               1,              file);
-		fwrite(binMusicFileDescs, musicFilesSize,               1,              file);
+		fwrite(binSoundDescs,     soundsSize,                   1,              file);
+		fwrite(binMusicDescs,     musicsSize,                   1,              file);
 		fwrite(binRawFileDescs,   rawFilesSize,                 1,              file);
 		fwrite(binMaterialDescs,  materialsSize,                1,              file);
 		fwrite(binSpriteDescs,    spritesSize,                  1,              file);
@@ -2145,10 +2145,10 @@ static void PackageBuildFromAssets(const AssetDescriptors &descriptors, const ch
 			.imageCount       = imageCount,
 			.fontsOffset      = fontsOffset,
 			.fontCount        = fontCount,
-			.audioClipsOffset = audioClipsOffset,
-			.audioClipCount   = audioClipCount,
-			.musicFilesOffset = musicFilesOffset,
-			.musicFileCount   = musicFileCount,
+			.soundsOffset     = soundsOffset,
+			.soundCount       = soundCount,
+			.musicsOffset     = musicsOffset,
+			.musicCount       = musicCount,
 			.rawFilesOffset   = rawFilesOffset,
 			.rawFileCount     = rawFileCount,
 			.materialsOffset  = materialsOffset,
@@ -2269,20 +2269,20 @@ static Package PackageOpenFile(Arena &dataArena, const char *filepath)
 		package.fonts[i].flags = AssetFlag_Bin;
 	}
 
-	// AudioClips
-	package.audioClips = (AudioClip*)DataReadPackedArray(
-		dataArena, file, stringPool, *ReflexGetStruct(ReflexID_AudioClip), package.header.audioClipsOffset, package.header.audioClipCount);
-	for (u32 i = 0; i < package.header.audioClipCount; ++i)
+	// Sounds
+	package.sounds = (Sound*)DataReadPackedArray(
+		dataArena, file, stringPool, *ReflexGetStruct(ReflexID_Sound), package.header.soundsOffset, package.header.soundCount);
+	for (u32 i = 0; i < package.header.soundCount; ++i)
 	{
-		package.audioClips[i].flags = AssetFlag_Bin;
+		package.sounds[i].flags = AssetFlag_Bin;
 	}
 
-	// MusicFiles
-	package.musicFiles = (MusicFile*)DataReadPackedArray(
-		dataArena, file, stringPool, *ReflexGetStruct(ReflexID_MusicFile), package.header.musicFilesOffset, package.header.musicFileCount);
-	for (u32 i = 0; i < package.header.musicFileCount; ++i)
+	// Music
+	package.musics = (Music*)DataReadPackedArray(
+		dataArena, file, stringPool, *ReflexGetStruct(ReflexID_Music), package.header.musicsOffset, package.header.musicCount);
+	for (u32 i = 0; i < package.header.musicCount; ++i)
 	{
-		package.musicFiles[i].flags = AssetFlag_Bin;
+		package.musics[i].flags = AssetFlag_Bin;
 	}
 
 	// RawFiles
@@ -2564,20 +2564,20 @@ static AssetDescriptors AssetDescriptorsFromScene(Engine &engine, Arena &arena)
 		}
 	}
 
-	static AudioClip audioClipDescs[MAX_AUDIO_CLIPS];
-	u32 audioClipCount = 0;
-	for (u16 i = 0; i < engine.audio.clipCount; ++i) {
-		const AudioClip &desc = engine.audio.clips[i];
+	static Sound soundDescs[MAX_SOUNDS];
+	u32 soundCount = 0;
+	for (u16 i = 0; i < engine.audio.soundCount; ++i) {
+		const Sound &desc = engine.audio.sounds[i];
 		if ( !desc.id || (desc.flags & AssetFlag_DontSave) ) { continue; }
-		audioClipDescs[audioClipCount++] = desc;
+		soundDescs[soundCount++] = desc;
 	}
 
-	static MusicFile musicFileDescs[MAX_MUSIC_FILES];
-	u32 musicFileCount = 0;
-	for (u16 i = 0; i < engine.audio.musicFileCount; ++i) {
-		const MusicFile &desc = engine.audio.musicFiles[i];
+	static Music musicDescs[MAX_MUSICS];
+	u32 musicCount = 0;
+	for (u16 i = 0; i < engine.audio.musicCount; ++i) {
+		const Music &desc = engine.audio.musics[i];
 		if ( !desc.id || (desc.flags & AssetFlag_DontSave) ) { continue; }
-		musicFileDescs[musicFileCount++] = desc;
+		musicDescs[musicCount++] = desc;
 	}
 
 	const SceneDesc sceneDesc = {
@@ -2606,10 +2606,10 @@ static AssetDescriptors AssetDescriptorsFromScene(Engine &engine, Arena &arena)
 		.prefabDescCount = prefabCount,
 		.roomDescs = roomDescs,
 		.roomDescCount = roomCount,
-		.audioClipDescs = audioClipDescs,
-		.audioClipDescCount = audioClipCount,
-		.musicFileDescs = musicFileDescs,
-		.musicFileDescCount = musicFileCount,
+		.soundDescs = soundDescs,
+		.soundDescCount = soundCount,
+		.musicDescs = musicDescs,
+		.musicDescCount = musicCount,
 		//.rawFileCount = rawFileCount,
 	};
 
@@ -2681,16 +2681,16 @@ bool SceneLoadTxt(Engine &engine, const char *filepath)
 			CreateRoom(engine, assetDescriptors.roomDescs[i]);
 		}
 
-		// Audio clips
-		for (u32 i = 0; i < assetDescriptors.audioClipDescCount; ++i)
+		// Sounds
+		for (u32 i = 0; i < assetDescriptors.soundDescCount; ++i)
 		{
-			CreateAudioClip(engine.audio, assetDescriptors.audioClipDescs[i]);
+			CreateSound(engine.audio, assetDescriptors.soundDescs[i]);
 		}
 
-		// Music files
-		for (u32 i = 0; i < assetDescriptors.musicFileDescCount; ++i)
+		// Music
+		for (u32 i = 0; i < assetDescriptors.musicDescCount; ++i)
 		{
-			CreateMusicFile(engine.audio, assetDescriptors.musicFileDescs[i]);
+			CreateMusic(engine.audio, assetDescriptors.musicDescs[i]);
 		}
 
 		UploadMaterialData(engine.gfx);
@@ -2784,16 +2784,16 @@ void PackageLoad(Engine &engine)
 			CreateRoom(engine, engine.package.rooms[i]);
 		}
 
-		// Audio clips
-		for (u32 i = 0; i < engine.package.header.audioClipCount; ++i)
+		// Sounds
+		for (u32 i = 0; i < engine.package.header.soundCount; ++i)
 		{
-			CreateAudioClip(engine.audio, engine.package.audioClips[i]);
+			CreateSound(engine.audio, engine.package.sounds[i]);
 		}
 
-		// Music files
-		for (u32 i = 0; i < engine.package.header.musicFileCount; ++i)
+		// Music
+		for (u32 i = 0; i < engine.package.header.musicCount; ++i)
 		{
-			CreateMusicFile(engine.audio, engine.package.musicFiles[i]);
+			CreateMusic(engine.audio, engine.package.musics[i]);
 		}
 
 		UploadMaterialData(engine.gfx);

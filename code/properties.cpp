@@ -97,8 +97,8 @@ static const char *EditorObjectName(ID id)
 		case ReflexID_Layer:          return GetLayer(id).name;
 		case ReflexID_Room:           return GetRoom(id).name;
 		case ReflexID_Prefab:         return GetPrefab(id).name;
-		case ReflexID_AudioClip:      return GetAudioClip(id).name;
-		case ReflexID_MusicFile:      return GetMusicFile(id).name;
+		case ReflexID_Sound:      return GetSound(id).name;
+		case ReflexID_Music:      return GetMusic(id).name;
 		default:;
 	}
 

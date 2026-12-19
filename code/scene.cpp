@@ -2421,11 +2421,11 @@ void SceneClean(Engine &engine)
 	for (u16 i = 0; i < scene.prefabCount; ++i) {
 		RemovePrefab(scene, scene.prefabs[i].id);
 	}
-	for (u16 i = 0; i < audio.clipCount; ++i) {
-		RemoveAudioClip(audio.clips[i].id);
+	for (u16 i = 0; i < audio.soundCount; ++i) {
+		RemoveSound(audio.sounds[i].id);
 	}
-	for (u32 i = 0; i < audio.musicFileCount; ++i) {
-		DestroyMusicFile(audio.musicFiles[i].id);
+	for (u32 i = 0; i < audio.musicCount; ++i) {
+		DestroyMusic(audio.musics[i].id);
 	}
 
 	// Compaction after removal

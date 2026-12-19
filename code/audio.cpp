@@ -2,21 +2,21 @@
 #include "libs/ibxm/ibxm.h"
 
 ////////////////////////////////////////////////////////////////////////
-// Audio sources
+// Voices
 
-#define INVALID_AUDIO_SOURCE_INDEX U32_MAX
+#define INVALID_VOICE_INDEX U32_MAX
 
-static u32 AllocateAudioSource(const Audio &audio)
+static u32 AllocateVoice(const Audio &audio)
 {
 	u32 oldestIndex = 0;
 
-	for (u32 i = 0; i < ARRAY_COUNT(audio.sources); ++i)
+	for (u32 i = 0; i < ARRAY_COUNT(audio.voices); ++i)
 	{
-		if (audio.sources[i].state == AUDIO_STATE_IDLE)
+		if (audio.voices[i].state == AUDIO_STATE_IDLE)
 		{
 			return i;
 		}
-		else if ((i32)(audio.sources[i].handle - audio.sources[oldestIndex].handle) < 0)
+		else if ((i32)(audio.voices[i].handle - audio.voices[oldestIndex].handle) < 0)
 		{
 			oldestIndex = i;
 		}
@@ -25,20 +25,20 @@ static u32 AllocateAudioSource(const Audio &audio)
 	return oldestIndex;
 }
 
-static u32 FindAudioSource(const Audio &audio, u32 handle)
+static u32 FindVoice(const Audio &audio, u32 handle)
 {
-	if (handle != INVALID_AUDIO_HANDLE)
+	if (handle != INVALID_VOICE_HANDLE)
 	{
-		for (u32 i = 0; i < ARRAY_COUNT(audio.sources); ++i)
+		for (u32 i = 0; i < ARRAY_COUNT(audio.voices); ++i)
 		{
-			if (audio.sources[i].handle == handle)
+			if (audio.voices[i].handle == handle)
 			{
 				return i;
 			}
 		}
 	}
 
-	return INVALID_AUDIO_SOURCE_INDEX;
+	return INVALID_VOICE_INDEX;
 }
 
 ////////////////////////////////////////////////////////////////////////
@@ -75,39 +75,46 @@ static void AudioCmdQueue_ProcessCommand(Audio &audio, const AudioCmd &cmd)
 {
 	switch (cmd.type)
 	{
-		case AudioCmd_SourcePlay: {
-			const u32 sourceIndex = AllocateAudioSource(audio);
-			audio.sources[sourceIndex].handle = cmd.sourceHandle;
-			audio.sources[sourceIndex].clip = cmd.clip;
-			audio.sources[sourceIndex].playSampleIndex = 0;
-			audio.sources[sourceIndex].state = AUDIO_STATE_PLAYING;
+		case AudioCmd_SoundPlay: {
+			const u32 voiceIndex = AllocateVoice(audio);
+			audio.voices[voiceIndex].handle = cmd.voiceHandle;
+			audio.voices[voiceIndex].sound = cmd.sound;
+			audio.voices[voiceIndex].playSampleIndex = 0;
+			audio.voices[voiceIndex].state = AUDIO_STATE_PLAYING;
 			break;
 		}
-		case AudioCmd_SourcePause: {
-			const u32 sourceIndex = FindAudioSource(audio, cmd.sourceHandle);
-			if ( sourceIndex != INVALID_AUDIO_SOURCE_INDEX ) {
-				if ( audio.sources[sourceIndex].state == AUDIO_STATE_PLAYING ) {
-					audio.sources[sourceIndex].state = AUDIO_STATE_PAUSED;
+		case AudioCmd_SoundPause: {
+			const u32 voiceIndex = FindVoice(audio, cmd.voiceHandle);
+			if ( voiceIndex != INVALID_VOICE_INDEX ) {
+				if ( audio.voices[voiceIndex].state == AUDIO_STATE_PLAYING ) {
+					audio.voices[voiceIndex].state = AUDIO_STATE_PAUSED;
 				}
 			}
 			break;
 		}
-		case AudioCmd_SourceResume: {
-			const u32 sourceIndex = FindAudioSource(audio, cmd.sourceHandle);
-			if ( sourceIndex != INVALID_AUDIO_SOURCE_INDEX ) {
-				if ( audio.sources[sourceIndex].state == AUDIO_STATE_PAUSED ) {
-					audio.sources[sourceIndex].state = AUDIO_STATE_PLAYING;
+		case AudioCmd_SoundResume: {
+			const u32 voiceIndex = FindVoice(audio, cmd.voiceHandle);
+			if ( voiceIndex != INVALID_VOICE_INDEX ) {
+				if ( audio.voices[voiceIndex].state == AUDIO_STATE_PAUSED ) {
+					audio.voices[voiceIndex].state = AUDIO_STATE_PLAYING;
 				}
 			}
 			break;
 		}
-		case AudioCmd_SourceStop: {
-			const u32 sourceIndex = FindAudioSource(audio, cmd.sourceHandle);
-			if ( sourceIndex != INVALID_AUDIO_SOURCE_INDEX ) {
-				audio.sources[sourceIndex] = {};
+		case AudioCmd_SoundStop: {
+			const u32 voiceIndex = FindVoice(audio, cmd.voiceHandle);
+			if ( voiceIndex != INVALID_VOICE_INDEX ) {
+				audio.voices[voiceIndex] = {};
 			}
 			break;
 		}
+		case AudioCmd_SoundStopVoices:
+			for (u32 i = 0; i < ARRAY_COUNT(audio.voices); ++i) {
+				if ( audio.voices[i].state != AUDIO_STATE_IDLE && audio.voices[i].sound.soundKey == cmd.soundKey ) {
+					audio.voices[i] = {};
+				}
+			}
+			break;
 		case AudioCmd_MusicPlay:
 			if (cmd.music.valid && (cmd.music.reload || !audio.musicReplay)) {
 				MusicLoad(audio, cmd.music);
@@ -125,8 +132,8 @@ static void AudioCmdQueue_ProcessCommand(Audio &audio, const AudioCmd &cmd)
 			MusicUnload(audio);
 			break;
 		case AudioCmd_StopAll:
-			for (u32 i = 0; i < ARRAY_COUNT(audio.sources); ++i) {
-				audio.sources[i] = {};
+			for (u32 i = 0; i < ARRAY_COUNT(audio.voices); ++i) {
+				audio.voices[i] = {};
 			}
 			break;
 		case AudioCmd_PackageOpen:
@@ -171,11 +178,11 @@ bool InitializeAudio(Audio &audio, Arena &globalArena)
 	const u32 totalChunkCount = AUDIO_CHUNK_MEMORY / sizeof(AudioChunk);
 
 	// Make sure we at least have as many audio chunks as twice the number of
-	// simultaneos audio sources. This is needed because every sound is split
+	// simultaneous voices. This is needed because every sound is split
 	// in sequences of chunks, so we play one and prefetch the next one.
-	if (totalChunkCount < MAX_AUDIO_SOURCES * 2)
+	if (totalChunkCount < MAX_VOICES * 2)
 	{
-		LOG(Error, "- totalChunkCount (%u) must be >= MAX_AUDIO_SOURCES * 2 (%u)\n", totalChunkCount, MAX_AUDIO_SOURCES * 2);
+		LOG(Error, "- totalChunkCount (%u) must be >= MAX_VOICES * 2 (%u)\n", totalChunkCount, MAX_VOICES * 2);
 		return false;
 	}
 
@@ -200,8 +207,8 @@ bool InitializeAudio(Audio &audio, Arena &globalArena)
 	audio.audioChunkSentinel.next = first;
 	audio.audioChunkSentinel.prev = last;
 
-	// Audio sources
-	audio.nextSourceHandle = 1;
+	// Voices
+	audio.nextVoiceHandle = 1;
 
 	// Allocate music mix buffer
 	audio.musicTickSamples = PushArray(globalArena, i32, AUDIO_MUSIC_TICK_SAMPLE_COUNT);
@@ -364,7 +371,7 @@ static bool WAVReadHeaders(FILE *file, const char *filename, u32 &dataSize)
 	return valid;
 }
 
-bool LoadAudioClipFromWAVFile(const char *filename, Arena &arena, AudioClip &audioClip, void **outSamples)
+bool LoadSoundFromWAVFile(const char *filename, Arena &arena, Sound &sound, void **outSamples)
 {
 	bool ok = false;
 
@@ -389,11 +396,11 @@ bool LoadAudioClipFromWAVFile(const char *filename, Arena &arena, AudioClip &aud
 			}
 
 			if ( ok ) {
-				audioClip.filename = filename;
-				audioClip.sampleSize = sizeof(i16);
-				audioClip.samplingRate = AUDIO_FRAMES_PER_SECOND;
-				audioClip.channelCount = AUDIO_CHANNEL_COUNT;
-				audioClip.sampleCount = dataSize / sizeof(i16);
+				sound.filename = filename;
+				sound.sampleSize = sizeof(i16);
+				sound.samplingRate = AUDIO_FRAMES_PER_SECOND;
+				sound.channelCount = AUDIO_CHANNEL_COUNT;
+				sound.sampleCount = dataSize / sizeof(i16);
 			}
 		}
 
@@ -403,10 +410,10 @@ bool LoadAudioClipFromWAVFile(const char *filename, Arena &arena, AudioClip &aud
 	return ok;
 }
 
-bool LoadAudioClipFromWAVFile(const char *filename, AudioClip &audioClip)
+bool LoadSoundFromWAVFile(const char *filename, Sound &sound)
 {
 	Arena dummyArena = {};
-	return LoadAudioClipFromWAVFile(filename, dummyArena, audioClip, nullptr);
+	return LoadSoundFromWAVFile(filename, dummyArena, sound, nullptr);
 }
 
 bool LoadSamplesFromWAVFile(const char *filename, void *samples, u32 firstSampleIndex, u32 sampleCount)
@@ -434,7 +441,7 @@ bool LoadSamplesFromWAVFile(const char *filename, void *samples, u32 firstSample
 					LOG(Warning, "Could not seek to sample %u in sound file %s\n", firstSampleIndex, filename);
 				}
 			} else {
-				LOG(Warning, "Sound file %s changed since its clip was created\n", filename);
+				LOG(Warning, "Sound file %s changed since the sound was created\n", filename);
 			}
 		}
 
@@ -516,12 +523,12 @@ static void MusicLoad(Audio &audio, const MusicSource &source)
 			}
 			else
 			{
-				LOG(Warning, "Could not create music file replay\n");
+				LOG(Warning, "Could not create music replay\n");
 			}
 		}
 		else
 		{
-			LOG(Warning, "Could not load music file: %s\n", message);
+			LOG(Warning, "Could not load music: %s\n", message);
 		}
 	}
 
@@ -533,141 +540,153 @@ static void MusicLoad(Audio &audio, const MusicSource &source)
 
 
 ////////////////////////////////////////////////////////////////////////
-// AudioClip and AudioSource management
+// Sound and voice management
 
-AudioClip &GetAudioClip(ID id)
+Sound &GetSound(ID id)
 {
 	ASSERT( Valid(id) );
-	AudioClip &audioClip = *((AudioClip*)GetObject(id));
-	return audioClip;
+	Sound &sound = *((Sound*)GetObject(id));
+	return sound;
 }
 
-// Appends an audio clip and gives it its ID. Null when the array is full.
-static AudioClip *PushAudioClip(Audio &audio, const AudioClip &desc)
+// Appends a sound and gives it its ID. Null when the array is full.
+static Sound *PushSound(Audio &audio, const Sound &desc)
 {
-	if ( audio.clipCount == MAX_AUDIO_CLIPS )
+	if ( audio.soundCount == MAX_SOUNDS )
 	{
-		LOG(Warning, "Could not create audio clip, the audio clip array is full.\n");
+		LOG(Warning, "Could not create sound, the sound array is full.\n");
 		return nullptr;
 	}
 
-	AudioClip &audioClip = audio.clips[audio.clipCount++];
-	audioClip = desc;
+	Sound &sound = audio.sounds[audio.soundCount++];
+	sound = desc;
 
-	BindID(&audioClip.id, &audioClip, ReflexID_AudioClip);
+	BindID(&sound.id, &sound, ReflexID_Sound);
 
-	return &audioClip;
+	return &sound;
 }
 
-ID CreateAudioClip(Audio &audio, const AudioClip &audioClipDesc)
+ID CreateSound(Audio &audio, const Sound &soundDesc)
 {
-	AudioClip *audioClip = PushAudioClip(audio, audioClipDesc);
-	if ( !audioClip ) {
-		LOG(Warning, "Could not load audio clip %s (no more space left for audio clips)\n", audioClipDesc.name);
+	Sound *sound = PushSound(audio, soundDesc);
+	if ( !sound ) {
+		LOG(Warning, "Could not load sound %s (no more space left for sounds)\n", soundDesc.name);
 		return {};
 	}
 
-	if ( IsAssetFromFile(audioClipDesc.flags) &&
-		 !LoadAudioClipFromWAVFile(audioClipDesc.filename, *audioClip) )
+	if ( IsAssetFromFile(soundDesc.flags) &&
+		 !LoadSoundFromWAVFile(soundDesc.filename, *sound) )
 	{
-		LOG(Warning, "Could not load audio clip %s (not enough memory for audio clips)\n", audioClipDesc.filename);
-		RemoveAudioClip(audioClip->id);
+		LOG(Warning, "Could not load sound %s (not enough memory for sounds)\n", soundDesc.filename);
+		RemoveSound(sound->id);
 		return {};
 	}
 
-	return audioClip->id;
+	return sound->id;
 }
 
-ID GetOrCreateAudioClip(Audio &audio, const AudioClip &desc)
+ID GetOrCreateSound(Audio &audio, const Sound &desc)
 {
 	ID id = {};
-	for (u32 i = 0; i < audio.clipCount; ++i)
+	for (u32 i = 0; i < audio.soundCount; ++i)
 	{
-		const AudioClip &clipDesc = audio.clips[i];
-		if ( !( desc.flags & AssetFlag_DontSave ) && StrEq(desc.name, clipDesc.name)) {
-			id = clipDesc.id;
+		const Sound &soundDesc = audio.sounds[i];
+		if ( !( desc.flags & AssetFlag_DontSave ) && StrEq(desc.name, soundDesc.name)) {
+			id = soundDesc.id;
 			break;
 		}
 	}
 
 	if ( !id )
 	{
-		id = CreateAudioClip(audio, desc);
+		id = CreateSound(audio, desc);
 	}
 	return id;
 }
 
-void RemoveAudioClip(ID id)
+void RemoveSound(ID id)
 {
 	if (id)
 	{
-		GetAudioClip(id).id = {};
+		GetSound(id).id = {};
 		Invalidate(id);
 	}
 }
 
 void CompactAudio(Audio &audio)
 {
-	COMPACT_ARRAY_BY_ID(AudioClip, audio.clips, audio.clipCount, id, nullptr, nullptr, nullptr);
+	COMPACT_ARRAY_BY_ID(Sound, audio.sounds, audio.soundCount, id, nullptr, nullptr, nullptr);
 
-	COMPACT_ARRAY_BY_ID(MusicFile, audio.musicFiles, audio.musicFileCount, id, nullptr, nullptr, nullptr);
+	COMPACT_ARRAY_BY_ID(Music, audio.musics, audio.musicCount, id, nullptr, nullptr, nullptr);
 }
 
-u32 PlayAudioClip(Audio &audio, ID clipId)
+u32 PlaySound(Audio &audio, ID soundId)
 {
-	u32 handle = INVALID_AUDIO_HANDLE;
+	u32 handle = INVALID_VOICE_HANDLE;
 
-	if (clipId)
+	if (soundId)
 	{
-		if (audio.nextSourceHandle == INVALID_AUDIO_HANDLE) {
-			audio.nextSourceHandle++;
+		if (audio.nextVoiceHandle == INVALID_VOICE_HANDLE) {
+			audio.nextVoiceHandle++;
 		}
-		handle = audio.nextSourceHandle++;
+		handle = audio.nextVoiceHandle++;
 
-		const AudioClip &audioClip = GetAudioClip(clipId);
+		const Sound &sound = GetSound(soundId);
 
-		AudioCmd cmd = { .type = AudioCmd_SourcePlay, .sourceHandle = handle };
-		cmd.clip.clipKey = clipId.slot;
-		cmd.clip.sampleCount = audioClip.sampleCount;
-		cmd.clip.packageOffset = audioClip.location.offset;
-		cmd.clip.fromPackage = IsAssetFromPackage(audioClip.flags);
-		if ( audioClip.filename ) {
-			StrCopyN(cmd.clip.filename.str, audioClip.filename, MAX_PATH_LENGTH - 1);
+		AudioCmd cmd = { .type = AudioCmd_SoundPlay, .voiceHandle = handle };
+		cmd.sound.soundKey = soundId.slot;
+		cmd.sound.sampleCount = sound.sampleCount;
+		cmd.sound.packageOffset = sound.location.offset;
+		cmd.sound.fromPackage = IsAssetFromPackage(sound.flags);
+		if ( sound.filename ) {
+			StrCopyN(cmd.sound.filename.str, sound.filename, MAX_PATH_LENGTH - 1);
 		}
 
 		AudioCmdQueue_Push(cmd);
 	}
 	else
 	{
-		LOG(Warning, "Cannot play an invalid audio clip\n");
+		LOG(Warning, "Cannot play an invalid sound\n");
 	}
 
 	return handle;
 }
 
-void PauseAudioSource(u32 handle)
+void PauseSound(u32 handle)
 {
-	if ( handle != INVALID_AUDIO_HANDLE )
+	if ( handle != INVALID_VOICE_HANDLE )
 	{
-		AudioCmd cmd = { .type = AudioCmd_SourcePause, .sourceHandle = handle };
+		AudioCmd cmd = { .type = AudioCmd_SoundPause, .voiceHandle = handle };
 		AudioCmdQueue_Push(cmd);
 	}
 }
 
-void ResumeAudioSource(u32 handle)
+void ResumeSound(u32 handle)
 {
-	if ( handle != INVALID_AUDIO_HANDLE )
+	if ( handle != INVALID_VOICE_HANDLE )
 	{
-		AudioCmd cmd = { .type = AudioCmd_SourceResume, .sourceHandle = handle };
+		AudioCmd cmd = { .type = AudioCmd_SoundResume, .voiceHandle = handle };
 		AudioCmdQueue_Push(cmd);
 	}
 }
 
-void StopAudioSource(u32 handle)
+void StopSound(u32 handle)
 {
-	if ( handle != INVALID_AUDIO_HANDLE )
+	if ( handle != INVALID_VOICE_HANDLE )
 	{
-		AudioCmd cmd = { .type = AudioCmd_SourceStop, .sourceHandle = handle };
+		AudioCmd cmd = { .type = AudioCmd_SoundStop, .voiceHandle = handle };
+		AudioCmdQueue_Push(cmd);
+	}
+}
+
+// The game thread never reads voices[], so the mixer does the search. Queued after every
+// earlier SoundPlay, it also stops plays of soundId still waiting in the queue.
+void StopSoundVoices(ID soundId)
+{
+	if ( soundId )
+	{
+		AudioCmd cmd = { .type = AudioCmd_SoundStopVoices };
+		cmd.soundKey = soundId.slot; // Same key PlaySound gives the voice
 		AudioCmdQueue_Push(cmd);
 	}
 }
@@ -734,20 +753,20 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 		}
 	}
 
-	// Render audio clips
-	for (u32 sourceIndex = 0; sourceIndex < ARRAY_COUNT(audio.sources); ++sourceIndex)
+	// Render sounds
+	for (u32 voiceIndex = 0; voiceIndex < ARRAY_COUNT(audio.voices); ++voiceIndex)
 	{
-		AudioSource &audioSource = audio.sources[sourceIndex];
+		Voice &voice = audio.voices[voiceIndex];
 
-		if ( audioSource.state == AUDIO_STATE_PLAYING )
+		if ( voice.state == AUDIO_STATE_PLAYING )
 		{
-			const AudioSourceClip &sourceClip = audioSource.clip;
-			bool finished = sourceClip.sampleCount == 0;
+			const SoundSource &soundSource = voice.sound;
+			bool finished = soundSource.sampleCount == 0;
 
 			if ( !finished )
 			{
-				const u32 chunkCount = (sourceClip.sampleCount - 1) / AUDIO_CHUNK_SAMPLE_COUNT + 1;
-				const u32 currChunkIndex = audioSource.playSampleIndex / AUDIO_CHUNK_SAMPLE_COUNT;
+				const u32 chunkCount = (soundSource.sampleCount - 1) / AUDIO_CHUNK_SAMPLE_COUNT + 1;
+				const u32 currChunkIndex = voice.playSampleIndex / AUDIO_CHUNK_SAMPLE_COUNT;
 				const u32 nextChunkIndex = Min(currChunkIndex + 1, chunkCount - 1);
 
 				const u32 chunkIndices[] = { currChunkIndex, nextChunkIndex };
@@ -768,7 +787,7 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 					AudioChunk *end = &audio.audioChunkSentinel;
 					while (chunk != end)
 					{
-						if ( sourceClip.clipKey == chunk->clipKey && chunkIndex == chunk->index ) {
+						if ( soundSource.soundKey == chunk->soundKey && chunkIndex == chunk->index ) {
 							break;
 						}
 						chunk = chunk->next;
@@ -778,13 +797,13 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 					if ( chunk == end )
 					{
 						chunk = audio.audioChunkSentinel.prev;
-						chunk->clipKey = sourceClip.clipKey;
+						chunk->soundKey = soundSource.soundKey;
 						chunk->index = chunkIndex;
 
-						const u32 chunkSampleCount = Min(AUDIO_CHUNK_SAMPLE_COUNT, sourceClip.sampleCount - firstSampleIndex);
-						if ( sourceClip.fromPackage )
+						const u32 chunkSampleCount = Min(AUDIO_CHUNK_SAMPLE_COUNT, soundSource.sampleCount - firstSampleIndex);
+						if ( soundSource.fromPackage )
 						{
-							const bool seeked = FileSeek(audio.packageFile, sourceClip.packageOffset + firstSampleIndex * sizeof(i16));
+							const bool seeked = FileSeek(audio.packageFile, soundSource.packageOffset + firstSampleIndex * sizeof(i16));
 							bool read = false;
 							if ( seeked ) {
 								read = ReadFromFile(audio.packageFile, chunk->samples, chunkSampleCount * sizeof(i16));
@@ -795,7 +814,7 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 						}
 						else
 						{
-							LoadSamplesFromWAVFile(sourceClip.filename.str, chunk->samples, firstSampleIndex, chunkSampleCount);
+							LoadSamplesFromWAVFile(soundSource.filename.str, chunk->samples, firstSampleIndex, chunkSampleCount);
 						}
 					}
 
@@ -809,11 +828,11 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 					chunk->prev->next = chunk;
 
 					// Copy requested samples from chunk to real samples
-					const i16 *srcSample = chunk->samples + audioSource.playSampleIndex - firstSampleIndex;
+					const i16 *srcSample = chunk->samples + voice.playSampleIndex - firstSampleIndex;
 
-					const u32 remainingClipSampleCount = sourceClip.sampleCount - audioSource.playSampleIndex;
-					const u32 remainingChunkSampleCount = firstSampleIndex + AUDIO_CHUNK_SAMPLE_COUNT - audioSource.playSampleIndex;
-					const u32 remainingSampleCount = Min(remainingClipSampleCount, remainingChunkSampleCount);
+					const u32 remainingSoundSampleCount = soundSource.sampleCount - voice.playSampleIndex;
+					const u32 remainingChunkSampleCount = firstSampleIndex + AUDIO_CHUNK_SAMPLE_COUNT - voice.playSampleIndex;
+					const u32 remainingSampleCount = Min(remainingSoundSampleCount, remainingChunkSampleCount);
 					const u32 sampleCount = Min(remainingSampleCount, requestedSampleCount);
 
 					for (u32 sampleIndex = 0; sampleIndex < sampleCount; ++sampleIndex)
@@ -823,8 +842,8 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 						srcSample++;
 					}
 
-					audioSource.playSampleIndex += sampleCount;
-					if (audioSource.playSampleIndex >= sourceClip.sampleCount)
+					voice.playSampleIndex += sampleCount;
+					if (voice.playSampleIndex >= soundSource.sampleCount)
 					{
 						finished = true;
 					}
@@ -835,7 +854,7 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 
 			if ( finished )
 			{
-				audioSource = {};
+				voice = {};
 			}
 		}
 	}
@@ -851,47 +870,47 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 ////////////////////////////////////////////////////////////////////////
 // MOD music  tracks
 
-MusicFile &GetMusicFile(ID id)
+Music &GetMusic(ID id)
 {
 	ASSERT( Valid(id) );
-	MusicFile &musicFile = *((MusicFile*)GetObject(id));
-	return musicFile;
+	Music &music = *((Music*)GetObject(id));
+	return music;
 }
 
-// Appends a music file and gives it its ID. Null when the array is full.
-static MusicFile *PushMusicFile(Audio &audio, const MusicFile &desc)
+// Appends a music asset and gives it its ID. Null when the array is full.
+static Music *PushMusic(Audio &audio, const Music &desc)
 {
-	if ( audio.musicFileCount == MAX_MUSIC_FILES )
+	if ( audio.musicCount == MAX_MUSICS )
 	{
-		LOG(Warning, "Could not create music file, the music file array is full.\n");
+		LOG(Warning, "Could not create music, the music array is full.\n");
 		return nullptr;
 	}
 
-	MusicFile &musicFile = audio.musicFiles[audio.musicFileCount++];
-	musicFile = desc;
+	Music &music = audio.musics[audio.musicCount++];
+	music = desc;
 
-	BindID(&musicFile.id, &musicFile, ReflexID_MusicFile);
+	BindID(&music.id, &music, ReflexID_Music);
 
-	return &musicFile;
+	return &music;
 }
 
-ID CreateMusicFile(Audio &audio, const MusicFile &musicFileDesc)
+ID CreateMusic(Audio &audio, const Music &musicDesc)
 {
-	MusicFile *musicFile = PushMusicFile(audio, musicFileDesc);
-	if ( !musicFile ) {
-		LOG(Warning, "Could not load music file %s (no more space left for music files)\n", musicFileDesc.name);
+	Music *music = PushMusic(audio, musicDesc);
+	if ( !music ) {
+		LOG(Warning, "Could not load music %s (no more space left for music)\n", musicDesc.name);
 		return {};
 	}
 
-	return musicFile->id;
+	return music->id;
 }
 
-ID GetOrCreateMusicFile(Audio &audio, const MusicFile &desc)
+ID GetOrCreateMusic(Audio &audio, const Music &desc)
 {
 	ID id = {};
-	for (u32 i = 0; i < audio.musicFileCount; ++i)
+	for (u32 i = 0; i < audio.musicCount; ++i)
 	{
-		const MusicFile &musicDesc = audio.musicFiles[i];
+		const Music &musicDesc = audio.musics[i];
 		if ( !( desc.flags & AssetFlag_DontSave ) && StrEq(desc.name, musicDesc.name)) {
 			id = musicDesc.id;
 			break;
@@ -900,16 +919,16 @@ ID GetOrCreateMusicFile(Audio &audio, const MusicFile &desc)
 
 	if ( !id )
 	{
-		id = CreateMusicFile(audio, desc);
+		id = CreateMusic(audio, desc);
 	}
 	return id;
 }
 
-void DestroyMusicFile(ID id)
+void DestroyMusic(ID id)
 {
 	if ( id )
 	{
-		GetMusicFile(id).id = {};
+		GetMusic(id).id = {};
 		Invalidate(id);
 	}
 }
@@ -923,15 +942,15 @@ void MusicPlay(Engine &engine, ID musicId)
 
 	if ( musicId )
 	{
-		const MusicFile &musicFile = GetMusicFile(musicId);
-		const bool fromPackage = !IsAssetFromFile(musicFile.flags);
+		const Music &music = GetMusic(musicId);
+		const bool fromPackage = !IsAssetFromFile(music.flags);
 
 		cmd.music.fromPackage = fromPackage;
 		if (fromPackage) {
-			cmd.music.packageOffset = musicFile.location.offset;
-			cmd.music.packageSize = musicFile.location.size;
-		} else if (musicFile.filename) {
-			cmd.music.filepath = MakePath( AssetDir, musicFile.filename );
+			cmd.music.packageOffset = music.location.offset;
+			cmd.music.packageSize = music.location.size;
+		} else if (music.filename) {
+			cmd.music.filepath = MakePath( AssetDir, music.filename );
 		}
 		cmd.music.valid = true;
 		cmd.music.reload = musicId != audio.requestedMusic; // Same track: resume it, don't restart it

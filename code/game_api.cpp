@@ -231,10 +231,10 @@ Entity *TryGetEntity(ID entityId)
 }
 
 GAME_API
-u32 PlayAudioClip(ID clipId)
+u32 PlaySound(ID soundId)
 {
 	Engine &engine = GetEngine();
-	u32 ret = PlayAudioClip(engine.audio, clipId);
+	u32 ret = PlaySound(engine.audio, soundId);
 	return ret;
 }
 
