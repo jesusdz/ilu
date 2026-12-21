@@ -162,18 +162,22 @@ void SetCamera(const Camera &camera)
 	engine.gfx.camera = camera;
 }
 
-GAME_API
-ID GetDefaultRoomId()
-{
-	return GetEngine().scene.defaultRoomId;
-}
-
 // Game state
 
 GAME_API
 f32 GetDeltaSeconds()
 {
 	return GetGame().deltaSeconds;
+}
+
+
+////////////////////////////////////////////////////////////////////////
+// Rooms
+
+GAME_API
+ID GetDefaultRoomId()
+{
+	return GetEngine().scene.defaultRoomId;
 }
 
 GAME_API
@@ -218,16 +222,15 @@ Room &GetRoom()
 	return GetRoom(GetCurrentRoomId());
 }
 
-// Nullable counterpart to GetEntity, which asserts. Game code holds an ID across frames
-// and has to cope with the entity going away.
+
+////////////////////////////////////////////////////////////////////////
+// Audio
+
 GAME_API
-Entity *TryGetEntity(ID entityId)
+void SetVolume(f32 volume)
 {
-	Entity *ent = nullptr;
-	if ( entityId ) {
-		ent = &GetEntity(entityId);
-	}
-	return ent;
+	Engine &engine = GetEngine();
+	AudioSetVolume(engine.audio, volume);
 }
 
 GAME_API
@@ -252,6 +255,10 @@ void StopMusic()
 	MusicStop(engine.audio);
 }
 
+
+////////////////////////////////////////////////////////////////////////
+// Entity management
+
 GAME_API
 ID InstantiatePrefab(ID prefabId, ID roomId, float3 atPosition = {})
 {
@@ -267,6 +274,18 @@ GAME_API
 ID InstantiatePrefab(ID prefabId, float3 atPosition = {})
 {
 	return InstantiatePrefab(prefabId, NullID, atPosition);
+}
+
+// Nullable counterpart to GetEntity, which asserts. Game code holds an ID across frames
+// and has to cope with the entity going away.
+GAME_API
+Entity *TryGetEntity(ID entityId)
+{
+	Entity *ent = nullptr;
+	if ( entityId ) {
+		ent = &GetEntity(entityId);
+	}
+	return ent;
 }
 
 GAME_API

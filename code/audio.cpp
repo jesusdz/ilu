@@ -104,6 +104,8 @@ bool InitializeAudio(Audio &audio, Arena &globalArena)
 	audio.musicState = AUDIO_STATE_IDLE;
 	audio.requestedMusic = {};
 
+	audio.masterVolume = 1.0f;
+
 	// Initialized!
 	FullWriteBarrier();
 	audio.initialized = true;
@@ -578,12 +580,6 @@ static void AudioCmdQueue_ProcessCommand(Audio &audio, const AudioCmd &cmd)
 		case AudioCmd_MusicStop:
 			MusicUnload(audio);
 			break;
-		case AudioCmd_StopAll:
-			for (u32 i = 0; i < ARRAY_COUNT(audio.voices); ++i) {
-				audio.voices[i] = {};
-			}
-			ClearSoundChunks(audio);
-			break;
 		case AudioCmd_PackageOpen:
 			CloseFile(audio.packageFile);
 			audio.packageFile = OpenFile(cmd.packagePath.str, FileModeRead);
@@ -593,6 +589,15 @@ static void AudioCmdQueue_ProcessCommand(Audio &audio, const AudioCmd &cmd)
 			break;
 		case AudioCmd_PackageClose:
 			CloseFile(audio.packageFile);
+			break;
+		case AudioCmd_SetVolume:
+			audio.masterVolume = cmd.volume;
+			break;
+		case AudioCmd_StopAll:
+			for (u32 i = 0; i < ARRAY_COUNT(audio.voices); ++i) {
+				audio.voices[i] = {};
+			}
+			ClearSoundChunks(audio);
 			break;
 	}
 }
@@ -717,7 +722,7 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 	// Convert f32 samples back to i16 samples
 	for (u32 i = 0; i < outputSampleCount; ++i)
 	{
-		audioBuffer.samples[i] = (i16)Clamp(realSamples[i], -32768.0f, 32767.0f);
+		audioBuffer.samples[i] = (i16)Clamp(audio.masterVolume * realSamples[i], -32768.0f, 32767.0f);
 	}
 }
 
@@ -1004,6 +1009,13 @@ void AudioClosePackage()
 	if ( !AudioCmdQueue_Push(cmd) ) {
 		LOG(Warning, "Could not ask the audio mixer to close the package\n");
 	}
+}
+
+void AudioSetVolume(Audio &audio, f32 volume)
+{
+	volume = Clamp(volume, 0.0f, 1.0f);
+	const AudioCmd cmd = { .type = AudioCmd_SetVolume, .volume = volume };
+	AudioCmdQueue_Push(cmd);
 }
 
 void AudioStopAll(Audio &audio)

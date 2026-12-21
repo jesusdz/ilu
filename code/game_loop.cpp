@@ -154,39 +154,39 @@ static void InputConsume(InputAccumulator &input)
 	}
 }
 
+static void GameSetInputAxis(float2 &axis, const Keyboard &keyboard, Key keyLeft, Key keyRight, Key keyDown, Key keyUp, float2 gamepadAxis)
+{
+	axis.x -= KeyPressed(keyboard, keyLeft) ? 1.0f : 0.0f;
+	axis.x += KeyPressed(keyboard, keyRight) ? 1.0f : 0.0f;
+	axis.y -= KeyPressed(keyboard, keyDown) ? 1.0f : 0.0f;
+	axis.y += KeyPressed(keyboard, keyUp) ? 1.0f : 0.0f;
+
+	axis += gamepadAxis;
+}
+
+static void GameSetInputButton(InputButton &button, const Keyboard &keyboard, Key keyboardKey, ButtonState gamepadButton)
+{
+	button.press |= KeyPress(keyboard, keyboardKey);
+	button.pressed |= KeyPressed(keyboard, keyboardKey);
+	button.release |= KeyRelease(keyboard, keyboardKey);
+
+	button.press |= ButtonPress(gamepadButton);
+	button.pressed |= ButtonPressed(gamepadButton);
+	button.release |= ButtonRelease(gamepadButton);
+}
+
 static void GameSetInput(GameInput &out, const InputAccumulator &input, const Window &window, const Graphics &gfx, bool touchesEnabled, bool virtualControls)
 {
+	const Keyboard &keyboard = input.keyboard;
+	const Gamepad &gamepad = input.gamepad;
+
 	out = {};
 	out.touchesEnabled = touchesEnabled;
 
-	// Keyboard
-	const Keyboard &keyboard = input.keyboard;
-	out.move.x += KeyPressed(keyboard, K_D) ? 1.0f : 0.0f;
-	out.move.x -= KeyPressed(keyboard, K_A) ? 1.0f : 0.0f;
-	out.move.y += KeyPressed(keyboard, K_W) ? 1.0f : 0.0f;
-	out.move.y -= KeyPressed(keyboard, K_S) ? 1.0f : 0.0f;
-	out.jump.press = KeyPress(keyboard, K_SPACE);
-	out.jump.pressed = KeyPressed(keyboard, K_SPACE);
-	out.jump.release = KeyRelease(keyboard, K_SPACE);
-	out.action.press = KeyPress(keyboard, K_RETURN);
-	out.action.pressed = KeyPressed(keyboard, K_RETURN);
-	out.action.release = KeyRelease(keyboard, K_RETURN);
-	out.menu.press = KeyPress(keyboard, K_ESCAPE) || KeyPress(keyboard, K_P);
-	out.menu.pressed = KeyPressed(keyboard, K_ESCAPE) || KeyPressed(keyboard, K_P);
-	out.menu.release = KeyRelease(keyboard, K_ESCAPE) || KeyRelease(keyboard, K_P);
-
-	// Gamepad
-	const Gamepad &gamepad = input.gamepad;
-	out.move += gamepad.leftAxis;
-	out.jump.press |= ButtonPress(gamepad.a);
-	out.jump.pressed |= ButtonPressed(gamepad.a);
-	out.jump.release |= ButtonRelease(gamepad.a);
-	out.action.press |= ButtonPress(gamepad.x);
-	out.action.pressed |= ButtonPressed(gamepad.x);
-	out.action.release |= ButtonRelease(gamepad.x);
-	out.menu.press |= ButtonPress(gamepad.start);
-	out.menu.pressed |= ButtonPressed(gamepad.start);
-	out.menu.release |= ButtonRelease(gamepad.start);
+	GameSetInputAxis(out.move, keyboard, K_A, K_D, K_S, K_W, gamepad.leftAxis);
+	GameSetInputButton(out.jump, keyboard, K_SPACE, gamepad.a);
+	GameSetInputButton(out.action, keyboard, K_RETURN, gamepad.x);
+	GameSetInputButton(out.menu, keyboard, K_ESCAPE, gamepad.start);
 
 	// Touch
 	const f32 stickRadius = 0.1f * window.height;

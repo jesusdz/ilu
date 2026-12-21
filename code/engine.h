@@ -449,6 +449,10 @@ struct MusicSource
 
 enum AudioCmdType : u32
 {
+	AudioCmd_PackageOpen,
+	AudioCmd_PackageClose,
+	AudioCmd_SetVolume,
+	AudioCmd_StopAll,
 	AudioCmd_SoundPlay,
 	AudioCmd_SoundPause,
 	AudioCmd_SoundResume,
@@ -457,9 +461,6 @@ enum AudioCmdType : u32
 	AudioCmd_MusicPlay,
 	AudioCmd_MusicPause,
 	AudioCmd_MusicStop,
-	AudioCmd_StopAll,
-	AudioCmd_PackageOpen,
-	AudioCmd_PackageClose,
 };
 
 struct AudioCmd
@@ -471,6 +472,7 @@ struct AudioCmd
 		SoundSource sound;       // AudioCmd_SoundPlay
 		u32 soundKey;            // AudioCmd_SoundStopVoices
 		MusicSource music;       // AudioCmd_MusicPlay
+		f32 volume;
 	};
 };
 
@@ -528,6 +530,8 @@ struct Audio
 	// mixer opens and closes it, through AudioOpenPackage and AudioClosePackage, so the queue
 	// orders it after the StopAll that silences every voice reading from it.
 	File packageFile;
+
+	f32 masterVolume;
 
 	bool initialized;
 };
@@ -2018,6 +2022,8 @@ bool InitializeAudio(Audio &audio, Arena &globalArena);
 void RenderAudio(Audio &audio, AudioBuffer &audioBuffer);
 
 bool LoadSoundFromWAVFile(const char *filename, Arena &arena, Sound &sound, void **outSamples);
+
+void AudioSetVolume(Audio &audio, f32 volume);
 
 Sound &GetSound(ID soundId);
 ID CreateSound(Audio &audio, const Sound &soundDesc);

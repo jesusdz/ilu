@@ -940,9 +940,16 @@ static u32 DParser_ConsumeU32( DParser &parser )
 	return res;
 }
 
+// References reserve their slot too, so a missing owner's slot is never handed out by NewID
 static ID DParser_ConsumeID( DParser &parser )
 {
 	ID id = { .slot = DParser_ConsumeU32(parser) };
+	if ( id.slot < ILU_ID_MAX_SLOTS ) {
+		ReserveID(id);
+	} else {
+		LOG(Warning, "ID %u is out of range, it is read as a null ID.\n", id.slot);
+		id = NullID;
+	}
 	return id;
 }
 
@@ -1430,7 +1437,7 @@ static void DParseDescriptors(DParser &parser, bool countOnly)
 
 			// Unknown
 			} else {
-				LOG(Warning, "Unexpected descriptor\n");
+				LOG(Warning, "Unexpected descriptor <%.*s>, it is skipped.\n", type.size, type.str);
 			}
 
 			parse_descriptors_continue:

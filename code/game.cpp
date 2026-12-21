@@ -958,8 +958,6 @@ void OnRoomEnter(MainMenu &menu)
 REFLEX()
 void DrawGui(MainMenu &menu)
 {
-	GuiConsumeInput();
-
 	const i32 itemCount = (i32)ARRAY_COUNT(MainMenuOptions);
 	menu.selectedItem = NavigateMenu(menu.selectedItem, itemCount, menu.prevMoveY);
 	i32 activated = GetGuiInput().action.press ? menu.selectedItem : -1;
@@ -977,6 +975,7 @@ void DrawGui(MainMenu &menu)
 		const float2 rowPos = itemPos - float2{0.0f, 0.5f * (25.0f - GuiTextHeight())};
 		const GuiButtonState button = GuiButton((u32)i + 1, rowPos, float2{(f32)ART_WIDTH, 25.0f}, Gui_TopCenter);
 		if ( button.clicked ) {
+			GuiConsumeInput();
 			activated = i;
 		}
 
@@ -1031,8 +1030,6 @@ void OnRoomEnter(PauseMenu &menu)
 REFLEX()
 void DrawGui(PauseMenu &menu)
 {
-	GuiConsumeInput();
-
 	if ( GetGuiInput().menu.press )
 	{
 		ResumeGame();
@@ -1057,6 +1054,7 @@ void DrawGui(PauseMenu &menu)
 		const GuiButtonState button = GuiButton((u32)i + 1, rowPos, float2{(f32)ART_WIDTH, 25.0f}, Gui_TopCenter);
 		if ( button.clicked ) {
 			activated = i;
+			GuiConsumeInput();
 		}
 
 		const bool focused = !GuiTouchMode() && menu.selectedItem == i;
