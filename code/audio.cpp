@@ -177,12 +177,12 @@ bool InitializeAudio(Audio &audio, Arena &globalArena)
 	// Allocate audio chunks
 	const u32 totalChunkCount = AUDIO_CHUNK_MEMORY / sizeof(AudioChunk);
 
-	// Make sure we at least have as many audio chunks as twice the number of
-	// simultaneous voices. This is needed because every sound is split
-	// in sequences of chunks, so we play one and prefetch the next one.
-	if (totalChunkCount < MAX_VOICES * 2)
+	// Make sure we at least have as many audio chunks as simultaneous voices. Every sound
+	// is split in a sequence of chunks, and a voice mixes one chunk at a time, right after
+	// fetching it.
+	if (totalChunkCount < MAX_VOICES)
 	{
-		LOG(Error, "- totalChunkCount (%u) must be >= MAX_VOICES * 2 (%u)\n", totalChunkCount, MAX_VOICES * 2);
+		LOG(Error, "- totalChunkCount (%u) must be >= MAX_VOICES (%u)\n", totalChunkCount, MAX_VOICES);
 		return false;
 	}
 
@@ -693,6 +693,62 @@ void StopSoundVoices(ID soundId)
 
 
 ////////////////////////////////////////////////////////////////////////
+// Chunk helpers
+
+static AudioChunk *GetSoundChunk(Audio &audio, const SoundSource &soundSource, u32 chunkIndex)
+{
+	const u32 firstSampleIndex = chunkIndex * AUDIO_CHUNK_SAMPLE_COUNT;
+
+	// Search chunk
+	AudioChunk *chunk = audio.audioChunkSentinel.next;
+	AudioChunk *end = &audio.audioChunkSentinel;
+	while (chunk != end)
+	{
+		if ( soundSource.soundKey == chunk->soundKey && chunkIndex == chunk->index ) {
+			break;
+		}
+		chunk = chunk->next;
+	}
+
+	// No chunk found, get LRU and populate it
+	if ( chunk == end )
+	{
+		chunk = audio.audioChunkSentinel.prev;
+		chunk->soundKey = soundSource.soundKey;
+		chunk->index = chunkIndex;
+
+		const u32 chunkSampleCount = Min(AUDIO_CHUNK_SAMPLE_COUNT, soundSource.sampleCount - firstSampleIndex);
+		if ( soundSource.fromPackage )
+		{
+			const bool seeked = FileSeek(audio.packageFile, soundSource.packageOffset + firstSampleIndex * sizeof(i16));
+			bool read = false;
+			if ( seeked ) {
+				read = ReadFromFile(audio.packageFile, chunk->samples, chunkSampleCount * sizeof(i16));
+			}
+			if ( !read ) {
+				MemSet(chunk->samples, chunkSampleCount * sizeof(i16), 0);
+			}
+		}
+		else
+		{
+			LoadSamplesFromWAVFile(soundSource.filename.str, chunk->samples, firstSampleIndex, chunkSampleCount);
+		}
+	}
+
+	// Remove chunk from the list
+	chunk->next->prev = chunk->prev;
+	chunk->prev->next = chunk->next;
+	// Put it back first in the list
+	chunk->next = audio.audioChunkSentinel.next;
+	chunk->prev = &audio.audioChunkSentinel;
+	chunk->next->prev = chunk;
+	chunk->prev->next = chunk;
+
+	return chunk;
+}
+
+
+////////////////////////////////////////////////////////////////////////
 // Audio mixer
 
 void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
@@ -712,7 +768,7 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 	const u32 outputSampleCount = audioBuffer.frameCount * AUDIO_CHANNEL_COUNT;
 	f32 *realSamples = PushArray(scratch.arena, f32, outputSampleCount);
 
-	// Clear sound buffer
+	// Clear audio buffer
 	for (u32 i = 0; i < outputSampleCount; ++i)
 	{
 		realSamples[i] = 0.0f;
@@ -724,9 +780,10 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 		// Mixes the playing track into samples, a replay tick at a time. A tick rarely matches the
 		// callback length, so what is left of the last one is kept for the next callback.
 
+		bool finished = false;
 		u32 mixedCount = 0;
 
-		while ( mixedCount < outputSampleCount )
+		while ( !finished && mixedCount < outputSampleCount )
 		{
 			if ( audio.musicTickReadIndex == audio.musicTickSampleCount )
 			{
@@ -734,13 +791,11 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 				audio.musicTickSampleCount = (u32)frameCount * AUDIO_CHANNEL_COUNT;
 				audio.musicTickReadIndex = 0;
 				ASSERT(audio.musicTickSampleCount <= AUDIO_MUSIC_TICK_SAMPLE_COUNT);
-
-				if ( audio.musicTickSampleCount == 0 ) {
-					break;
-				}
 			}
 
-			const u32 count = Min(outputSampleCount - mixedCount, audio.musicTickSampleCount - audio.musicTickReadIndex);
+			const u32 remainingSampleCount = audio.musicTickSampleCount - audio.musicTickReadIndex;
+			const u32 count = Min(remainingSampleCount, outputSampleCount - mixedCount);
+
 			const i32 *src = audio.musicTickSamples + audio.musicTickReadIndex;
 			f32 *dst = realSamples + mixedCount;
 			for (u32 i = 0; i < count; ++i)
@@ -750,6 +805,7 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 
 			audio.musicTickReadIndex += count;
 			mixedCount += count;
+			finished = remainingSampleCount == 0;
 		}
 	}
 
@@ -762,94 +818,30 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 		{
 			const SoundSource &soundSource = voice.sound;
 			bool finished = soundSource.sampleCount == 0;
+			u32 mixedCount = 0;
 
-			if ( !finished )
+			while ( !finished && mixedCount < outputSampleCount )
 			{
-				const u32 chunkCount = (soundSource.sampleCount - 1) / AUDIO_CHUNK_SAMPLE_COUNT + 1;
-				const u32 currChunkIndex = voice.playSampleIndex / AUDIO_CHUNK_SAMPLE_COUNT;
-				const u32 nextChunkIndex = Min(currChunkIndex + 1, chunkCount - 1);
+				const u32 chunkIndex = voice.playSampleIndex / AUDIO_CHUNK_SAMPLE_COUNT;
+				const u32 firstSampleIndex = chunkIndex * AUDIO_CHUNK_SAMPLE_COUNT;
+				const AudioChunk *chunk = GetSoundChunk(audio, soundSource, chunkIndex);
 
-				const u32 chunkIndices[] = { currChunkIndex, nextChunkIndex };
-				const u32 prefetchChunkCount = nextChunkIndex - currChunkIndex + 1;
-				ASSERT(prefetchChunkCount <= 2);
+				const u32 remainingSoundSampleCount = soundSource.sampleCount - voice.playSampleIndex;
+				const u32 remainingChunkSampleCount = firstSampleIndex + AUDIO_CHUNK_SAMPLE_COUNT - voice.playSampleIndex;
+				const u32 remainingSampleCount = Min(remainingSoundSampleCount, remainingChunkSampleCount);
+				const u32 count = Min(remainingSampleCount, outputSampleCount - mixedCount);
 
-				u32 requestedSampleCount = outputSampleCount;
-
-				f32 *dstSample = realSamples;
-
-				for (u32 prefetchIndex = 0; prefetchIndex < prefetchChunkCount; ++prefetchIndex)
+				// Copy requested samples from chunk to real samples
+				const i16 *src = chunk->samples + (voice.playSampleIndex - firstSampleIndex);
+				f32 *dst = realSamples + mixedCount;
+				for (u32 i = 0; i < count; ++i)
 				{
-					const u32 chunkIndex = chunkIndices[prefetchIndex];
-					const u32 firstSampleIndex = chunkIndex * AUDIO_CHUNK_SAMPLE_COUNT;
-
-					// Search chunk
-					AudioChunk *chunk = audio.audioChunkSentinel.next;
-					AudioChunk *end = &audio.audioChunkSentinel;
-					while (chunk != end)
-					{
-						if ( soundSource.soundKey == chunk->soundKey && chunkIndex == chunk->index ) {
-							break;
-						}
-						chunk = chunk->next;
-					}
-
-					// No chunk found, get LRU and populate it
-					if ( chunk == end )
-					{
-						chunk = audio.audioChunkSentinel.prev;
-						chunk->soundKey = soundSource.soundKey;
-						chunk->index = chunkIndex;
-
-						const u32 chunkSampleCount = Min(AUDIO_CHUNK_SAMPLE_COUNT, soundSource.sampleCount - firstSampleIndex);
-						if ( soundSource.fromPackage )
-						{
-							const bool seeked = FileSeek(audio.packageFile, soundSource.packageOffset + firstSampleIndex * sizeof(i16));
-							bool read = false;
-							if ( seeked ) {
-								read = ReadFromFile(audio.packageFile, chunk->samples, chunkSampleCount * sizeof(i16));
-							}
-							if ( !read ) {
-								MemSet(chunk->samples, chunkSampleCount * sizeof(i16), 0);
-							}
-						}
-						else
-						{
-							LoadSamplesFromWAVFile(soundSource.filename.str, chunk->samples, firstSampleIndex, chunkSampleCount);
-						}
-					}
-
-					// Remove chunk from the list
-					chunk->next->prev = chunk->prev;
-					chunk->prev->next = chunk->next;
-					// Put it back first in the list
-					chunk->next = audio.audioChunkSentinel.next;
-					chunk->prev = &audio.audioChunkSentinel;
-					chunk->next->prev = chunk;
-					chunk->prev->next = chunk;
-
-					// Copy requested samples from chunk to real samples
-					const i16 *srcSample = chunk->samples + voice.playSampleIndex - firstSampleIndex;
-
-					const u32 remainingSoundSampleCount = soundSource.sampleCount - voice.playSampleIndex;
-					const u32 remainingChunkSampleCount = firstSampleIndex + AUDIO_CHUNK_SAMPLE_COUNT - voice.playSampleIndex;
-					const u32 remainingSampleCount = Min(remainingSoundSampleCount, remainingChunkSampleCount);
-					const u32 sampleCount = Min(remainingSampleCount, requestedSampleCount);
-
-					for (u32 sampleIndex = 0; sampleIndex < sampleCount; ++sampleIndex)
-					{
-						*dstSample += (f32)*srcSample;
-						dstSample++;
-						srcSample++;
-					}
-
-					voice.playSampleIndex += sampleCount;
-					if (voice.playSampleIndex >= soundSource.sampleCount)
-					{
-						finished = true;
-					}
-
-					requestedSampleCount -= sampleCount;
+					dst[i] += (f32)src[i];
 				}
+
+				voice.playSampleIndex += count;
+				mixedCount += count;
+				finished = voice.playSampleIndex >= soundSource.sampleCount;
 			}
 
 			if ( finished )
