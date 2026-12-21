@@ -154,6 +154,8 @@ static const int __android_log_channel[] = {
 #define QUIT_ABNORMALLY() *((volatile int*)0) = 0; // volatile: clang deletes plain null stores
 #endif
 
+#if DEVELOPMENT_BUILD
+
 #define ASSERT(expression) if ( !(expression) ) { \
 		LOG(Error, "%s", "Assertion failed: ASSERT( " #expression " )\n" ); \
 		QUIT_ABNORMALLY(); \
@@ -162,6 +164,13 @@ static const int __android_log_channel[] = {
 		LOG(Error, "Assertion failed: ASSERT( %s )\nAssertion message: " message, #expression, ##__VA_ARGS__); \
 		QUIT_ABNORMALLY(); \
 	}
+
+#else
+
+#define ASSERT(expression) ((void)sizeof(expression))
+#define ASSERTMSG(expression, message, ...) ((void)sizeof(expression))
+
+#endif
 
 #define INVALID_CODE_PATH() ASSERT(0 && "Invalid code path")
 #define INVALID_CODE_PATH_MSG(message) ASSERT(0 && message)
@@ -1071,23 +1080,33 @@ Arena PushSubArena(Arena &arena, const char *name)
 	return subArena;
 }
 
+// Null when the arena has no room left, which development builds also assert on.
 byte* PushSize(Arena &arena, u32 size)
 {
-	ASSERTMSG(arena.used + size <= arena.size,
+	const bool fits = size <= arena.size - arena.used;
+	ASSERTMSG(fits,
 		"PushSize out of bounds of the memory arena.\n"
 		"- Arena: %s\n"
 		"- push size: %u\n- arena size: %u\n- arena remaining size: %u\n).",
 		arena.name,
 		size, arena.size, arena.size - arena.used);
-	byte* head = arena.base + arena.used;
-	arena.used += size;
+
+	byte* head = nullptr;
+	if ( fits )
+	{
+		head = arena.base + arena.used;
+		arena.used += size;
+	}
 	return head;
 }
 
 byte* PushZeroSize(Arena &arena, u32 size)
 {
 	byte *bytes = PushSize(arena, size);
-	MemSet(bytes, size, 0);
+	if ( bytes )
+	{
+		MemSet(bytes, size, 0);
+	}
 	return bytes;
 }
 
@@ -1508,17 +1527,27 @@ DataChunk *PushFile( Arena& arena, const char *filename )
 	{
 		Arena backupArena = arena;
 		byte *fileData = PushArray( arena, byte, fileSize + 1 );
-		if ( ReadEntireFile( filename, fileData, fileSize ) )
+		if ( fileData )
 		{
-			fileData[fileSize] = 0; // final zero
-			file = PushStruct( arena, DataChunk );
-			file->bytes = fileData;
-			file->size = fileSize;
-		}
-		else
-		{
-			// TODO: Log error here?
-			arena = backupArena;
+			if ( ReadEntireFile( filename, fileData, fileSize ) )
+			{
+				fileData[fileSize] = 0; // final zero
+				file = PushStruct( arena, DataChunk );
+				if ( file )
+				{
+					file->bytes = fileData;
+					file->size = fileSize;
+				}
+				else
+				{
+					arena = backupArena;
+				}
+			}
+			else
+			{
+				// TODO: Log error here?
+				arena = backupArena;
+			}
 		}
 	}
 
