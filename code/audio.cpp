@@ -46,6 +46,8 @@ static u32 FindVoice(const Audio &audio, u32 handle)
 
 static void MusicUnload(Audio &audio);
 static void MusicLoad(Audio &audio, const MusicSource &source);
+static void ClearSoundChunks(Audio &audio);
+static void ClearSoundChunks(Audio &audio, u32 soundKey);
 
 // False only when the queue is full and the command was dropped.
 static bool AudioCmdQueue_Push(const AudioCmd &cmd)
@@ -114,6 +116,7 @@ static void AudioCmdQueue_ProcessCommand(Audio &audio, const AudioCmd &cmd)
 					audio.voices[i] = {};
 				}
 			}
+			ClearSoundChunks(audio, cmd.soundKey);
 			break;
 		case AudioCmd_MusicPlay:
 			if (cmd.music.valid && (cmd.music.reload || !audio.musicReplay)) {
@@ -135,6 +138,7 @@ static void AudioCmdQueue_ProcessCommand(Audio &audio, const AudioCmd &cmd)
 			for (u32 i = 0; i < ARRAY_COUNT(audio.voices); ++i) {
 				audio.voices[i] = {};
 			}
+			ClearSoundChunks(audio);
 			break;
 		case AudioCmd_PackageOpen:
 			CloseFile(audio.packageFile);
@@ -694,6 +698,25 @@ void StopSoundVoices(ID soundId)
 
 ////////////////////////////////////////////////////////////////////////
 // Chunk helpers
+
+static void ClearSoundChunks(Audio &audio)
+{
+	for (AudioChunk *chunk = audio.audioChunkSentinel.next; chunk != &audio.audioChunkSentinel; chunk = chunk->next)
+	{
+		chunk->soundKey = 0;
+	}
+}
+
+static void ClearSoundChunks(Audio &audio, u32 soundKey)
+{
+	for (AudioChunk *chunk = audio.audioChunkSentinel.next; chunk != &audio.audioChunkSentinel; chunk = chunk->next)
+	{
+		if ( chunk->soundKey == soundKey )
+		{
+			chunk->soundKey = 0;
+		}
+	}
+}
 
 static AudioChunk *GetSoundChunk(Audio &audio, const SoundSource &soundSource, u32 chunkIndex)
 {

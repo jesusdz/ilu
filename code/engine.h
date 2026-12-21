@@ -2034,7 +2034,7 @@ u32 PlaySound(Audio &audio, ID soundId); // Returns a handle, INVALID_VOICE_HAND
 void PauseSound(u32 handle);
 void ResumeSound(u32 handle);
 void StopSound(u32 handle);
-void StopSoundVoices(ID soundId); // Stops every voice playing soundId, the mixer finds them
+void StopSoundVoices(ID soundId); // Stops every voice playing soundId and drops its cached chunks
 
 void RenderAudio(Audio &audio, AudioBuffer &audioBuffer);
 
