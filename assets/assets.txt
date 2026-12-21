@@ -105,16 +105,16 @@ Entity ent_plane = {
 
 // Audio clips /////////////////////////////////////////////////////////
 
-AudioClip aclip_bell = {
+Sound aclip_bell = {
  .id = 1012,
  .filename = "bell.wav",
 };
 
-//AudioClip aclip_music = {
+//Sound aclip_music = {
 // .filename = "music.wav",
 //};
 
-MusicFile music_aurora = {
+Music music_aurora = {
  .id = 1013,
  .filename = "aurora.mod",
 };

@@ -864,6 +864,9 @@ Entity MainMenuController = {
  .scale = 1.000000,
  .script = {
   .name = "MainMenu",
+  .properties = {
+   .music = 1101,
+  },
  },
  .sprite = {
   .spriteId = 0,
@@ -1235,4 +1238,9 @@ Room PauseMenu = {
 
 
 // Music files /////////////////////////////////////////////////////////
+
+Music mod_menu_ruinas_lite_xm = {
+ .id = 1101,
+ .filename = "menu_ruinas_lite.xm",
+};
 
