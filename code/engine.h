@@ -451,7 +451,9 @@ enum AudioCmdType : u32
 {
 	AudioCmd_PackageOpen,
 	AudioCmd_PackageClose,
-	AudioCmd_SetVolume,
+	AudioCmd_SetMasterVolume,
+	AudioCmd_SetMusicVolume,
+	AudioCmd_SetSoundVolume,
 	AudioCmd_StopAll,
 	AudioCmd_SoundPlay,
 	AudioCmd_SoundPause,
@@ -532,6 +534,8 @@ struct Audio
 	File packageFile;
 
 	f32 masterVolume;
+	f32 musicVolume;
+	f32 soundVolume;
 
 	bool initialized;
 };
@@ -2023,7 +2027,9 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer);
 
 bool LoadSoundFromWAVFile(const char *filename, Arena &arena, Sound &sound, void **outSamples);
 
-void AudioSetVolume(Audio &audio, f32 volume);
+void AudioSetMasterVolume(f32 volume);
+void AudioSetMusicVolume(f32 volume);
+void AudioSetSoundVolume(f32 volume);
 
 Sound &GetSound(ID soundId);
 ID CreateSound(Audio &audio, const Sound &soundDesc);

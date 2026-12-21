@@ -105,6 +105,8 @@ bool InitializeAudio(Audio &audio, Arena &globalArena)
 	audio.requestedMusic = {};
 
 	audio.masterVolume = 1.0f;
+	audio.musicVolume = 1.0f;
+	audio.soundVolume = 1.0f;
 
 	// Initialized!
 	FullWriteBarrier();
@@ -590,8 +592,14 @@ static void AudioCmdQueue_ProcessCommand(Audio &audio, const AudioCmd &cmd)
 		case AudioCmd_PackageClose:
 			CloseFile(audio.packageFile);
 			break;
-		case AudioCmd_SetVolume:
+		case AudioCmd_SetMasterVolume:
 			audio.masterVolume = cmd.volume;
+			break;
+		case AudioCmd_SetMusicVolume:
+			audio.musicVolume = cmd.volume;
+			break;
+		case AudioCmd_SetSoundVolume:
+			audio.soundVolume = cmd.volume;
 			break;
 		case AudioCmd_StopAll:
 			for (u32 i = 0; i < ARRAY_COUNT(audio.voices); ++i) {
@@ -666,9 +674,10 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 
 			const i32 *src = audio.musicTickSamples + audio.musicTickReadIndex;
 			f32 *dst = realSamples + mixedCount;
+			const f32 gain = audio.musicVolume;
 			for (u32 i = 0; i < count; ++i)
 			{
-				dst[i] += (f32)ClipI32ToI16(src[i]);
+				dst[i] += (f32)ClipI32ToI16(src[i]) * gain;
 			}
 
 			audio.musicTickReadIndex += count;
@@ -702,9 +711,10 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 				// Copy requested samples from chunk to real samples
 				const i16 *src = chunk->samples + (voice.playSampleIndex - firstSampleIndex);
 				f32 *dst = realSamples + mixedCount;
+				const f32 gain = audio.soundVolume;
 				for (u32 i = 0; i < count; ++i)
 				{
-					dst[i] += (f32)src[i];
+					dst[i] += (f32)src[i] * gain;
 				}
 
 				voice.playSampleIndex += count;
@@ -1011,10 +1021,24 @@ void AudioClosePackage()
 	}
 }
 
-void AudioSetVolume(Audio &audio, f32 volume)
+void AudioSetMasterVolume(f32 volume)
 {
 	volume = Clamp(volume, 0.0f, 1.0f);
-	const AudioCmd cmd = { .type = AudioCmd_SetVolume, .volume = volume };
+	const AudioCmd cmd = { .type = AudioCmd_SetMasterVolume, .volume = volume };
+	AudioCmdQueue_Push(cmd);
+}
+
+void AudioSetMusicVolume(f32 volume)
+{
+	volume = Clamp(volume, 0.0f, 1.0f);
+	const AudioCmd cmd = { .type = AudioCmd_SetMusicVolume, .volume = volume };
+	AudioCmdQueue_Push(cmd);
+}
+
+void AudioSetSoundVolume(f32 volume)
+{
+	volume = Clamp(volume, 0.0f, 1.0f);
+	const AudioCmd cmd = { .type = AudioCmd_SetSoundVolume, .volume = volume };
 	AudioCmdQueue_Push(cmd);
 }
 

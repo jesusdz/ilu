@@ -227,10 +227,21 @@ Room &GetRoom()
 // Audio
 
 GAME_API
-void SetVolume(f32 volume)
+void SetMasterVolume(f32 volume)
 {
-	Engine &engine = GetEngine();
-	AudioSetVolume(engine.audio, volume);
+	AudioSetMasterVolume(volume);
+}
+
+GAME_API
+void SetMusicVolume(f32 volume)
+{
+	AudioSetMusicVolume(volume);
+}
+
+GAME_API
+void SetSoundVolume(f32 volume)
+{
+	AudioSetSoundVolume(volume);
 }
 
 GAME_API
