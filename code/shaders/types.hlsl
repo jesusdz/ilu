@@ -26,6 +26,8 @@ struct Globals
 	float4 eyePosition;
 	float4 ambientLight;
 
+	float4 fadeColor;
+
 	float shadowmapDepthBias;
 	float time;
 	uint2 lightGridSize;

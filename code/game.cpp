@@ -2,6 +2,14 @@
 constexpr f32 LOW_SCENE_WIDTH = 320;
 constexpr f32 LOW_SCENE_HEIGHT = 180;
 
+constexpr Transition kSlowTransition = {
+	.type = Transition_Fade,
+	.outSeconds = 2.0f,
+	.inSeconds = 2.0f,
+	.color = {0, 0, 0, 0},
+	.holdCovered = false,
+};
+
 REFLEX(Script)
 struct GameGlobals
 {
@@ -915,12 +923,17 @@ void Follow(CameraController &script)
 
 static void StartNewGame()
 {
+	StopMusic();
+
 	const ID roomId = gGameController.newGameRoom;
 	if ( !roomId ) {
 		LOG(Warning, "StartNewGame: GameController has no newGameRoom set.\n");
 		return;
 	}
+
+	BeginTransition(kSlowTransition);
 	SetRoom(roomId);
+
 	gGameController.nextSpawnPosition = FindSpawnPosition(roomId);
 }
 
@@ -992,7 +1005,6 @@ void DrawGui(MainMenu &menu)
 		{
 			case Str_NewGame:
 			{
-				StopMusic();
 				StartNewGame();
 				break;
 			}
@@ -1016,6 +1028,7 @@ static void ResumeGame()
 
 static void QuitToMainMenu()
 {
+	BeginTransition(kSlowTransition);
 	ResetRoomStack(GetDefaultRoomId());
 }
 

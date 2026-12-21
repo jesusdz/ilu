@@ -224,6 +224,35 @@ Room &GetRoom()
 
 
 ////////////////////////////////////////////////////////////////////////
+// Transitions
+
+GAME_API
+void BeginTransition(const Transition &transition)
+{
+	Game &game = GetGame();
+	game.transition = transition;
+	game.transitionPhase = TransitionPhase_Out;
+}
+
+GAME_API
+void EndTransition()
+{
+	Game &game = GetGame();
+	if ( game.transitionPhase == TransitionPhase_Covered )
+	{
+		game.transitionPhase = TransitionPhase_In;
+	}
+}
+
+GAME_API
+bool IsTransitioning()
+{
+	const Game &game = GetGame();
+	return game.transitionPhase != TransitionPhase_Idle;
+}
+
+
+////////////////////////////////////////////////////////////////////////
 // Audio
 
 GAME_API

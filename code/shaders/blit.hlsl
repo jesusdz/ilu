@@ -37,6 +37,7 @@ PixelOutput PSMain(PixelInput IN) : SV_Target
 {
 	PixelOutput OUT = (PixelOutput)0;
 	OUT.color = imageTexture.Sample(imageSampler, IN.texCoord);
+	OUT.color.rgb = lerp(saturate(OUT.color.rgb), globals.fadeColor.rgb, globals.fadeColor.a);
 	return OUT;
 }
 

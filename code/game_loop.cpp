@@ -328,6 +328,10 @@ static void ApplyRoomRequest(Engine &engine)
 		return;
 	}
 
+	if ( game.transitionPhase == TransitionPhase_Out ) {
+		return;
+	}
+
 	// Cleared first, so a request made by OnRoomEnter survives until the next step
 	game.roomRequestType = RoomRequest_None;
 	game.roomRequestId = NullID;
@@ -384,6 +388,50 @@ static void ApplyRoomRequest(Engine &engine)
 
 	if ( entered ) {
 		RunScriptHooks(engine, ScriptHook_RoomEnter);
+	}
+}
+
+static void BlockInput(GameInput &input)
+{
+	const bool touchesEnabled = input.touchesEnabled;
+	input = {};
+	input.touchesEnabled = touchesEnabled;
+}
+
+static void AdvanceTransition(Game &game)
+{
+	game.prevTransitionAmount = game.transitionAmount;
+
+	if (game.transitionPhase == TransitionPhase_In && game.roomRequestType != RoomRequest_None)
+	{
+		game.transitionPhase = TransitionPhase_Out;
+	}
+
+	if (game.transitionPhase == TransitionPhase_Out)
+	{
+		const f32 outSeconds = game.transition.outSeconds;
+		game.transitionAmount += outSeconds > 0.0f ? SIMULATE_SECONDS / outSeconds : 1.0f;
+
+		if (game.transitionAmount >= 1.0f)
+		{
+			game.transitionAmount = 1.0f;
+			game.transitionPhase = TransitionPhase_Covered;
+		}
+	}
+	else if (game.transitionPhase == TransitionPhase_Covered)
+	{
+		game.transitionPhase = game.transition.holdCovered ? game.transitionPhase : TransitionPhase_In;
+	}
+	else if (game.transitionPhase == TransitionPhase_In)
+	{
+		const f32 inSeconds = game.transition.inSeconds;
+		game.transitionAmount -= inSeconds > 0.0f ? SIMULATE_SECONDS / inSeconds : 1.0f;
+
+		if (game.transitionAmount <= 0.0f)
+		{
+			game.transitionAmount = 0.0f;
+			game.transitionPhase = TransitionPhase_Idle;
+		}
 	}
 }
 
@@ -486,6 +534,10 @@ void GameApplyStart(Engine &engine)
 		game.roomStackDepth = 0;
 		game.roomRequestType = RoomRequest_None;
 		RoomRequest(game, RoomRequest_Set, scene.defaultRoomId);
+		game.transition = {};
+		game.transitionPhase = TransitionPhase_Idle;
+		game.transitionAmount = 0.0f;
+		game.prevTransitionAmount = 0.0f;
 		game.teleportedEntity = {};
 		game.showFog = false;
 
@@ -546,6 +598,11 @@ void GameLoop(Engine &engine, const Host &host)
 				game.guiTouchMode = false;
 			}
 
+			if ( game.transitionPhase != TransitionPhase_Idle ) {
+				BlockInput(game.guiInput);
+				game.guiActiveId = 0; // A button touched before the transition would click on its release after it
+			}
+
 			RunScriptHooks(engine, ScriptHook_DrawGui);
 
 			if ( game.guiConsumedInput ) {
@@ -560,11 +617,15 @@ void GameLoop(Engine &engine, const Host &host)
 		while (game.accumulatedSeconds >= SIMULATE_SECONDS)
 		{
 			RunScriptHooks(engine, ScriptHook_Start);
+			AdvanceTransition(game);
 			ApplyRoomRequest(engine);
 			RunScriptHooks(engine, ScriptHook_Commit);
 
 			game.deltaSeconds = SIMULATE_SECONDS;
 			GameSetInput(game.input, game.accumulatedInput, *host.window, engine.gfx, touchesEnabled, true);
+			if ( game.transitionPhase != TransitionPhase_Idle ) {
+				BlockInput(game.input);
+			}
 			SnapshotPositions(engine);
 
 			SimulateRopes(engine.scene, SIMULATE_SECONDS);

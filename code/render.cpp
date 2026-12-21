@@ -827,6 +827,10 @@ void PrepareScene(Engine &engine)
 	gfx.viewCamera = camera;
 	gfx.viewInterpolate = interpolate;
 	gfx.viewInterpolationAlpha = interpolationAlpha;
+	const f32 fadeAmount = interpolate
+		? Lerp(engine.game.prevTransitionAmount, engine.game.transitionAmount, interpolationAlpha)
+		: engine.game.transitionAmount;
+	gfx.viewFadeAmount = engine.game.runState == GameStateRunning ? fadeAmount : 0.0f;
 }
 
 bool RenderGraphics(Engine &engine)
@@ -1018,6 +1022,7 @@ bool RenderGraphics(Engine &engine)
 		.sunDir = Float4(sunDir, 0.0f),
 		.eyePosition = Float4(camera.position, 1.0f),
 		.ambientLight = Float4(scene.ambientLight, 1.0f),
+		.fadeColor = Float4(engine.game.transition.color.xyz, gfx.viewFadeAmount),
 		.shadowmapDepthBias = 0.005,
 		.time = engine.time.totalSeconds,
 		.lightGridSize = lightGridSize,

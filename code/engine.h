@@ -895,6 +895,7 @@ struct Graphics
 	Camera viewCamera;
 	bool viewInterpolate;
 	f32 viewInterpolationAlpha;
+	f32 viewFadeAmount;
 };
 
 ////////////////////////////////////////////////////////////////////////
@@ -1741,6 +1742,29 @@ enum RoomRequestType
 	RoomRequest_Reset,
 };
 
+enum TransitionType
+{
+	Transition_None,
+	Transition_Fade,
+};
+
+enum TransitionPhase
+{
+	TransitionPhase_Idle,
+	TransitionPhase_Out,
+	TransitionPhase_Covered,
+	TransitionPhase_In,
+};
+
+struct Transition
+{
+	TransitionType type;
+	f32 outSeconds;
+	f32 inSeconds;
+	float4 color;
+	bool holdCovered;
+};
+
 struct GuiBox
 {
 	float2 pos;
@@ -1774,6 +1798,11 @@ struct Game
 	u32 roomStackDepth;
 	RoomRequestType roomRequestType;
 	ID roomRequestId;
+
+	Transition transition;
+	TransitionPhase transitionPhase;
+	f32 transitionAmount;
+	f32 prevTransitionAmount;
 
 	ID teleportedEntity; // Set by EntityTeleport, cleared by the next trigger pass
 
