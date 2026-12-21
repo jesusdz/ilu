@@ -2013,17 +2013,11 @@ void RunTriggerHooks(Engine &engine);
 // FUNCTIONS: Audio
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// Each function takes the narrowest thing it touches, so a signature says how far the
-// call can reach:
-// - ID only        Resolved through the ID pool, no subsystem state read (see ilu_id.h).
-// - nothing        Only queues an AudioCmd, which the mixing thread applies later.
-// - Audio &        Reads or writes the audio pools.
-// - Engine &       Streams from engine.package, so it needs more than the audio state.
-
 bool InitializeAudio(Audio &audio, Arena &globalArena);
 
+void RenderAudio(Audio &audio, AudioBuffer &audioBuffer);
+
 bool LoadSoundFromWAVFile(const char *filename, Arena &arena, Sound &sound, void **outSamples);
-bool LoadSamplesFromWAVFile(const char *filename, void *samples, u32 firstSampleIndex, u32 sampleCount);
 
 Sound &GetSound(ID soundId);
 ID CreateSound(Audio &audio, const Sound &soundDesc);
@@ -2036,20 +2030,18 @@ void ResumeSound(u32 handle);
 void StopSound(u32 handle);
 void StopSoundVoices(ID soundId); // Stops every voice playing soundId and drops its cached chunks
 
-void RenderAudio(Audio &audio, AudioBuffer &audioBuffer);
-
 Music &GetMusic(ID musicId);
 ID CreateMusic(Audio &audio, const Music &musicDesc);
 ID GetOrCreateMusic(Audio &audio, const Music &musicDesc);
 void DestroyMusic(ID musicId);
-void MusicPlay(Engine &engine, ID musicId); // The mixer loads it; a null ID resumes the paused track
+void MusicPlay(Audio &audio, ID musicId); // The mixer loads it; a null ID resumes the paused track
 void MusicPause();
 void MusicStop(Audio &audio);
 bool MusicIsPlaying(const Audio &audio);
 
-void AudioStopAll(Audio &audio);
 void AudioOpenPackage(const char *filepath); // The mixer opens its own handle, after every earlier command
 void AudioClosePackage();
+void AudioStopAll(Audio &audio);
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // FUNCTIONS: Graphics

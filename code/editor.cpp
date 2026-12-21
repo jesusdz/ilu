@@ -1826,7 +1826,7 @@ static void EditorUpdateUI_Inspector()
 			if (inspector.tmpMusicId)
 			{
 				if (UI_Button(ui, "Play")) {
-					MusicPlay(engine, inspector.tmpMusicId);
+					MusicPlay(engine.audio, inspector.tmpMusicId);
 				}
 				if (UI_Button(ui, "Stop")) {
 					MusicStop(engine.audio);
@@ -2075,7 +2075,7 @@ static void EditorUpdateUI_Inspector()
 			if (inspector.selected.id)
 			{
 				if (UI_Button(ui, "Play")) {
-					MusicPlay(engine, inspector.selected.id);
+					MusicPlay(engine.audio, inspector.selected.id);
 				}
 				if (UI_Button(ui, "Stop")) {
 					MusicStop(engine.audio);

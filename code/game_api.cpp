@@ -242,7 +242,7 @@ GAME_API
 void PlayMusic(ID musicId)
 {
 	Engine &engine = GetEngine();
-	MusicPlay(engine, musicId);
+	MusicPlay(engine.audio, musicId);
 }
 
 GAME_API
