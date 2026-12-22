@@ -27,6 +27,13 @@ struct RoomInfo
 	bool isMenu;
 };
 
+enum GameMode
+{
+	GameMode_Menu,
+	GameMode_Playing,
+	GameMode_Paused,
+};
+
 REFLEX(Script)
 struct GameController
 {
@@ -43,7 +50,9 @@ struct GameController
 
 	bool didEnterRoom;
 	RoomInfo roomInfo;
+	bool isMenuRoom;
 	float2 nextSpawnPosition;
+	GameMode mode;
 };
 
 REFLEX(Script)
@@ -169,24 +178,19 @@ void Stop(GameController &controller)
 REFLEX()
 void OnRoomEnter(RoomInfo &roomInfo)
 {
-	if ( GetRoomStackDepth() == 1 ) {
-		gGameController.roomInfo = roomInfo;
-	}
+	gGameController.roomInfo = roomInfo;
 }
 
 REFLEX()
 void OnRoomEnter(GameController &controller)
 {
-	if ( GetRoomStackDepth() == 1 ) {
-		controller.didEnterRoom = true;
-	}
+	controller.didEnterRoom = true;
 }
 
 REFLEX()
 void Simulate(GameController &controller)
 {
-	const bool playing = GetRoomStackDepth() == 1 && TryGetEntity(controller.playerId);
-	if ( playing && controller.pauseRoom && GetInput().menu.press ) {
+	if ( controller.mode == GameMode_Playing && controller.pauseRoom && GetInput().menu.press ) {
 		PushRoom(controller.pauseRoom);
 	}
 }
@@ -194,30 +198,41 @@ void Simulate(GameController &controller)
 REFLEX()
 void Commit(GameController &controller)
 {
-	if ( controller.didEnterRoom )
+	const bool isOverlay = GetRoomStackDepth() > 1;
+
+	if ( controller.didEnterRoom && !isOverlay )
 	{
-		controller.didEnterRoom = false;
-		const bool isPlayingRoom = !controller.roomInfo.isMenu;
-		controller.roomInfo = {};
+		controller.isMenuRoom = controller.roomInfo.isMenu;
 
-		if ( isPlayingRoom )
+		if ( controller.isMenuRoom )
 		{
-			if ( Entity *player = TryGetEntity(controller.playerId) ) {
-				EntityTeleport(*player, float3{controller.nextSpawnPosition.x, controller.nextSpawnPosition.y, player->position.z});
-			} else {
-				controller.playerId = InstantiatePrefab(controller.playerPrefab, Float3(controller.nextSpawnPosition, 0.0));
-			}
-
-			ShowFog(true);
+			RemoveEntity(controller.playerId);
 		}
 		else
 		{
-			RemoveEntity(controller.playerId);
-			ShowFog(false);
+			Entity *player = TryGetEntity(controller.playerId);
+			if ( player ) {
+				EntityTeleport(*player, float3{controller.nextSpawnPosition.x, controller.nextSpawnPosition.y, player->position.z});
+			} else {
+				controller.playerId = InstantiatePrefab(controller.playerPrefab, Float3(controller.nextSpawnPosition, 0.0f));
+			}
 		}
 
 		gCameraController.cutToTarget = true;
 	}
+
+	controller.didEnterRoom = false;
+	controller.roomInfo = {};
+
+	if ( isOverlay ) {
+		controller.mode = GameMode_Paused;
+	} else if ( controller.isMenuRoom ) {
+		controller.mode = GameMode_Menu;
+	} else {
+		controller.mode = GameMode_Playing;
+	}
+
+	ShowFog(controller.mode == GameMode_Playing);
 }
 
 REFLEX()
@@ -657,7 +672,7 @@ static PlayerState SimulateSwinging(PlayerController &script, const GameInput &i
 REFLEX()
 void Simulate(PlayerController &script)
 {
-	if ( GetRoomStackDepth() > 1 ) {
+	if ( gGameController.mode != GameMode_Playing ) {
 		return;
 	}
 
@@ -781,13 +796,13 @@ void Follow(CameraController &script)
 	const Room &room = GetRoom();
 
 	const Entity *playerPtr = TryGetEntity(gGameController.playerId);
-	const bool paused = GetRoomStackDepth() > 1;
-	if ( !playerPtr || paused )
+	const bool playing = gGameController.mode == GameMode_Playing;
+	if ( !playerPtr || !playing )
 	{
 		const float4 roomBounds = RoomInnerBounds(room);
 		script.camera.position.xy = 0.5f * (roomBounds.xy + roomBounds.zw);
 		SetCamera(script.camera);
-		script.cutToTarget = paused; // Back from a pushed room, the camera jumps to the player instead of gliding across the world
+		script.cutToTarget = true; // Back from a pushed room, the camera jumps to the player instead of gliding across the world
 		return;
 	}
 	const Entity &player = *playerPtr;
@@ -1023,7 +1038,6 @@ constexpr StringId PauseMenuOptions[] = {
 static void ResumeGame()
 {
 	PopRoom();
-	ShowFog(true);
 }
 
 static void QuitToMainMenu()
@@ -1037,7 +1051,6 @@ void OnRoomEnter(PauseMenu &menu)
 {
 	menu.selectedItem = 0;
 	menu.prevMoveY = GetGuiInput().move.y;
-	ShowFog(false);
 }
 
 REFLEX()
