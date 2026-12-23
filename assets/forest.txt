@@ -462,6 +462,27 @@ ParticleEffect fireflies_fx = {
 };
 
 
+// Sounds //////////////////////////////////////////////////////////////
+
+Sound sound_menu_move = {
+ .id = 1102,
+ .filename = "menu_move.wav",
+};
+
+Sound sound_menu_select = {
+ .id = 1103,
+ .filename = "menu_select.wav",
+};
+
+
+// Music ///////////////////////////////////////////////////////////////
+
+Music music_main_menu = {
+ .id = 1101,
+ .filename = "main_menu.xm",
+};
+
+
 // Entities ////////////////////////////////////////////////////////////
 
 Entity fire = {
@@ -915,6 +936,8 @@ Entity script = {
   .properties = {
    .fontText = 1098,
    .fontTitle = 1100,
+   .soundMenuMove = 1102,
+   .soundMenuSelect = 1103,
   },
  },
 };
@@ -1231,16 +1254,5 @@ Room PauseMenu = {
    },
   },
  },
-};
-
-
-// Audio clips /////////////////////////////////////////////////////////
-
-
-// Music files /////////////////////////////////////////////////////////
-
-Music music_main_menu = {
- .id = 1101,
- .filename = "main_menu.xm",
 };
 

@@ -13,6 +13,12 @@ struct GameGlobals
 
 	REFLEX(Font)
 	ID fontTitle;
+
+	REFLEX(Sound)
+	ID soundMenuMove;
+
+	REFLEX(Sound)
+	ID soundMenuSelect;
 };
 
 REFLEX()
@@ -948,7 +954,12 @@ static void NavigateMenu(MenuNavigation &navigation, u32 itemCount)
 	const bool down = input.move.y < -0.5f && navigation.prevMoveY >= -0.5f;
 	navigation.prevMoveY = input.move.y;
 
+	const u32 prevSelectedItem = navigation.selectedItem;
 	navigation.selectedItem = Clamp(navigation.selectedItem + (down ? 1 : 0) - (up ? 1 : 0), 0, (i32)itemCount - 1);
+
+	if (prevSelectedItem != navigation.selectedItem) {
+		PlaySound(gGlobals.soundMenuMove);
+	}
 }
 
 static void ResumeGame()
@@ -977,12 +988,13 @@ static void DrawGuiMenuTitle(const char *title)
 
 static bool DrawGuiMenuOption(const char *text, f32 posY, bool selected)
 {
-	bool activated = false;
 	const float2 itemPos = float2{0.0f, posY};
 	const float2 rowPos = itemPos - float2{0.0f, 0.5f * (25.0f - GuiTextHeight())};
 	const GuiButtonState button = GuiButton(text, rowPos, float2{(f32)ART_WIDTH, 25.0f}, Gui_TopCenter);
-	if ( button.clicked ) {
-		activated = true;
+	const bool selectPressed = GetGuiInput().action.press || GetGuiInput().jump.press;
+	const bool activated = button.clicked || ( selected && selectPressed );
+	if ( activated ) {
+		PlaySound(gGlobals.soundMenuSelect);
 	}
 
 	const bool focused = !GuiTouchMode() && selected;
@@ -999,8 +1011,6 @@ static StringId DrawGuiMenu(const char *title, const StringId *options, u32 opti
 	StringId activatedOption = Str_None;
 	if ( GetGuiInput().menu.press ) {
 		activatedOption = Str_Back;
-	} else if ( GetGuiInput().action.press || GetGuiInput().jump.press ) {
-		activatedOption = options[navigation.selectedItem];
 	}
 
 	GuiPushBox(Gui_TopCenter);
