@@ -20,18 +20,19 @@ struct GameGlobals
 	ID fontTitle;
 };
 
+REFLEX()
+enum GameMode
+{
+	GameMode_Playing,
+	GameMode_Menu,
+	GameMode_Paused,
+};
+
 REFLEX(Script)
 struct RoomInfo
 {
 	REFLEX()
-	bool isMenu;
-};
-
-enum GameMode
-{
-	GameMode_Menu,
-	GameMode_Playing,
-	GameMode_Paused,
+	GameMode mode;
 };
 
 REFLEX(Script)
@@ -49,8 +50,6 @@ struct GameController
 	ID playerId;
 
 	bool didEnterRoom;
-	RoomInfo roomInfo;
-	bool isMenuRoom;
 	float2 nextSpawnPosition;
 	GameMode mode;
 };
@@ -175,10 +174,10 @@ void Stop(GameController &controller)
 	RemoveEntity(controller.playerId);
 }
 
-REFLEX()
-void OnRoomEnter(RoomInfo &roomInfo)
+static RoomInfo FindRoomInfo(ID roomId)
 {
-	gGameController.roomInfo = roomInfo;
+	const RoomInfo *roomInfo = (const RoomInfo*)FindRoomScript(roomId, "RoomInfo");
+	return roomInfo ? *roomInfo : RoomInfo{};
 }
 
 REFLEX()
@@ -198,13 +197,14 @@ void Simulate(GameController &controller)
 REFLEX()
 void Commit(GameController &controller)
 {
-	const bool isOverlay = GetRoomStackDepth() > 1;
+	const RoomInfo roomInfo = FindRoomInfo(GetCurrentRoomId());
+	controller.mode = roomInfo.mode;
 
-	if ( controller.didEnterRoom && !isOverlay )
+	ShowFog(controller.mode == GameMode_Playing);
+
+	if ( controller.didEnterRoom && controller.mode != GameMode_Paused )
 	{
-		controller.isMenuRoom = controller.roomInfo.isMenu;
-
-		if ( controller.isMenuRoom )
+		if ( controller.mode == GameMode_Menu )
 		{
 			RemoveEntity(controller.playerId);
 		}
@@ -222,17 +222,6 @@ void Commit(GameController &controller)
 	}
 
 	controller.didEnterRoom = false;
-	controller.roomInfo = {};
-
-	if ( isOverlay ) {
-		controller.mode = GameMode_Paused;
-	} else if ( controller.isMenuRoom ) {
-		controller.mode = GameMode_Menu;
-	} else {
-		controller.mode = GameMode_Playing;
-	}
-
-	ShowFog(controller.mode == GameMode_Playing);
 }
 
 REFLEX()

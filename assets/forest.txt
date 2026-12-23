@@ -848,7 +848,7 @@ Entity RoomInfo = {
  .script = {
   .name = "RoomInfo",
   .properties = {
-   .isMenu = 1,
+   .mode = GameMode_Menu,
   },
  },
  .sprite = {
@@ -882,7 +882,7 @@ Entity RoomInfo = {
  .script = {
   .name = "RoomInfo",
   .properties = {
-   .isMenu = 1,
+   .mode = GameMode_Paused,
   },
  },
  .sprite = {
@@ -1239,8 +1239,8 @@ Room PauseMenu = {
 
 // Music files /////////////////////////////////////////////////////////
 
-Music mod_menu_ruinas_lite_xm = {
+Music music_main_menu = {
  .id = 1101,
- .filename = "menu_ruinas_lite.xm",
+ .filename = "main_menu.xm",
 };
 

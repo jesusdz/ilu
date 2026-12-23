@@ -335,6 +335,10 @@ void RemoveEntity(ID entity)
 	RemoveEntity(engine, entity);
 }
 
+
+////////////////////////////////////////////////////////////////////////
+// Graphics
+
 GAME_API
 void ShowFog(bool show)
 {
@@ -604,5 +608,27 @@ GAME_API
 const char *Tr(StringId id)
 {
 	return LocalizedString(GetEngine().localization, id);
+}
+
+
+////////////////////////////////////////////////////////////////////////
+// Scripts
+
+GAME_API
+const void *FindRoomScript(ID roomId, const char *scriptName)
+{
+	const Scene &scene = GetEngine().scene;
+	const void *data = nullptr;
+
+	const u32 scriptCount = scene.componentPools[ComponentType_Script].count;
+	for (u32 i = 0; i < scriptCount && !data; ++i)
+	{
+		const ScriptComponent &script = scene.scriptComponents[i];
+		if ( script.structIndex != NULL_SCRIPT && StrEq(script.name, scriptName) && GetEntity(script.entityId).roomId == roomId )
+		{
+			data = script.data;
+		}
+	}
+	return data;
 }
 
