@@ -533,7 +533,7 @@ struct GuiButtonState
 };
 
 GAME_API
-GuiButtonState GuiButton(u32 id, float2 pos, float2 size, float2 pivot = Gui_TopLeft)
+GuiButtonState GuiButton(const void *id, float2 pos, float2 size, float2 pivot = Gui_TopLeft)
 {
 	Game &game = GetGame();
 	const float2 topLeft = GuiPosition(pos, size, pivot);
@@ -556,7 +556,7 @@ GuiButtonState GuiButton(u32 id, float2 pos, float2 size, float2 pivot = Gui_Top
 			state.pressed = touch.button.pressed && inside;
 			if ( touch.button.release ) {
 				state.clicked = inside;
-				game.guiActiveId = 0;
+				game.guiActiveId = nullptr;
 			}
 		}
 	}

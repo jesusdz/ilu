@@ -524,7 +524,7 @@ void GameApplyStart(Engine &engine)
 		game.input = {};
 		game.input.touchesEnabled = TouchesEnabled(engine);
 		game.guiInput = {};
-		game.guiActiveId = 0;
+		game.guiActiveId = nullptr;
 		game.guiTouchMode = TouchesEnabled(engine);
 		game.guiConsumedInput = false;
 		game.deltaSeconds = SIMULATE_SECONDS;
@@ -600,7 +600,7 @@ void GameLoop(Engine &engine, const Host &host)
 
 			if ( game.transitionPhase != TransitionPhase_Idle ) {
 				BlockInput(game.guiInput);
-				game.guiActiveId = 0; // A button touched before the transition would click on its release after it
+				game.guiActiveId = nullptr; // A button touched before the transition would click on its release after it
 			}
 
 			RunScriptHooks(engine, ScriptHook_DrawGui);

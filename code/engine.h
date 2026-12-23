@@ -1813,7 +1813,7 @@ struct Game
 	u32 guiBoxStackDepth;
 
 	GameInput guiInput;
-	u32 guiActiveId;
+	const void *guiActiveId;
 	u32 guiActiveTouch;
 	bool guiTouchMode;
 	bool guiConsumedInput;

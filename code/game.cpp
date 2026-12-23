@@ -972,6 +972,30 @@ void OnRoomEnter(MainMenu &menu)
 	PlayMusic(menu.music);
 }
 
+static void DrawGuiMenuTitle(const char *title)
+{
+	GuiPushFont(gGlobals.fontTitle);
+	GuiText(title, float2{0.0f, 30.0f}, Gui_TopCenter, {1, 1, 1, 1}, 3.0);
+	GuiPopFont();
+}
+
+static bool DrawGuiMenuOption(const char *text, f32 posY, bool selected)
+{
+	bool activated = false;
+	const float2 itemPos = float2{0.0f, posY};
+	const float2 rowPos = itemPos - float2{0.0f, 0.5f * (25.0f - GuiTextHeight())};
+	const GuiButtonState button = GuiButton(text, rowPos, float2{(f32)ART_WIDTH, 25.0f}, Gui_TopCenter);
+	if ( button.clicked ) {
+		GuiConsumeInput();
+		activated = true;
+	}
+
+	const bool focused = !GuiTouchMode() && selected;
+	const f32 intensity = focused || button.pressed ? 3.0f : 0.2f;
+	GuiText(text, itemPos, Gui_TopCenter, {1, 1, 1, 1}, intensity);
+	return activated;
+}
+
 REFLEX()
 void DrawGui(MainMenu &menu)
 {
@@ -981,24 +1005,14 @@ void DrawGui(MainMenu &menu)
 
 	GuiPushBox(Gui_TopCenter);
 
-	GuiPushFont(gGlobals.fontTitle);
-	GuiText("ILU", float2{0.0f, 30.0f}, Gui_TopCenter, {1, 1, 1, 1}, 3.0);
-	GuiPopFont();
+	DrawGuiMenuTitle("ILU");
 
 	for (i32 i = 0; i < itemCount; ++i)
 	{
-		const char *text = Tr(MainMenuOptions[i]);
-		const float2 itemPos = float2{0.0f, 60.0f + 25.0f * i};
-		const float2 rowPos = itemPos - float2{0.0f, 0.5f * (25.0f - GuiTextHeight())};
-		const GuiButtonState button = GuiButton((u32)i + 1, rowPos, float2{(f32)ART_WIDTH, 25.0f}, Gui_TopCenter);
-		if ( button.clicked ) {
-			GuiConsumeInput();
+		if ( DrawGuiMenuOption(Tr(MainMenuOptions[i]), 60.0f + 25.0f * i, menu.selectedItem == i) )
+		{
 			activated = i;
 		}
-
-		const bool focused = !GuiTouchMode() && menu.selectedItem == i;
-		const f32 intensity = focused || button.pressed ? 3.0f : 0.2f;
-		GuiText(text, itemPos, Gui_TopCenter, {1, 1, 1, 1}, intensity);
 	}
 
 	GuiPopBox();
@@ -1057,24 +1071,14 @@ void DrawGui(PauseMenu &menu)
 
 	GuiPushBox(Gui_TopCenter);
 
-	GuiPushFont(gGlobals.fontTitle);
-	GuiText(Tr(Str_Paused), float2{0.0f, 30.0f}, Gui_TopCenter, {1,1,1,1}, 3.0f);
-	GuiPopFont();
+	DrawGuiMenuTitle(Tr(Str_Paused));
 
 	for (i32 i = 0; i < itemCount; ++i)
 	{
-		const char *text = Tr(PauseMenuOptions[i]);
-		const float2 itemPos = float2{0.0f, 70.0f + 25.0f * i};
-		const float2 rowPos = itemPos - float2{0.0f, 0.5f * (25.0f - GuiTextHeight())};
-		const GuiButtonState button = GuiButton((u32)i + 1, rowPos, float2{(f32)ART_WIDTH, 25.0f}, Gui_TopCenter);
-		if ( button.clicked ) {
+		if ( DrawGuiMenuOption(Tr(PauseMenuOptions[i]), 70.0f + 25.0f * i, menu.selectedItem == i) )
+		{
 			activated = i;
-			GuiConsumeInput();
 		}
-
-		const bool focused = !GuiTouchMode() && menu.selectedItem == i;
-		const f32 intensity = focused || button.pressed ? 3.0f : 0.2f;
-		GuiText(text, itemPos, Gui_TopCenter, {1, 1, 1, 1}, intensity);
 	}
 
 	GuiPopBox();
