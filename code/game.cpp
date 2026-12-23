@@ -202,13 +202,9 @@ void Commit(GameController &controller)
 
 	ShowFog(controller.mode == GameMode_Playing);
 
-	if ( controller.didEnterRoom && controller.mode != GameMode_Paused )
+	if ( controller.didEnterRoom )
 	{
-		if ( controller.mode == GameMode_Menu )
-		{
-			RemoveEntity(controller.playerId);
-		}
-		else
+		if ( controller.mode == GameMode_Playing )
 		{
 			Entity *player = TryGetEntity(controller.playerId);
 			if ( player ) {
@@ -217,11 +213,15 @@ void Commit(GameController &controller)
 				controller.playerId = InstantiatePrefab(controller.playerPrefab, Float3(controller.nextSpawnPosition, 0.0f));
 			}
 		}
+		else if ( controller.mode == GameMode_Menu )
+		{
+			RemoveEntity(controller.playerId);
+		}
 
 		gCameraController.cutToTarget = true;
-	}
 
-	controller.didEnterRoom = false;
+		controller.didEnterRoom = false;
+	}
 }
 
 REFLEX()
