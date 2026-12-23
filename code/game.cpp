@@ -1,13 +1,8 @@
 
-constexpr f32 LOW_SCENE_WIDTH = 320;
-constexpr f32 LOW_SCENE_HEIGHT = 180;
-
 constexpr Transition kSlowTransition = {
 	.type = Transition_Fade,
 	.outSeconds = 2.0f,
 	.inSeconds = 2.0f,
-	.color = {0, 0, 0, 0},
-	.holdCovered = false,
 };
 
 REFLEX(Script)
@@ -406,7 +401,6 @@ static void MoveVertical(PlayerController &script, float2 &pos, float2 size)
 	// Y ///////////////////////////////////////////////////////////
 
 	const f32 gravity2 = speed.y > 0 ? kGravityRise : kGravityFall;
-	const f32 prevY = pos.y;
 	pos.y += speed.y * deltaSeconds + 0.5 * gravity2 * deltaSeconds * deltaSeconds;
 	speed.y = Max(speed.y + gravity2 * deltaSeconds, kTerminalSpeed);
 
@@ -797,13 +791,11 @@ void Follow(CameraController &script)
 	const Entity &player = *playerPtr;
 	const float2 playerPos = player.position.xy;
 
-	const f32 visHalfWidth = 0.5f * LOW_SCENE_WIDTH / ART_PIXELS_PER_METER;
-	const f32 visHalfHeight = 0.5f * LOW_SCENE_HEIGHT / ART_PIXELS_PER_METER;
+	const float2 halfSceneSize = 0.5f * float2{(f32)ART_WIDTH, (f32)ART_HEIGHT} / ART_PIXELS_PER_METER;
 	const float2 visCenter = script.cutToTarget ? playerPos : script.camera.position.xy;
-	const float2 visRegionMin = float2{visCenter.x - visHalfWidth, visCenter.y - visHalfHeight};
-	const float2 visRegionMax = float2{visCenter.x + visHalfWidth, visCenter.y + visHalfHeight};
+	const float2 visRegionMin = visCenter - halfSceneSize;
+	const float2 visRegionMax = visCenter + halfSceneSize;
 
-	constexpr f32 kLookAheadSeconds = 0.0;
 	constexpr f32 kVerticalWindow = 1.5f;
 	constexpr f32 kFollowAt60Hz = 0.1f;
 	constexpr f32 kBoundsAt60Hz = 0.05f;
@@ -822,10 +814,6 @@ void Follow(CameraController &script)
 		const CameraRegionComponent &region = GetCameraRegion(i);
 		const float2 regionMin = GetEntity(region.entityId).position.xy + region.offset;
 		const float2 regionMax = regionMin + region.size;
-
-		if (playerPos.x >= regionMin.x && playerPos.x < regionMax.x &&
-			playerPos.y >= regionMin.y && playerPos.y < regionMax.y) {
-		}
 
 		const bool outsideX = playerPos.x < regionMin.x || playerPos.x >= regionMax.x;
 		const bool outsideY = playerPos.y < regionMin.y || playerPos.y >= regionMax.y;
@@ -870,7 +858,6 @@ void Follow(CameraController &script)
 		}
 	}
 
-	const float2 halfSceneSize = 0.5f * float2{LOW_SCENE_WIDTH, LOW_SCENE_HEIGHT} / ART_PIXELS_PER_METER;
 	f32 cameraLeft = script.boundsMin.x + halfSceneSize.x;
 	f32 cameraRight = script.boundsMax.x - halfSceneSize.x;
 	f32 cameraBottom = script.boundsMin.y + halfSceneSize.y;
