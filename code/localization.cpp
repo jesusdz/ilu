@@ -52,7 +52,7 @@ static bool FillEmptyStrings(Localization &loc, Language lang)
 static void LogEmptyStrings(const Localization &loc, Language lang)
 {
 	const FilePath filename = StringsFileName(lang);
-	for (u32 i = 0; i < Str_Count; ++i)
+	for (u32 i = 1; i < Str_Count; ++i)
 	{
 		if ( !loc.strings[i] ) {
 			LOG(Warning, "%s: missing key %s\n", filename.str, StringIdNames[i]);

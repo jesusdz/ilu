@@ -30,6 +30,12 @@ struct RoomInfo
 	GameMode mode;
 };
 
+struct MenuNavigation
+{
+	i32 selectedItem;
+	f32 prevMoveY;
+};
+
 REFLEX(Script)
 struct GameController
 {
@@ -47,6 +53,7 @@ struct GameController
 	bool didEnterRoom;
 	float2 nextSpawnPosition;
 	GameMode mode;
+	MenuNavigation menuNavigation;
 };
 
 REFLEX(Script)
@@ -54,16 +61,11 @@ struct MainMenu
 {
 	REFLEX(Music)
 	ID music;
-
-	i32 selectedItem;
-	f32 prevMoveY;
 };
 
 REFLEX(Script)
 struct PauseMenu
 {
-	i32 selectedItem;
-	f32 prevMoveY;
 };
 
 REFLEX(Script)
@@ -179,6 +181,9 @@ REFLEX()
 void OnRoomEnter(GameController &controller)
 {
 	controller.didEnterRoom = true;
+
+	controller.menuNavigation.selectedItem = 0;
+	controller.menuNavigation.prevMoveY = GetGuiInput().move.y;
 }
 
 REFLEX()
@@ -935,22 +940,26 @@ static void ChangeLanguage()
 	SetLanguage(lang);
 }
 
-constexpr StringId MainMenuOptions[] = {
-	Str_NewGame,
-	Str_Continue,
-	Str_Settings,
-	Str_Language,
-};
-
-static i32 NavigateMenu(i32 selectedItem, i32 itemCount, f32 &prevMoveY)
+static void NavigateMenu(MenuNavigation &navigation, u32 itemCount)
 {
 	const GameInput &input = GetGuiInput();
 
-	const bool up   = input.move.y >  0.5f && prevMoveY <=  0.5f;
-	const bool down = input.move.y < -0.5f && prevMoveY >= -0.5f;
-	prevMoveY = input.move.y;
+	const bool up   = input.move.y >  0.5f && navigation.prevMoveY <=  0.5f;
+	const bool down = input.move.y < -0.5f && navigation.prevMoveY >= -0.5f;
+	navigation.prevMoveY = input.move.y;
 
-	return Clamp(selectedItem + (down ? 1 : 0) - (up ? 1 : 0), 0, itemCount - 1);
+	navigation.selectedItem = Clamp(navigation.selectedItem + (down ? 1 : 0) - (up ? 1 : 0), 0, (i32)itemCount - 1);
+}
+
+static void ResumeGame()
+{
+	PopRoom();
+}
+
+static void QuitToMainMenu()
+{
+	BeginTransition(kSlowTransition);
+	ResetRoomStack(GetDefaultRoomId());
 }
 
 REFLEX()
@@ -973,7 +982,6 @@ static bool DrawGuiMenuOption(const char *text, f32 posY, bool selected)
 	const float2 rowPos = itemPos - float2{0.0f, 0.5f * (25.0f - GuiTextHeight())};
 	const GuiButtonState button = GuiButton(text, rowPos, float2{(f32)ART_WIDTH, 25.0f}, Gui_TopCenter);
 	if ( button.clicked ) {
-		GuiConsumeInput();
 		activated = true;
 	}
 
@@ -983,39 +991,53 @@ static bool DrawGuiMenuOption(const char *text, f32 posY, bool selected)
 	return activated;
 }
 
-REFLEX()
-void DrawGui(MainMenu &menu)
+static StringId DrawGuiMenu(const char *title, const StringId *options, u32 optionCount)
 {
-	const i32 itemCount = (i32)ARRAY_COUNT(MainMenuOptions);
-	menu.selectedItem = NavigateMenu(menu.selectedItem, itemCount, menu.prevMoveY);
-	i32 activated = GetGuiInput().action.press ? menu.selectedItem : -1;
+	MenuNavigation &navigation = gGameController.menuNavigation;
+	NavigateMenu(navigation, optionCount);
+
+	StringId activatedOption = Str_None;
+	if ( GetGuiInput().menu.press ) {
+		activatedOption = Str_Back;
+	} else if ( GetGuiInput().action.press || GetGuiInput().jump.press ) {
+		activatedOption = options[navigation.selectedItem];
+	}
 
 	GuiPushBox(Gui_TopCenter);
 
-	DrawGuiMenuTitle("ILU");
+	DrawGuiMenuTitle(title);
 
-	for (i32 i = 0; i < itemCount; ++i)
+	for (i32 i = 0; i < (i32)optionCount; ++i)
 	{
-		if ( DrawGuiMenuOption(Tr(MainMenuOptions[i]), 60.0f + 25.0f * i, menu.selectedItem == i) )
+		if ( DrawGuiMenuOption(Tr(options[i]), 60.0f + 25.0f * i, navigation.selectedItem == i) )
 		{
-			activated = i;
+			activatedOption = options[i];
 		}
 	}
 
 	GuiPopBox();
 
-	if ( activated >= 0 )
+	if ( activatedOption != Str_None ) {
+		GuiConsumeInput();
+	}
+	return activatedOption;
+}
+
+constexpr StringId MainMenuOptions[] = {
+	Str_NewGame,
+	Str_Continue,
+	Str_Settings,
+	Str_Language,
+};
+
+REFLEX()
+void DrawGui(MainMenu &menu)
+{
+	switch ( DrawGuiMenu("ILU", MainMenuOptions, ARRAY_COUNT(MainMenuOptions)) )
 	{
-		switch (MainMenuOptions[activated])
-		{
-			case Str_NewGame:
-			{
-				StartNewGame();
-				break;
-			}
-			case Str_Language: ChangeLanguage(); break;
-			default:;
-		}
+		case Str_NewGame: StartNewGame(); break;
+		case Str_Language: ChangeLanguage(); break;
+		default:;
 	}
 }
 
@@ -1025,58 +1047,15 @@ constexpr StringId PauseMenuOptions[] = {
 	Str_QuitToMenu,
 };
 
-static void ResumeGame()
-{
-	PopRoom();
-}
-
-static void QuitToMainMenu()
-{
-	BeginTransition(kSlowTransition);
-	ResetRoomStack(GetDefaultRoomId());
-}
-
-REFLEX()
-void OnRoomEnter(PauseMenu &menu)
-{
-	menu.selectedItem = 0;
-	menu.prevMoveY = GetGuiInput().move.y;
-}
-
 REFLEX()
 void DrawGui(PauseMenu &menu)
 {
-	if ( GetGuiInput().menu.press )
+	switch ( DrawGuiMenu(Tr(Str_Paused), PauseMenuOptions, ARRAY_COUNT(PauseMenuOptions)) )
 	{
-		ResumeGame();
-		return;
-	}
-
-	const i32 itemCount = (i32)ARRAY_COUNT(PauseMenuOptions);
-	menu.selectedItem = NavigateMenu(menu.selectedItem, itemCount, menu.prevMoveY);
-	i32 activated = GetGuiInput().action.press ? menu.selectedItem : -1;
-
-	GuiPushBox(Gui_TopCenter);
-
-	DrawGuiMenuTitle(Tr(Str_Paused));
-
-	for (i32 i = 0; i < itemCount; ++i)
-	{
-		if ( DrawGuiMenuOption(Tr(PauseMenuOptions[i]), 70.0f + 25.0f * i, menu.selectedItem == i) )
-		{
-			activated = i;
-		}
-	}
-
-	GuiPopBox();
-
-	if ( activated >= 0 )
-	{
-		switch (PauseMenuOptions[activated])
-		{
-			case Str_Resume: ResumeGame(); break;
-			case Str_QuitToMenu: QuitToMainMenu(); break;
-			default:;
-		}
+		case Str_Back:
+		case Str_Resume: ResumeGame(); break;
+		case Str_QuitToMenu: QuitToMainMenu(); break;
+		default:;
 	}
 }
+

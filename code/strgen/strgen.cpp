@@ -21,6 +21,7 @@ static void GenerateStringEnum(const char *filename, const String *keys, u32 key
 	printf("\n");
 	printf("enum StringId : u16\n");
 	printf("{\n");
+	printf("\tStr_None,\n");
 	for (u32 i = 0; i < keyCount; ++i) {
 		printf("\tStr_%.*s,\n", StringPrintfArgs(keys[i]));
 	}
@@ -29,6 +30,7 @@ static void GenerateStringEnum(const char *filename, const String *keys, u32 key
 	printf("\n");
 	printf("static const char *StringIdNames[] =\n");
 	printf("{\n");
+	printf("\t\"None\",\n");
 	for (u32 i = 0; i < keyCount; ++i) {
 		printf("\t\"%.*s\",\n", StringPrintfArgs(keys[i]));
 	}
