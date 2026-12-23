@@ -182,11 +182,16 @@ static FILE *WAVOpen(const char *filename)
 	return file;
 }
 
+static u32 WAVFrameSize(const WAVE_fmt &fmt)
+{
+	return fmt.NumChannels * fmt.BitsPerSample / 8u;
+}
+
 // Leaves the file at the first byte of the data chunk. Sizes near I32_MAX are refused: fseek
 // takes a 32-bit long on Windows, and a skip that wraps negative could loop forever.
-static bool WAVReadHeaders(FILE *file, const char *filename, u32 &dataSize)
+static bool WAVReadHeaders(FILE *file, const char *filename, WAVE_fmt &fmt, u32 &frameCount)
 {
-	WAVE_fmt fmt = {};
+	u32 dataSize = 0;
 	bool foundFmt = false;
 	bool foundData = false;
 	bool valid = true;
@@ -233,7 +238,7 @@ static bool WAVReadHeaders(FILE *file, const char *filename, u32 &dataSize)
 				}
 			}
 		} else if ( foundFmt ) { // chunkID == RIFF_data
-			dataSize = chunk.Size - chunk.Size % WAVE_FRAME_SIZE;
+			dataSize = chunk.Size;
 			foundData = true;
 		} else {
 			LOG(Warning, "Sound file %s has its data chunk before its fmt chunk\n", filename);
@@ -241,15 +246,54 @@ static bool WAVReadHeaders(FILE *file, const char *filename, u32 &dataSize)
 		}
 	}
 
-	if ( valid &&
-	     ( fmt.AudioFormat != WAVE_FORMAT_PCM || fmt.SampleRate != AUDIO_FRAMES_PER_SECOND ||
-	       fmt.NumChannels != AUDIO_CHANNEL_COUNT || fmt.BitsPerSample != 16 ) ) {
-		LOG(Warning, "Sound file %s is format %u, %u Hz, %u channels, %u bits: only 16-bit PCM with %u channels at %u Hz is supported\n",
-			filename, (u32)fmt.AudioFormat, fmt.SampleRate, (u32)fmt.NumChannels, (u32)fmt.BitsPerSample, AUDIO_CHANNEL_COUNT, AUDIO_FRAMES_PER_SECOND);
-		valid = false;
+	if ( valid )
+	{
+		const bool validChannels = fmt.NumChannels == 1 || fmt.NumChannels == 2;
+		const bool validBits = fmt.BitsPerSample == 8 || fmt.BitsPerSample == 16;
+		if ( fmt.AudioFormat == WAVE_FORMAT_PCM && fmt.SampleRate == AUDIO_FRAMES_PER_SECOND && validChannels && validBits ) {
+			frameCount = dataSize / WAVFrameSize(fmt);
+		} else {
+			LOG(Warning, "Sound file %s is format %u, %u Hz, %u channels, %u bits: only 8 or 16-bit PCM with 1 or 2 channels at %u Hz is supported\n",
+				filename, (u32)fmt.AudioFormat, fmt.SampleRate, (u32)fmt.NumChannels, (u32)fmt.BitsPerSample, AUDIO_FRAMES_PER_SECOND);
+			valid = false;
+		}
 	}
 
 	return valid;
+}
+
+// Reads frames of any supported format as 16-bit stereo. The file's frames are never bigger than
+// that, so they are read at the end of the buffer and converted in place from the start: the
+// write index can never overtake the read index.
+static bool WAVReadFrames(FILE *file, const WAVE_fmt &fmt, i16 *samples, u32 frameCount)
+{
+	const u64 srcSize = (u64)frameCount * WAVFrameSize(fmt);
+	byte *src = (byte*)samples + (u64)frameCount * WAVE_FRAME_SIZE - srcSize;
+
+	const bool ok = fread(src, srcSize, 1, file) == 1;
+	if ( ok )
+	{
+		for (u32 i = 0; i < frameCount; ++i)
+		{
+			const u32 left = i * fmt.NumChannels;
+			const u32 right = left + fmt.NumChannels - 1;
+
+			i16 leftSample = 0;
+			i16 rightSample = 0;
+			if ( fmt.BitsPerSample == 8 ) {
+				leftSample = (i16)((src[left] - 128) * 256);
+				rightSample = (i16)((src[right] - 128) * 256);
+			} else {
+				leftSample = ((const i16*)src)[left];
+				rightSample = ((const i16*)src)[right];
+			}
+
+			samples[2 * i] = leftSample;
+			samples[2 * i + 1] = rightSample;
+		}
+	}
+
+	return ok;
 }
 
 bool LoadSoundFromWAVFile(const char *filename, Arena &arena, Sound &sound, void **outSamples)
@@ -259,21 +303,24 @@ bool LoadSoundFromWAVFile(const char *filename, Arena &arena, Sound &sound, void
 	FILE *file = WAVOpen(filename);
 	if ( file != nullptr )
 	{
-		u32 dataSize = 0;
-		if ( WAVReadHeaders(file, filename, dataSize) )
+		WAVE_fmt fmt = {};
+		u32 frameCount = 0;
+		if ( WAVReadHeaders(file, filename, fmt, frameCount) )
 		{
+			const u64 dataSize = (u64)frameCount * WAVE_FRAME_SIZE;
+
 			if ( outSamples == nullptr ) {
 				ok = true;
 			} else if ( dataSize <= arena.size - arena.used ) {
-				void *data = PushSize(arena, dataSize);
-				if ( fread(data, dataSize, 1, file) == 1 ) {
+				void *data = PushSize(arena, (u32)dataSize);
+				if ( WAVReadFrames(file, fmt, (i16*)data, frameCount) ) {
 					*outSamples = data;
 					ok = true;
 				} else {
 					LOG(Warning, "Sound file %s is truncated\n", filename);
 				}
 			} else {
-				LOG(Warning, "Sound file %s does not fit in arena %s (%u bytes)\n", filename, arena.name, dataSize);
+				LOG(Warning, "Sound file %s does not fit in arena %s (%u bytes)\n", filename, arena.name, (u32)dataSize);
 			}
 
 			if ( ok ) {
@@ -281,7 +328,7 @@ bool LoadSoundFromWAVFile(const char *filename, Arena &arena, Sound &sound, void
 				sound.sampleSize = sizeof(i16);
 				sound.samplingRate = AUDIO_FRAMES_PER_SECOND;
 				sound.channelCount = AUDIO_CHANNEL_COUNT;
-				sound.sampleCount = dataSize / sizeof(i16);
+				sound.sampleCount = frameCount * AUDIO_CHANNEL_COUNT;
 			}
 		}
 
@@ -300,20 +347,21 @@ static bool LoadSoundFromWAVFile(const char *filename, Sound &sound)
 static bool LoadSamplesFromWAVFile(const char *filename, void *samples, u32 firstSampleIndex, u32 sampleCount)
 {
 	bool ok = false;
-	const u64 readOffset = (u64)firstSampleIndex * sizeof(i16);
-	const u64 readSize = (u64)sampleCount * sizeof(i16);
+	const u32 firstFrameIndex = firstSampleIndex / AUDIO_CHANNEL_COUNT;
+	const u32 readFrameCount = sampleCount / AUDIO_CHANNEL_COUNT;
 
 	FILE *file = WAVOpen(filename);
 	if ( file != nullptr )
 	{
-		u32 dataSize = 0;
-		if ( WAVReadHeaders(file, filename, dataSize) )
+		WAVE_fmt fmt = {};
+		u32 frameCount = 0;
+		if ( WAVReadHeaders(file, filename, fmt, frameCount) )
 		{
-			if ( readOffset + readSize <= dataSize )
+			if ( (u64)firstFrameIndex + readFrameCount <= frameCount )
 			{
-				if ( fseek(file, (long)readOffset, SEEK_CUR) == 0 )
+				if ( fseek(file, (long)(firstFrameIndex * WAVFrameSize(fmt)), SEEK_CUR) == 0 )
 				{
-					if ( fread(samples, readSize, 1, file) == 1 ) {
+					if ( WAVReadFrames(file, fmt, (i16*)samples, readFrameCount) ) {
 						ok = true;
 					} else {
 						LOG(Warning, "Sound file %s is truncated\n", filename);
@@ -330,7 +378,7 @@ static bool LoadSamplesFromWAVFile(const char *filename, void *samples, u32 firs
 	}
 
 	if ( !ok ) {
-		MemSet(samples, (u32)readSize, 0);
+		MemSet(samples, sampleCount * (u32)sizeof(i16), 0);
 	}
 
 	return ok;
