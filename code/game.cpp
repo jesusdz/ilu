@@ -200,6 +200,7 @@ void Simulate(GameController &controller)
 {
 	if ( controller.mode == GameMode_Playing && controller.pauseRoom && GetInput().menu.press ) {
 		PushRoom(controller.pauseRoom);
+		FadeMusic(0.3f, 0.5f);
 	}
 }
 
@@ -972,6 +973,7 @@ static void NavigateMenu(MenuNavigation &navigation, u32 itemCount)
 static void ResumeGame()
 {
 	PopRoom();
+	FadeMusic(1.0f, 0.5f);
 }
 
 static void QuitToMainMenu()

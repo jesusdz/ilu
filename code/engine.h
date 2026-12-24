@@ -463,12 +463,14 @@ enum AudioCmdType : u32
 	AudioCmd_MusicPlay,
 	AudioCmd_MusicPause,
 	AudioCmd_MusicStop,
+	AudioCmd_MusicFade,
 };
 
 struct AudioCmd
 {
 	AudioCmdType type;
 	u32 voiceHandle;
+	f32 fadeSeconds;
 	union {
 		FilePath packagePath;    // AudioCmd_PackageOpen
 		SoundSource sound;       // AudioCmd_SoundPlay
@@ -536,6 +538,9 @@ struct Audio
 	f32 masterVolume;
 	f32 musicVolume;
 	f32 soundVolume;
+	f32 musicFade;
+	f32 musicFadeTarget;
+	f32 musicFadeStep;
 
 	bool initialized;
 };

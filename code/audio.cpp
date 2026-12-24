@@ -108,6 +108,10 @@ bool InitializeAudio(Audio &audio, Arena &globalArena)
 	audio.musicVolume = 1.0f;
 	audio.soundVolume = 1.0f;
 
+	audio.musicFade = 1.0f;
+	audio.musicFadeTarget = 1.0f;
+	audio.musicFadeStep = 0.0f;
+
 	// Initialized!
 	FullWriteBarrier();
 	audio.initialized = true;
@@ -630,6 +634,15 @@ static void AudioCmdQueue_ProcessCommand(Audio &audio, const AudioCmd &cmd)
 		case AudioCmd_MusicStop:
 			MusicUnload(audio);
 			break;
+		case AudioCmd_MusicFade:
+			audio.musicFadeTarget = cmd.volume;
+			if (cmd.fadeSeconds > 0.0f) {
+				audio.musicFadeStep = (cmd.volume - audio.musicFade) / (cmd.fadeSeconds * AUDIO_FRAMES_PER_SECOND);
+			} else {
+				audio.musicFade = cmd.volume;
+				audio.musicFadeStep = 0.0f;
+			}
+			break;
 		case AudioCmd_PackageOpen:
 			CloseFile(audio.packageFile);
 			audio.packageFile = OpenFile(cmd.packagePath.str, FileModeRead);
@@ -674,6 +687,17 @@ static void AudioCmdQueue_Process(Audio &audio)
 
 ////////////////////////////////////////////////////////////////////////
 // Audio mixer
+
+static f32 AdvanceMusicFade(Audio &audio)
+{
+	const f32 remaining = audio.musicFadeTarget - audio.musicFade;
+	if ( Abs(remaining) <= Abs(audio.musicFadeStep) ) {
+		audio.musicFade = audio.musicFadeTarget;
+	} else {
+		audio.musicFade += audio.musicFadeStep;
+	}
+	return audio.musicFade;
+}
 
 void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 {
@@ -722,16 +746,23 @@ void RenderAudio(Audio &audio, AudioBuffer &audioBuffer)
 
 			const i32 *src = audio.musicTickSamples + audio.musicTickReadIndex;
 			f32 *dst = realSamples + mixedCount;
-			const f32 gain = audio.musicVolume;
-			for (u32 i = 0; i < count; ++i)
+			for (u32 i = 0; i < count; i += AUDIO_CHANNEL_COUNT)
 			{
-				dst[i] += (f32)ClipI32ToI16(src[i]) * gain;
+				const f32 gain = audio.musicVolume * AdvanceMusicFade(audio);
+				for (u32 channel = 0; channel < AUDIO_CHANNEL_COUNT; ++channel)
+				{
+					dst[i + channel] += (f32)ClipI32ToI16(src[i]) * gain;
+				}
 			}
 
 			audio.musicTickReadIndex += count;
 			mixedCount += count;
 			finished = remainingSampleCount == 0;
 		}
+	}
+	else
+	{
+		audio.musicFade = audio.musicFadeTarget;
 	}
 
 	// Render sounds
@@ -1043,6 +1074,13 @@ void MusicStop(Audio &audio)
 	AudioCmdQueue_Push(cmd);
 }
 
+void MusicFade(f32 volume, f32 seconds)
+{
+	volume = Clamp(volume, 0.0f, 1.0f);
+	const AudioCmd cmd = { .type = AudioCmd_MusicFade, .fadeSeconds = seconds, .volume = volume };
+	AudioCmdQueue_Push(cmd);
+}
+
 bool MusicIsPlaying(const Audio &audio)
 {
 	return audio.musicState == AUDIO_STATE_PLAYING;
@@ -1093,6 +1131,7 @@ void AudioSetSoundVolume(f32 volume)
 void AudioStopAll(Audio &audio)
 {
 	MusicStop(audio);
+	MusicFade(1.0f, 0.0f);
 
 	const AudioCmd cmd = { .type = AudioCmd_StopAll };
 	AudioCmdQueue_Push(cmd);

@@ -295,6 +295,13 @@ void StopMusic()
 	MusicStop(engine.audio);
 }
 
+GAME_API
+void FadeMusic(f32 volume, f32 seconds)
+{
+	Engine &engine = GetEngine();
+	MusicFade(volume, seconds);
+}
+
 
 ////////////////////////////////////////////////////////////////////////
 // Entity management
