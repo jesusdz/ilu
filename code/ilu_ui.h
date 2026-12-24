@@ -2738,7 +2738,7 @@ UITextEditAction UI_UpdateText(UI &ui, char activeBuffer[UI_TEXT_BUFFER_SIZE], i
 		}
 		StrCopy(activeBuffer + cursorIndex, tmp);
 	}
-	else if ( ui.input.keyboard.keys[K_BACKSPACE] == KEY_STATE_PRESS )
+	else if ( KeyPressOrRepeat(ui.input.keyboard, K_BACKSPACE) )
 	{
 		if (cursorIndex > 0) {
 			StrCopy(tmp, activeBuffer + cursorIndex);
@@ -2746,18 +2746,18 @@ UITextEditAction UI_UpdateText(UI &ui, char activeBuffer[UI_TEXT_BUFFER_SIZE], i
 			cursorIndex--;
 		}
 	}
-	else if ( ui.input.keyboard.keys[K_DELETE] == KEY_STATE_PRESS )
+	else if ( KeyPressOrRepeat(ui.input.keyboard, K_DELETE) )
 	{
 		if (cursorIndex < len) {
 			StrCopy(tmp, activeBuffer + cursorIndex + 1);
 			StrCopy(activeBuffer + cursorIndex, tmp);
 		}
 	}
-	else if ( KeyPress(ui.input.keyboard, K_LEFT) )
+	else if ( KeyPressOrRepeat(ui.input.keyboard, K_LEFT) )
 	{
 		cursorIndex = Max(cursorIndex - 1, 0);
 	}
-	else if ( KeyPress(ui.input.keyboard, K_RIGHT) )
+	else if ( KeyPressOrRepeat(ui.input.keyboard, K_RIGHT) )
 	{
 		cursorIndex = Min(cursorIndex + 1, len);
 	}

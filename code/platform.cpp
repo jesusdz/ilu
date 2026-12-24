@@ -39,6 +39,7 @@ enum PlatformEventType
 	PlatformEventTypeWindowWillDestroy,
 	PlatformEventTypeWindowResize,
 	PlatformEventTypeWindowVisibility,
+	PlatformEventTypeWindowFocusLost,
 	PlatformEventTypeKeyPress,
 	PlatformEventTypeMouseClick,
 	PlatformEventTypeMouseMove,
@@ -385,6 +386,8 @@ static void TransitionInputStatesSinceLastFrame(Platform &platform)
 			platform.keyPendingRelease[i] = false;
 		} else if ( window.keyboard.keys[i] == KEY_STATE_RELEASE ) {
 			window.keyboard.keys[i] = KEY_STATE_IDLE;
+		} else if ( window.keyboard.keys[i] == KEY_STATE_PRESS_REPEAT ) {
+			window.keyboard.keys[i] = KEY_STATE_PRESSED;
 		}
 	}
 
@@ -425,7 +428,7 @@ static void UpdateKeyModifiers(Window &window)
 
 	for ( u32 i = 0; i < K_COUNT; ++i )
 	{
-		if ( KeyPress(window.keyboard, (Key)i) )
+		if ( KeyPressOrRepeat(window.keyboard, (Key)i) )
 		{
 			char character = 0;
 
@@ -753,16 +756,40 @@ static void ProcessPlatformEvents(Platform &platform)
 				window.hidden = event.windowVisibility.hidden;
 				break;
 			}
+			case PlatformEventTypeWindowFocusLost:
+			{
+				// Keys and buttons released in another window (Alt+Tab) would stay held here
+				for (u32 i = 0; i < K_COUNT; ++i) {
+					if (window.keyboard.keys[i] == KEY_STATE_PRESS) {
+						platform.keyPendingRelease[i] = true;
+					} else if (KeyPressed(window.keyboard, (Key)i)) {
+						window.keyboard.keys[i] = KEY_STATE_RELEASE;
+					}
+				}
+				for (u32 i = 0; i < MOUSE_BUTTON_COUNT; ++i) {
+					if (window.mouse.buttons[i] == BUTTON_STATE_PRESS) {
+						platform.mouseButtonPendingRelease[i] = true;
+					} else if (window.mouse.buttons[i] == BUTTON_STATE_PRESSED) {
+						window.mouse.buttons[i] = BUTTON_STATE_RELEASE;
+					}
+				}
+				break;
+			}
 			case PlatformEventTypeKeyPress:
 			{
 				KeyState &state = window.keyboard.keys[event.keyPress.code];
 				bool &pendingRelease = platform.keyPendingRelease[event.keyPress.code];
-				if (event.keyPress.state == KEY_STATE_RELEASE && state == KEY_STATE_PRESS) {
-					// The press was not seen by the engine yet: keep it and release next frame
-					pendingRelease = true;
-				} else {
-					state = event.keyPress.state;
-					pendingRelease = false;
+				const bool press = event.keyPress.state == KEY_STATE_PRESS;
+				const bool altEnter = press && event.keyPress.code == K_RETURN && KeyPressed(window.keyboard, K_ALT);
+				const bool neverPressed = !press && state == KEY_STATE_IDLE;
+				if (!altEnter && !neverPressed) {
+					if (event.keyPress.state == KEY_STATE_RELEASE && state == KEY_STATE_PRESS) {
+						// The press was not seen by the engine yet: keep it and release next frame
+						pendingRelease = true;
+					} else if (event.keyPress.state != KEY_STATE_PRESS_REPEAT || state != KEY_STATE_PRESS) {
+						state = event.keyPress.state;
+						pendingRelease = false;
+					}
 				}
 				break;
 			};
@@ -773,7 +800,7 @@ static void ProcessPlatformEvents(Platform &platform)
 				if (event.mouseClick.state == BUTTON_STATE_RELEASE && state == BUTTON_STATE_PRESS) {
 					// The press was not seen by the engine yet: keep it and release next frame
 					pendingRelease = true;
-				} else {
+				} else if (event.mouseClick.state != BUTTON_STATE_RELEASE || state != BUTTON_STATE_IDLE) {
 					state = event.mouseClick.state;
 					pendingRelease = false;
 				}

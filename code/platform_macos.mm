@@ -319,9 +319,9 @@ static void ToggleFullscreen()
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // Keyboard and mouse (main thread)
 
-static bool keysDown[K_COUNT];                   // To release them all when the window loses focus
+static bool keysDown[K_COUNT];
 static bool mouseButtonsDown[MOUSE_BUTTON_COUNT];
-static f64 accumulatedWheel[2];                  // Trackpads scroll in fractions of a wheel step
+static f64 accumulatedWheel[2]; // Trackpads scroll in fractions of a wheel step
 
 // Special keys by physical key code (kVK_* in HIToolbox/Events.h)
 static Key KeyFromKeyCode(u16 keyCode)
@@ -387,7 +387,7 @@ static void SendKey(Key key, bool down, bool repeat = false)
 	keysDown[key] = down;
 	const PlatformEvent event = {
 		.type = PlatformEventTypeKeyPress,
-		.keyPress = { .code = key, .state = down ? KEY_STATE_PRESS : KEY_STATE_RELEASE },
+		.keyPress = { .code = key, .state = repeat ? KEY_STATE_PRESS_REPEAT : down ? KEY_STATE_PRESS : KEY_STATE_RELEASE },
 	};
 	SendPlatformEvent(platform, event);
 }
@@ -424,11 +424,13 @@ static void SendMouseMove(NSView *view, NSEvent *event)
 static void ReleaseAllKeysAndButtons()
 {
 	for ( u32 i = 0; i < K_COUNT; ++i ) {
-		SendKey((Key)i, false);
+		keysDown[i] = false;
 	}
 	for ( u32 i = 0; i < MOUSE_BUTTON_COUNT; ++i ) {
-		SendMouseButton((MouseButton)i, false);
+		mouseButtonsDown[i] = false;
 	}
+	const PlatformEvent event = { .type = PlatformEventTypeWindowFocusLost };
+	SendPlatformEvent(platform, event);
 }
 
 

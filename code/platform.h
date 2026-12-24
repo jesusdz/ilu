@@ -67,6 +67,7 @@ enum KeyState
 	KEY_STATE_PRESS,
 	KEY_STATE_PRESSED,
 	KEY_STATE_RELEASE,
+	KEY_STATE_PRESS_REPEAT,
 };
 
 enum ButtonState
@@ -125,10 +126,16 @@ inline bool KeyPress(const Keyboard &keyboard, Key key)
 	return keyboard.keys[key] == KEY_STATE_PRESS;
 }
 
+inline bool KeyPressOrRepeat(const Keyboard &keyboard, Key key)
+{
+	ASSERT(key < K_COUNT);
+	return KeyPress(keyboard, key) || keyboard.keys[key] == KEY_STATE_PRESS_REPEAT;
+}
+
 inline bool KeyPressed(const Keyboard &keyboard, Key key)
 {
 	ASSERT(key < K_COUNT);
-	return KeyPress(keyboard, key) || keyboard.keys[key] == KEY_STATE_PRESSED;
+	return KeyPressOrRepeat(keyboard, key) || keyboard.keys[key] == KEY_STATE_PRESSED;
 }
 
 inline bool KeyRelease(const Keyboard &keyboard, Key key)

@@ -402,39 +402,40 @@ static LRESULT CALLBACK Win32WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
 		case WM_KEYUP:
 		case WM_SYSKEYDOWN:
 		case WM_SYSKEYUP:
-			if ( processKeyboardEvents )
 			{
-				WPARAM keyCode = wParam;
-				ASSERT( keyCode < ARRAY_COUNT(Win32KeyMappings) );
-				const Key mapping = Win32KeyMappings[ keyCode ];
-				ASSERT( mapping < K_COUNT );
 				const bool down = uMsg == WM_KEYDOWN || uMsg == WM_SYSKEYDOWN;
-				const KeyState state = down ? KEY_STATE_PRESS : KEY_STATE_RELEASE;
-				const PlatformEvent event = {
-					.type = PlatformEventTypeKeyPress,
-					.keyPress = {
-						.code = mapping,
-						.state = state,
-					},
-				};
-				SendPlatformEvent(platform, event);
+				const bool repeated = down && ( lParam & (1 << 30) );
+
+				if ( processKeyboardEvents )
+				{
+					WPARAM keyCode = wParam;
+					ASSERT( keyCode < ARRAY_COUNT(Win32KeyMappings) );
+					const Key mapping = Win32KeyMappings[ keyCode ];
+					ASSERT( mapping < K_COUNT );
+					const KeyState state = repeated ? KEY_STATE_PRESS_REPEAT : down ? KEY_STATE_PRESS : KEY_STATE_RELEASE;
+					const PlatformEvent event = {
+						.type = PlatformEventTypeKeyPress,
+						.keyPress = {
+							.code = mapping,
+							.state = state,
+						},
+					};
+					SendPlatformEvent(platform, event);
+				}
+
+				if ( uMsg == WM_SYSKEYDOWN && wParam == VK_RETURN ) {
+					if ( !repeated ) {
+						ToggleFullscreen(hWnd);
+					}
+				} else if ( uMsg == WM_SYSKEYDOWN || uMsg == WM_SYSKEYUP ) {
+					return DefWindowProc(hWnd, uMsg, wParam, lParam);
+				}
 			}
-			if ( uMsg == WM_SYSKEYDOWN && wParam == VK_RETURN )
-				ToggleFullscreen(hWnd);
-			else if ( uMsg == WM_SYSKEYDOWN || uMsg == WM_SYSKEYUP )
-				return DefWindowProc(hWnd, uMsg, wParam, lParam);
 			break;
 
 		case WM_KILLFOCUS:
 			{
-				// Alt+Tab releases Alt in the window it switched to, so it would stay held here
-				const PlatformEvent event = {
-					.type = PlatformEventTypeKeyPress,
-					.keyPress = {
-						.code = K_ALT,
-						.state = KEY_STATE_RELEASE,
-					},
-				};
+				const PlatformEvent event = { .type = PlatformEventTypeWindowFocusLost };
 				SendPlatformEvent(platform, event);
 			}
 			break;

@@ -353,7 +353,18 @@ static void PrintModifiers(uint32_t mask)
 }
 #endif
 
-static void XcbWindowProc(Window &window, xcb_generic_event_t *event)
+// X11 sends each auto-repeat as a release and a press of the same key, almost at the same time
+static bool XcbIsKeyRepeat(const xcb_generic_event_t *event, const xcb_generic_event_t *nextEvent)
+{
+	const xcb_key_press_event_t *release = (const xcb_key_press_event_t *)event;
+	const xcb_key_press_event_t *press = (const xcb_key_press_event_t *)nextEvent;
+	return
+		( nextEvent->response_type & ~0x80 ) == XCB_KEY_PRESS &&
+		release->detail == press->detail &&
+		press->time - release->time < 20;
+}
+
+static void XcbWindowProc(Window &window, xcb_generic_event_t *event, bool keyRepeat)
 {
 	u32 eventType = event->response_type & ~0x80;
 
@@ -368,7 +379,7 @@ static void XcbWindowProc(Window &window, xcb_generic_event_t *event)
 				ASSERT( keyCode < ARRAY_COUNT(XcbKeyMappings) );
 				const Key mapping = XcbKeyMappings[ keyCode ];
 				ASSERT( mapping < K_COUNT );
-				const KeyState state = eventType == XCB_KEY_PRESS ? KEY_STATE_PRESS : KEY_STATE_RELEASE;
+				const KeyState state = keyRepeat ? KEY_STATE_PRESS_REPEAT : eventType == XCB_KEY_PRESS ? KEY_STATE_PRESS : KEY_STATE_RELEASE;
 				const PlatformEvent event = {
 					.type = PlatformEventTypeKeyPress,
 					.keyPress = {
@@ -424,6 +435,16 @@ static void XcbWindowProc(Window &window, xcb_generic_event_t *event)
 					.type = PlatformEventTypeMouseMove,
 					.mouseMove = { .pos = { .x = ev->event_x, .y = ev->event_y } }
 				};
+				SendPlatformEvent(platform, event);
+				break;
+			}
+
+		case XCB_FOCUS_IN:
+			break;
+
+		case XCB_FOCUS_OUT:
+			{
+				const PlatformEvent event = { .type = PlatformEventTypeWindowFocusLost };
 				SendPlatformEvent(platform, event);
 				break;
 			}
@@ -521,7 +542,7 @@ static bool InitializeWindow(Window &window, u32 width, u32 height, const char *
 		XCB_EVENT_MASK_BUTTON_PRESS    | XCB_EVENT_MASK_BUTTON_RELEASE |
 		XCB_EVENT_MASK_POINTER_MOTION  |
 		XCB_EVENT_MASK_ENTER_WINDOW    | XCB_EVENT_MASK_LEAVE_WINDOW   |
-		XCB_EVENT_MASK_STRUCTURE_NOTIFY
+		XCB_EVENT_MASK_STRUCTURE_NOTIFY | XCB_EVENT_MASK_FOCUS_CHANGE
 	};
 
 	// Create a window
@@ -658,8 +679,28 @@ static void PlatformUpdateEventLoop(Platform &platform)
 	while ( (event = xcb_poll_for_event(window.impl->connection)) != 0 )
 #endif
 	{
-		XcbWindowProc(window, event);
-		free(event);
+		while ( event )
+		{
+			xcb_generic_event_t *nextEvent = NULL;
+			bool keyRepeat = false;
+
+			if ( ( event->response_type & ~0x80 ) == XCB_KEY_RELEASE )
+			{
+				nextEvent = xcb_poll_for_event(window.impl->connection);
+				keyRepeat = nextEvent && XcbIsKeyRepeat(event, nextEvent);
+			}
+
+			if ( keyRepeat )
+			{
+				free(event);
+				event = nextEvent;
+				nextEvent = NULL;
+			}
+
+			XcbWindowProc(window, event, keyRepeat);
+			free(event);
+			event = nextEvent;
+		}
 	}
 }
 
