@@ -34,6 +34,9 @@ struct RoomInfo
 {
 	REFLEX()
 	GameMode mode;
+
+	REFLEX(Music)
+	ID music;
 };
 
 struct MenuNavigation
@@ -59,14 +62,13 @@ struct GameController
 	bool didEnterRoom;
 	float2 nextSpawnPosition;
 	GameMode mode;
+	ID music;
 	MenuNavigation menuNavigation;
 };
 
 REFLEX(Script)
 struct MainMenu
 {
-	REFLEX(Music)
-	ID music;
 };
 
 REFLEX(Script)
@@ -169,6 +171,7 @@ void Start(GameController &controller)
 	const ID roomId = GetDefaultRoomId();
 	SetRoom(roomId);
 	controller.nextSpawnPosition = FindSpawnPosition(roomId);
+	controller.music = NullID;
 }
 
 REFLEX()
@@ -222,6 +225,12 @@ void Commit(GameController &controller)
 		else if ( controller.mode == GameMode_Menu )
 		{
 			RemoveEntity(controller.playerId);
+		}
+
+		if ( roomInfo.music && roomInfo.music != controller.music )
+		{
+			controller.music = roomInfo.music;
+			PlayMusic(controller.music);
 		}
 
 		gCameraController.cutToTarget = true;
@@ -925,8 +934,6 @@ void Follow(CameraController &script)
 
 static void StartNewGame()
 {
-	StopMusic();
-
 	const ID roomId = gGameController.newGameRoom;
 	if ( !roomId ) {
 		LOG(Warning, "StartNewGame: GameController has no newGameRoom set.\n");
@@ -971,12 +978,6 @@ static void QuitToMainMenu()
 {
 	BeginTransition(kSlowTransition);
 	ResetRoomStack(GetDefaultRoomId());
-}
-
-REFLEX()
-void OnRoomEnter(MainMenu &menu)
-{
-	PlayMusic(menu.music);
 }
 
 static void DrawGuiMenuTitle(const char *title)

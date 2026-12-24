@@ -482,6 +482,11 @@ Music music_main_menu = {
  .filename = "main_menu.xm",
 };
 
+Music mod_rain_on_old_leaves_xm = {
+ .id = 1106,
+ .filename = "rain_on_old_leaves.xm",
+};
+
 
 // Entities ////////////////////////////////////////////////////////////
 
@@ -870,6 +875,7 @@ Entity RoomInfo = {
   .name = "RoomInfo",
   .properties = {
    .mode = GameMode_Menu,
+   .music = 1101,
   },
  },
  .sprite = {
@@ -885,9 +891,6 @@ Entity MainMenuController = {
  .scale = 1.000000,
  .script = {
   .name = "MainMenu",
-  .properties = {
-   .music = 1101,
-  },
  },
  .sprite = {
   .spriteId = 0,
@@ -904,6 +907,7 @@ Entity RoomInfo = {
   .name = "RoomInfo",
   .properties = {
    .mode = GameMode_Paused,
+   .music = 0,
   },
  },
  .sprite = {
@@ -926,7 +930,7 @@ Entity PauseMenuController = {
  },
 };
 
-Entity script = {
+Entity GameGlobals = {
  .id = 1099,
  .roomId = 0,
  .pos = {-2.000000, 6.000000, 0.000000},
@@ -939,6 +943,24 @@ Entity script = {
    .soundMenuMove = 1102,
    .soundMenuSelect = 1103,
   },
+ },
+};
+
+Entity RoomInfo = {
+ .id = 1104,
+ .roomId = 1021,
+ .pos = {3.000000, -8.000000, 0.000000},
+ .scale = 1.000000,
+ .script = {
+  .name = "RoomInfo",
+  .properties = {
+   .mode = GameMode_Playing,
+   .music = 1106,
+  },
+ },
+ .sprite = {
+  .spriteId = 0,
+  .layerId = 1022,
  },
 };
 
