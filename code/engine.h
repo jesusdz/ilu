@@ -1765,9 +1765,11 @@ struct Transition
 {
 	TransitionType type;
 	f32 outSeconds;
+	f32 coveredSeconds;
 	f32 inSeconds;
 	float4 color;
-	bool holdCovered;
+	f32 coveredMusicVolume;
+	f32 musicVolume;
 };
 
 struct GuiBox
@@ -1808,6 +1810,7 @@ struct Game
 	TransitionPhase transitionPhase;
 	f32 transitionAmount;
 	f32 prevTransitionAmount;
+	f32 transitionCoveredSecondsLeft;
 
 	ID teleportedEntity; // Set by EntityTeleport, cleared by the next trigger pass
 
@@ -2402,7 +2405,7 @@ void GameLoop(Engine &engine, const Host &host);
 bool GameStart(Engine &engine);
 bool GameStop(Engine &engine);
 ID CurrentRoomId(const Game &game);
-void RoomRequest(Game &game, RoomRequestType type, ID roomId);
+void RoomRequest(Game &game, RoomRequestType type, ID roomId, const Transition &transition = {});
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // FUNCTIONS: Render

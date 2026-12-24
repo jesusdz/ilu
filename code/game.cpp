@@ -2,7 +2,30 @@
 constexpr Transition kSlowTransition = {
 	.type = Transition_Fade,
 	.outSeconds = 2.0f,
+	.coveredSeconds = 0.5f,
 	.inSeconds = 2.0f,
+};
+
+constexpr Transition kDoorTransition = {
+	.type = Transition_Fade,
+	.outSeconds = 0.2f,
+	.inSeconds = 0.2f,
+};
+
+constexpr Transition kPauseTransition = {
+	.type = Transition_Fade,
+	.outSeconds = 0.1f,
+	.inSeconds = 0.1f,
+	.coveredMusicVolume = 0.3f,
+	.musicVolume = 0.3f,
+};
+
+constexpr Transition kResumeTransition = {
+	.type = Transition_Fade,
+	.outSeconds = 0.1f,
+	.inSeconds = 0.1f,
+	.coveredMusicVolume = 0.3f,
+	.musicVolume = 1.0f,
 };
 
 REFLEX(Script)
@@ -186,6 +209,21 @@ static RoomInfo FindRoomInfo(ID roomId)
 	return roomInfo ? *roomInfo : RoomInfo{};
 }
 
+static Transition WithMusicFade(ID roomId, Transition transition)
+{
+	const RoomInfo roomInfo = FindRoomInfo(roomId);
+	const bool musicChanges = roomInfo.music && roomInfo.music != gGameController.music;
+	transition.coveredMusicVolume = musicChanges ? 0.0f : 1.0f;
+	transition.musicVolume = 1.0f;
+	return transition;
+}
+
+static void GoToRoom(ID roomId, float2 spawnPosition, const Transition &transition)
+{
+	SetRoom(roomId, WithMusicFade(roomId, transition));
+	gGameController.nextSpawnPosition = spawnPosition;
+}
+
 REFLEX()
 void OnRoomEnter(GameController &controller)
 {
@@ -199,8 +237,7 @@ REFLEX()
 void Simulate(GameController &controller)
 {
 	if ( controller.mode == GameMode_Playing && controller.pauseRoom && GetInput().menu.press ) {
-		PushRoom(controller.pauseRoom);
-		FadeMusic(0.3f, 0.5f);
+		PushRoom(controller.pauseRoom, kPauseTransition);
 	}
 }
 
@@ -245,8 +282,7 @@ void OnTriggerEnter(Teleport &t)
 {
 	const Entity *target = TryGetEntity(t.teleportId);
 	if ( target && GetOther().id == gGameController.playerId ) {
-		SetRoom(target->roomId);
-		gGameController.nextSpawnPosition = target->position.xy;
+		GoToRoom(target->roomId, target->position.xy, kDoorTransition);
 	}
 }
 
@@ -676,7 +712,7 @@ static PlayerState SimulateSwinging(PlayerController &script, const GameInput &i
 REFLEX()
 void Simulate(PlayerController &script)
 {
-	if ( gGameController.mode != GameMode_Playing ) {
+	if ( gGameController.mode != GameMode_Playing || IsTransitioning() ) {
 		return;
 	}
 
@@ -941,10 +977,7 @@ static void StartNewGame()
 		return;
 	}
 
-	BeginTransition(kSlowTransition);
-	SetRoom(roomId);
-
-	gGameController.nextSpawnPosition = FindSpawnPosition(roomId);
+	GoToRoom(roomId, FindSpawnPosition(roomId), kSlowTransition);
 }
 
 static void ChangeLanguage()
@@ -972,14 +1005,13 @@ static void NavigateMenu(MenuNavigation &navigation, u32 itemCount)
 
 static void ResumeGame()
 {
-	PopRoom();
-	FadeMusic(1.0f, 0.5f);
+	PopRoom(kResumeTransition);
 }
 
 static void QuitToMainMenu()
 {
-	BeginTransition(kSlowTransition);
-	ResetRoomStack(GetDefaultRoomId());
+	const ID roomId = GetDefaultRoomId();
+	ResetRoomStack(roomId, WithMusicFade(roomId, kSlowTransition));
 }
 
 static void DrawGuiMenuTitle(const char *title)

@@ -303,7 +303,21 @@ ID CurrentRoomId(const Game &game)
 	return game.roomStackDepth > 0 ? game.roomStack[game.roomStackDepth - 1] : NullID;
 }
 
-void RoomRequest(Game &game, RoomRequestType type, ID roomId)
+static void EnterTransitionPhase(Game &game, TransitionPhase phase)
+{
+	const Transition &transition = game.transition;
+	game.transitionPhase = phase;
+
+	if ( phase == TransitionPhase_Out ) {
+		MusicFade(transition.coveredMusicVolume, transition.outSeconds * (1.0f - game.transitionAmount));
+	} else if ( phase == TransitionPhase_Covered ) {
+		game.transitionCoveredSecondsLeft = transition.coveredSeconds;
+	} else if ( phase == TransitionPhase_In ) {
+		MusicFade(transition.musicVolume, transition.inSeconds * game.transitionAmount);
+	}
+}
+
+void RoomRequest(Game &game, RoomRequestType type, ID roomId, const Transition &transition)
 {
 	if ( type != RoomRequest_Pop && !roomId ) {
 		return;
@@ -316,21 +330,31 @@ void RoomRequest(Game &game, RoomRequestType type, ID roomId)
 
 	game.roomRequestType = type;
 	game.roomRequestId = roomId;
+
+	if ( transition.type != Transition_None ) {
+		game.transition = transition;
+		EnterTransitionPhase(game, TransitionPhase_Out);
+	}
+}
+
+static bool CanApplyRoomRequest(const Game &game)
+{
+	const bool hasRequest = game.roomRequestType != RoomRequest_None;
+	const bool hasRoom = game.roomStackDepth > 0;
+	const bool isCovering = game.transitionPhase == TransitionPhase_Out;
+	return hasRequest && ( !hasRoom || !isCovering );
 }
 
 static void ApplyRoomRequest(Engine &engine)
 {
 	Game &game = engine.game;
 
-	const RoomRequestType type = game.roomRequestType;
-	const ID roomId = game.roomRequestId;
-	if ( type == RoomRequest_None ) {
+	if ( !CanApplyRoomRequest(game) ) {
 		return;
 	}
 
-	if ( game.transitionPhase == TransitionPhase_Out ) {
-		return;
-	}
+	const RoomRequestType type = game.roomRequestType;
+	const ID roomId = game.roomRequestId;
 
 	// Cleared first, so a request made by OnRoomEnter survives until the next step
 	game.roomRequestType = RoomRequest_None;
@@ -404,7 +428,7 @@ static void AdvanceTransition(Game &game)
 
 	if (game.transitionPhase == TransitionPhase_In && game.roomRequestType != RoomRequest_None)
 	{
-		game.transitionPhase = TransitionPhase_Out;
+		EnterTransitionPhase(game, TransitionPhase_Out);
 	}
 
 	if (game.transitionPhase == TransitionPhase_Out)
@@ -415,12 +439,16 @@ static void AdvanceTransition(Game &game)
 		if (game.transitionAmount >= 1.0f)
 		{
 			game.transitionAmount = 1.0f;
-			game.transitionPhase = TransitionPhase_Covered;
+			EnterTransitionPhase(game, TransitionPhase_Covered);
 		}
 	}
 	else if (game.transitionPhase == TransitionPhase_Covered)
 	{
-		game.transitionPhase = game.transition.holdCovered ? game.transitionPhase : TransitionPhase_In;
+		game.transitionCoveredSecondsLeft -= SIMULATE_SECONDS;
+		if ( game.transitionCoveredSecondsLeft <= 0.0f )
+		{
+			EnterTransitionPhase(game, TransitionPhase_In);
+		}
 	}
 	else if (game.transitionPhase == TransitionPhase_In)
 	{
@@ -430,7 +458,7 @@ static void AdvanceTransition(Game &game)
 		if (game.transitionAmount <= 0.0f)
 		{
 			game.transitionAmount = 0.0f;
-			game.transitionPhase = TransitionPhase_Idle;
+			EnterTransitionPhase(game, TransitionPhase_Idle);
 		}
 	}
 }

@@ -187,27 +187,27 @@ ID GetCurrentRoomId()
 }
 
 GAME_API
-void SetRoom(ID roomId)
+void SetRoom(ID roomId, const Transition &transition = {})
 {
-	RoomRequest(GetGame(), RoomRequest_Set, roomId);
+	RoomRequest(GetGame(), RoomRequest_Set, roomId, transition);
 }
 
 GAME_API
-void PushRoom(ID roomId)
+void PushRoom(ID roomId, const Transition &transition = {})
 {
-	RoomRequest(GetGame(), RoomRequest_Push, roomId);
+	RoomRequest(GetGame(), RoomRequest_Push, roomId, transition);
 }
 
 GAME_API
-void PopRoom()
+void PopRoom(const Transition &transition = {})
 {
-	RoomRequest(GetGame(), RoomRequest_Pop, NullID);
+	RoomRequest(GetGame(), RoomRequest_Pop, NullID, transition);
 }
 
 GAME_API
-void ResetRoomStack(ID roomId)
+void ResetRoomStack(ID roomId, const Transition &transition = {})
 {
-	RoomRequest(GetGame(), RoomRequest_Reset, roomId);
+	RoomRequest(GetGame(), RoomRequest_Reset, roomId, transition);
 }
 
 GAME_API
@@ -225,24 +225,6 @@ Room &GetRoom()
 
 ////////////////////////////////////////////////////////////////////////
 // Transitions
-
-GAME_API
-void BeginTransition(const Transition &transition)
-{
-	Game &game = GetGame();
-	game.transition = transition;
-	game.transitionPhase = TransitionPhase_Out;
-}
-
-GAME_API
-void EndTransition()
-{
-	Game &game = GetGame();
-	if ( game.transitionPhase == TransitionPhase_Covered )
-	{
-		game.transitionPhase = TransitionPhase_In;
-	}
-}
 
 GAME_API
 bool IsTransitioning()
@@ -293,13 +275,6 @@ void StopMusic()
 {
 	Engine &engine = GetEngine();
 	MusicStop(engine.audio);
-}
-
-GAME_API
-void FadeMusic(f32 volume, f32 seconds)
-{
-	Engine &engine = GetEngine();
-	MusicFade(volume, seconds);
 }
 
 
