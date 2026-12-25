@@ -62,6 +62,24 @@ struct RoomInfo
 	ID music;
 };
 
+REFLEX()
+enum Milestone
+{
+	Milestone_None,
+};
+
+REFLEX()
+enum Item
+{
+	Item_None,
+};
+
+struct Progress
+{
+	u64 milestones;
+	u64 items;
+};
+
 struct MenuNavigation
 {
 	i32 selectedItem;
@@ -87,6 +105,7 @@ struct GameController
 	GameMode mode;
 	ID music;
 	MenuNavigation menuNavigation;
+	Progress progress;
 };
 
 REFLEX(Script)
@@ -187,12 +206,35 @@ void Register(GameController &script) { sGameController = &script; }
 REFLEX()
 void Register(CameraController &script) { sCameraController = &script; }
 
+static bool HasMilestone(Milestone milestone)
+{
+	return ( gGameController.progress.milestones & (1ull << milestone) ) != 0;
+}
+
+static void SetMilestone(Milestone milestone)
+{
+	gGameController.progress.milestones |= 1ull << milestone;
+}
+
+static bool HasItem(Item item)
+{
+	return ( gGameController.progress.items & (1ull << item) ) != 0;
+}
+
+static void AddItem(Item item)
+{
+	gGameController.progress.items |= 1ull << item;
+}
+
+static void RemoveItem(Item item)
+{
+	gGameController.progress.items &= ~(1ull << item);
+}
 
 REFLEX()
 void Start(GameController &controller)
 {
 	const ID roomId = GetDefaultRoomId();
-	SetRoom(roomId);
 	controller.nextSpawnPosition = FindSpawnPosition(roomId);
 	controller.music = NullID;
 }
@@ -826,8 +868,6 @@ void Start(CameraController &script)
 	};
 
 	SetCamera(script.camera);
-
-	script.cutToTarget = true;
 }
 
 REFLEX()
@@ -977,6 +1017,7 @@ static void StartNewGame()
 		return;
 	}
 
+	gGameController.progress = {};
 	GoToRoom(roomId, FindSpawnPosition(roomId), kSlowTransition);
 }
 
