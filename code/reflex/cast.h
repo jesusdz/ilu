@@ -2297,10 +2297,6 @@ static CastTranslationUnit *Cast_ParseTranslationUnit( CParser &parser, CTokenLi
 			}
 		}
 	}
-	if ( !firstTranslationUnit && !parser.hasErrors && !*gCastError )
-	{
-		Cast_SetError("No declarations could be parsed\n");
-	}
 	return firstTranslationUnit;
 }
 
@@ -2320,7 +2316,8 @@ bool Cast_Append( CastArena &arena, Cast &cast, const char *text, cast_u64 textS
 		parser.identifiers = cast.identifiers;
 
 		CastTranslationUnit *translationUnit = Cast_ParseTranslationUnit(parser, tokenList);
-		if ( translationUnit )
+		const bool isEmpty = !translationUnit && !parser.hasErrors && !*gCastError;
+		if ( translationUnit || isEmpty )
 		{
 			CastTranslationUnit **tail = &cast.translationUnit;
 			while ( *tail ) {
@@ -2338,13 +2335,20 @@ bool Cast_Append( CastArena &arena, Cast &cast, const char *text, cast_u64 textS
 const Cast *Cast_Create( CastArena &arena, const char *text, cast_u64 textSize, const CastConfig &config )
 {
 	Cast cast = {};
+	Cast *result = NULL;
 	if ( Cast_Append(arena, cast, text, textSize, config) )
 	{
-		Cast *result = CastPushStruct( arena, Cast );
-		*result = cast;
-		return result;
+		if ( cast.translationUnit )
+		{
+			result = CastPushStruct( arena, Cast );
+			*result = cast;
+		}
+		else
+		{
+			Cast_SetError("No declarations could be parsed\n");
+		}
 	}
-	return NULL;
+	return result;
 }
 
 const Cast *Cast_Create( CastArena &arena, const char *text, cast_u64 textSize)

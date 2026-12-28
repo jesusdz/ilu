@@ -15,6 +15,9 @@ set DataDir=%BuildDir%
 set DataShadersDir=%DataDir%\shaders
 IF NOT EXIST %DataShadersDir% mkdir %DataShadersDir%
 
+REM Scene in assets\ that the game IDs and the package are built from
+set GameScene=forest.txt
+
 REM Flags
 set CommonCompilerFlags=-Zi -D_CRT_SECURE_NO_WARNINGS -DDEVELOPMENT_BUILD -std:c++20 -nologo
 set CommonLinkerFlags=-incremental:no -opt:ref -nologo
@@ -37,6 +40,7 @@ if "%target%" == "unit_test_ilu" goto unit_test_ilu
 if "%target%" == "main_cast" goto main_cast
 if "%target%" == "reflex" goto reflex
 if "%target%" == "strgen" goto strgen
+if "%target%" == "idgen" goto idgen
 if "%target%" == "ilu" goto ilu
 if "%target%" == "dll" goto dll
 if "%target%" == "main_d3d12" goto main_d3d12
@@ -75,6 +79,18 @@ exit /b 0
 
 
 REM ######################################################
+REM Idgen
+REM ######################################################
+: idgen
+
+pushd %BuildDir%
+cl %CommonCompilerFlags% ..\code\idgen\idgen.cpp /link %CommonLinkerFlags% || (popd & exit /b 1)
+popd
+exit /b 0
+
+
+
+REM ######################################################
 REM ilu
 REM ######################################################
 : ilu
@@ -97,6 +113,10 @@ if not exist %BuildDir%\strgen.exe (
 	call :strgen
 	if errorlevel 1 exit /b 1
 )
+if not exist %BuildDir%\idgen.exe (
+	call :idgen
+	if errorlevel 1 exit /b 1
+)
 if not exist %BuildDir%\reflex.exe (
 	call :reflex
 	if errorlevel 1 exit /b 1
@@ -104,6 +124,7 @@ if not exist %BuildDir%\reflex.exe (
 pushd %BuildDir%
 reflex.exe ..\code\engine.h ..\code\game.cpp > ..\code\reflex.generated.h || (echo reflex failed, see code\reflex.generated.h & popd & exit /b 1)
 strgen.exe ..\assets\strings_en.txt > ..\code\strings.generated.h || (echo strgen failed, see code\strings.generated.h & popd & exit /b 1)
+idgen.exe ..\assets\%GameScene% > ..\code\ids.generated.h || (echo idgen failed, see code\ids.generated.h & popd & exit /b 1)
 cl %CommonCompilerFlags% %VulkanInclude% /LD ..\code\engine.cpp /Feengine.dll || (popd & exit /b 1)
 popd
 exit /b 0
@@ -191,7 +212,7 @@ REM ######################################################
 call :ilu
 if errorlevel 1 exit /b 1
 pushd %RootDir%
-%BuildDir%\ilu.exe build forest.txt || (popd & exit /b 1)
+%BuildDir%\ilu.exe build %GameScene% || (popd & exit /b 1)
 popd
 exit /b 0
 

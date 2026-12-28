@@ -49,6 +49,14 @@ inline bool IsIDProperty(PropertyType type)
 	return res;
 }
 
+// Never used. Engine code names these flags, and reflex only generates the ones it finds in a tag
+REFLEX()
+struct EngineMetaTags
+{
+	REFLEX(Material, Sprite, Font, Layer, ParticleEffect, Sound, Music, Entity, Room, Prefab, Script)
+	ID id;
+};
+
 inline ReflexID PropertyIDType(const ReflexMember &member)
 {
 	const ReflexMetaFlags flags = IsIDProperty(member.reflexId) ? member.meta.flags : 0;

@@ -53,15 +53,15 @@ int main(int argc, char **argv)
 
 	const char *filename = argv[1];
 
-	u64 fileSize;
-	if ( !GetFileSize(filename, fileSize) || fileSize == 0 )
+	u64 fileSize = 0;
+	if ( !GetFileSize(filename, fileSize, false) || fileSize == 0 )
 	{
-		LOG(Error, "GetFileSize() failed reading %s\n", filename);
-		return -1;
+		LOG(Warning, "%s is missing or empty, no strings are generated\n", filename);
+		fileSize = 0;
 	}
 
 	char* bytes = PushArray(globalArena, char, fileSize + 1);
-	if ( !ReadEntireFile(filename, bytes, fileSize) )
+	if ( fileSize > 0 && !ReadEntireFile(filename, bytes, fileSize) )
 	{
 		LOG(Error, "ReadEntireFile() failed reading %s\n", filename);
 		return -1;

@@ -1,3 +1,4 @@
+#include "ids.generated.h"
 
 constexpr Transition kSlowTransition = {
 	.type = Transition_Fade,
@@ -26,22 +27,6 @@ constexpr Transition kResumeTransition = {
 	.inSeconds = 0.1f,
 	.coveredMusicVolume = 0.3f,
 	.musicVolume = 1.0f,
-};
-
-REFLEX(Script)
-struct GameGlobals
-{
-	REFLEX(Font)
-	ID fontText;
-
-	REFLEX(Font)
-	ID fontTitle;
-
-	REFLEX(Sound)
-	ID soundMenuMove;
-
-	REFLEX(Sound)
-	ID soundMenuSelect;
 };
 
 REFLEX()
@@ -89,15 +74,6 @@ struct MenuNavigation
 REFLEX(Script)
 struct GameController
 {
-	REFLEX(Prefab)
-	ID playerPrefab;
-
-	REFLEX(Room)
-	ID newGameRoom;
-
-	REFLEX(Room)
-	ID pauseRoom;
-
 	ID playerId;
 
 	bool didEnterRoom;
@@ -145,30 +121,6 @@ struct PlayerController
 {
 	PlayerState playerState;
 
-	REFLEX(Sprite)
-	ID sprPlayerIdle;
-
-	REFLEX(Sprite)
-	ID sprPlayerRun;
-
-	REFLEX(Sprite)
-	ID sprPlayerJump;
-
-	REFLEX(Sprite)
-	ID sprPlayerFall;
-
-	REFLEX(Sprite)
-	ID sprPlayerCrawl;
-
-	REFLEX(Sprite)
-	ID sprPlayerCrouch;
-
-	REFLEX(Sprite)
-	ID sprPlayerStandUp;
-
-	REFLEX(Sprite)
-	ID sprPlayerClimb;
-
 	REFLEX(Sound)
 	ID sndJump;
 
@@ -192,15 +144,11 @@ struct Teleport
 };
 
 // Singletons. Assigned in Register, which also runs after a hot-reload resets them and may move script data.
-static GameGlobals *sGameGlobals = nullptr;
 static GameController *sGameController = nullptr;
 static CameraController *sCameraController = nullptr;
-#define gGlobals (*sGameGlobals)
 #define gGameController (*sGameController)
 #define gCameraController (*sCameraController)
 
-REFLEX()
-void Register(GameGlobals &script) { sGameGlobals = &script; }
 REFLEX()
 void Register(GameController &script) { sGameController = &script; }
 REFLEX()
@@ -278,8 +226,8 @@ void OnRoomEnter(GameController &controller)
 REFLEX()
 void Simulate(GameController &controller)
 {
-	if ( controller.mode == GameMode_Playing && controller.pauseRoom && GetInput().menu.press ) {
-		PushRoom(controller.pauseRoom, kPauseTransition);
+	if ( controller.mode == GameMode_Playing && GetInput().menu.press ) {
+		PushRoom(Room_PauseMenu, kPauseTransition);
 	}
 }
 
@@ -299,7 +247,7 @@ void Commit(GameController &controller)
 			if ( player ) {
 				EntityTeleport(*player, float3{controller.nextSpawnPosition.x, controller.nextSpawnPosition.y, player->position.z});
 			} else {
-				controller.playerId = InstantiatePrefab(controller.playerPrefab, Float3(controller.nextSpawnPosition, 0.0f));
+				controller.playerId = InstantiatePrefab(Prefab_player, Float3(controller.nextSpawnPosition, 0.0f));
 			}
 		}
 		else if ( controller.mode == GameMode_Menu )
@@ -811,36 +759,36 @@ void Simulate(PlayerController &script)
 	if ( script.playerState == PlayerClimbing || script.playerState == PlayerSwinging )
 	{
 		const bool moving = input.move.x != 0.0f || input.move.y != 0.0f;
-		sprite.spriteId = script.sprPlayerClimb;
+		sprite.spriteId = Sprite_spr_playerclimb;
 		sprite.animPaused = !moving;
 	}
 	else if ( script.playerState == PlayerCrawling )
 	{
-		sprite.spriteId = script.sprPlayerCrawl;
+		sprite.spriteId = Sprite_spr_playercrawl;
 		sprite.animPaused = Abs(speed.x) < kSpeedEpsilon;
 	}
 	else if ( script.playerState == PlayerCrouching )
 	{
-		sprite.spriteId = script.sprPlayerCrouch;
+		sprite.spriteId = Sprite_spr_playercrouch;
 	}
 	else if ( script.playerState == PlayerStandingUp )
 	{
-		sprite.spriteId = script.sprPlayerStandUp;
+		sprite.spriteId = Sprite_spr_playerstandup;
 	}
 	else if ( script.playerState == PlayerGrounded )
 	{
 		if ( Abs(speed.x) < kSpeedEpsilon ) {
-			sprite.spriteId = script.sprPlayerIdle;
+			sprite.spriteId = Sprite_spr_playeridle;
 		} else {
-			sprite.spriteId = script.sprPlayerRun;
+			sprite.spriteId = Sprite_spr_playerrun;
 		}
 	}
 	else
 	{
 		if ( speed.y > 0.0f ) {
-			sprite.spriteId = script.sprPlayerJump;
+			sprite.spriteId = Sprite_spr_playerjump;
 		} else {
-			sprite.spriteId = script.sprPlayerFall;
+			sprite.spriteId = Sprite_spr_playerfall;
 		}
 	}
 
@@ -1011,12 +959,7 @@ void Follow(CameraController &script)
 
 static void StartNewGame()
 {
-	const ID roomId = gGameController.newGameRoom;
-	if ( !roomId ) {
-		LOG(Warning, "StartNewGame: GameController has no newGameRoom set.\n");
-		return;
-	}
-
+	const ID roomId = Room_room_1;
 	gGameController.progress = {};
 	GoToRoom(roomId, FindSpawnPosition(roomId), kSlowTransition);
 }
@@ -1040,7 +983,7 @@ static void NavigateMenu(MenuNavigation &navigation, u32 itemCount)
 	navigation.selectedItem = Clamp(navigation.selectedItem + (down ? 1 : 0) - (up ? 1 : 0), 0, (i32)itemCount - 1);
 
 	if (prevSelectedItem != navigation.selectedItem) {
-		PlaySound(gGlobals.soundMenuMove);
+		PlaySound(Sound_sound_menu_move);
 	}
 }
 
@@ -1057,7 +1000,7 @@ static void QuitToMainMenu()
 
 static void DrawGuiMenuTitle(const char *title)
 {
-	GuiPushFont(gGlobals.fontTitle);
+	GuiPushFont(Font_font_title);
 	GuiText(title, float2{0.0f, 30.0f}, Gui_TopCenter, {1, 1, 1, 1}, 3.0);
 	GuiPopFont();
 }
@@ -1070,7 +1013,7 @@ static bool DrawGuiMenuOption(const char *text, f32 posY, bool selected)
 	const bool selectPressed = GetGuiInput().action.press || GetGuiInput().jump.press;
 	const bool activated = button.clicked || ( selected && selectPressed );
 	if ( activated ) {
-		PlaySound(gGlobals.soundMenuSelect);
+		PlaySound(Sound_sound_menu_select);
 	}
 
 	const bool focused = !GuiTouchMode() && selected;
