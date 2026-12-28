@@ -871,7 +871,7 @@ static void EditorIDDragSource(ID id, Image image, float4 uvRect = {0, 0, 1, 1})
 	UI_DragAndDropSource(ui, ReflexGetTypeName(GetIDType(id)), UI_Payload(id.slot), image, uvRect);
 }
 
-static void EditorEntityDropTarget(ID layerId)
+static void EditorEntityDropTarget(ID roomId, ID layerId)
 {
 	Engine &engine = GetEngine();
 	UI &ui = engine.ui;
@@ -881,8 +881,8 @@ static void EditorEntityDropTarget(ID layerId)
 		const ID droppedId = { UI_DragAndDropPayload(ui).uvalue };
 		if ( droppedId ) {
 			Entity &entity = GetEntity(droppedId);
+			entity.roomId = roomId;
 			entity.layerId = layerId;
-			entity.roomId = layerId ? GetLayerRoom(GetLayer(layerId)).id : NullID;
 		}
 	}
 }
@@ -997,7 +997,7 @@ static void EditorUpdateUI_Outliner()
 		{
 			EditorSelectScene();
 		}
-		EditorEntityDropTarget({}); // The way back out of a layer
+		EditorEntityDropTarget(NullID, NullID); // The way back out of a room
 		if (UI_BeginContextMenu(ui, "SceneContext"))
 		{
 			if (UI_MenuItem(ui, "Create room"))
@@ -1027,10 +1027,7 @@ static void EditorUpdateUI_Outliner()
 					EditorSelectRoom(scene.rooms[roomIdx].id);
 				}
 				EditorIDDragSource(room.id, editor.iconAsset);
-				// Dropped on a room, an entity lands on the layer the room is measured by
-				if ( const Layer *baseLayer = GetBaseLayer(room) ) {
-					EditorEntityDropTarget(baseLayer->id);
-				}
+				EditorEntityDropTarget(room.id, NullID);
 				UI_PushID(ui, roomIndex++);
 				if (UI_BeginContextMenu(ui, "RoomContext"))
 				{
@@ -1079,7 +1076,7 @@ static void EditorUpdateUI_Outliner()
 						{
 							EditorSelectLayer(scene.rooms[roomIdx].id, layerIndex);
 						}
-						EditorEntityDropTarget(layer.id);
+						EditorEntityDropTarget(room.id, layer.id);
 						UI_PushID(ui, layer.id.slot);
 						if (UI_BeginContextMenu(ui, "LayerContext"))
 						{

@@ -627,6 +627,7 @@ Entity moonlight = {
 Entity CameraController = {
  .id = 1051,
  .roomId = 0,
+ .layerId = 0,
  .pos = {-2.000000, 5.000000, 0.000000},
  .scale = 1.000000,
  .script = {
@@ -637,6 +638,7 @@ Entity CameraController = {
 Entity GameController = {
  .id = 1074,
  .roomId = 0,
+ .layerId = 0,
  .pos = {-2.000000, 4.000000, 0.000000},
  .scale = 1.000000,
  .script = {
@@ -889,7 +891,7 @@ Entity PauseMenuController = {
 Entity RoomInfo = {
  .id = 1104,
  .roomId = 1021,
- .layerId = 1022,
+ .layerId = 0,
  .pos = {3.000000, -8.000000, 0.000000},
  .scale = 1.000000,
  .script = {
@@ -904,6 +906,7 @@ Entity RoomInfo = {
 Entity door = {
  .id = 1107,
  .roomId = 1061,
+ .layerId = 0,
  .pos = {60.000000, 9.000000, 0.000000},
  .scale = 1.000000,
  .script = {
@@ -936,6 +939,21 @@ Entity forestkey = {
  },
  .trigger = {
   .size = {1.000000, 1.000000},
+ },
+};
+
+Entity RoomInfo = {
+ .id = 1118,
+ .roomId = 1061,
+ .layerId = 0,
+ .pos = {44.000000, -1.000000, 0.000000},
+ .scale = 1.000000,
+ .script = {
+  .name = "RoomInfo",
+  .properties = {
+   .mode = GameMode_Playing,
+   .music = 1106,
+  },
  },
 };
 
