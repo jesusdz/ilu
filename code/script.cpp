@@ -315,12 +315,6 @@ struct TriggerEvent
 	ScriptHookType hook;
 };
 
-static bool BoxesOverlap(float2 minA, float2 sizeA, float2 minB, float2 sizeB)
-{
-	return minA.x < minB.x + sizeB.x && minB.x < minA.x + sizeA.x &&
-	       minA.y < minB.y + sizeB.y && minB.y < minA.y + sizeA.y;
-}
-
 void ResetTriggers(Scene &scene)
 {
 	for (u32 i = 0; i < scene.componentPools[ComponentType_Trigger].count; ++i) {

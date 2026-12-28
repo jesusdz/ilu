@@ -1094,6 +1094,8 @@ struct ColliderComponent
 	float2 size;
 	REFLEX()
 	float2 offset;
+	REFLEX(Bool)
+	u8 solid;
 };
 
 ////////////////////////////////////////////////////////////////////////
@@ -1621,6 +1623,7 @@ struct BinEntityDesc
 	u8 particlesPrewarm;
 	float2 colliderSize;
 	float2 colliderOffset;
+	u8 colliderSolid;
 	float2 cameraRegionSize;
 	float2 cameraRegionOffset;
 	float2 triggerSize;
@@ -1897,7 +1900,7 @@ struct RawFile
 	BinLocation location;
 };
 
-constexpr u32 PackageVersion = 42; // 42: struct type IDs shift
+constexpr u32 PackageVersion = 43; // 43: solid colliders
 
 #pragma pack(push, 1)
 
@@ -2367,6 +2370,7 @@ const CellChunk *FindCellChunk(const Layer &layer, int2 localCoord); // Room-loc
 u32 GetColliderAtWorldPos(float2 worldPos);
 float2 FindSpawnPosition(ID roomId);
 bool IsColliderInBox(float2 pos, float2 size, u32 collider);
+bool FindSolidEntityTop(float2 pos, float2 size, f32 &top);
 
 
 ////////////////////////////////////////////////////////////////////////

@@ -413,6 +413,39 @@ Sprite spr_tilesheet_png = {
  .origin = {0, 0},
 };
 
+Sprite spr_tilesheet_png = {
+ .id = 1109,
+ .textureId = 1000,
+ .pos = {128, 16},
+ .size = {8, 32},
+ .frameCount = 1,
+ .fps = 0,
+ .loop = 0,
+ .origin = {0, 0},
+};
+
+Sprite spr_tilesheet_png = {
+ .id = 1110,
+ .textureId = 1000,
+ .pos = {112, 16},
+ .size = {16, 32},
+ .frameCount = 1,
+ .fps = 0,
+ .loop = 0,
+ .origin = {0, 0},
+};
+
+Sprite spr_tilesheet_png = {
+ .id = 1111,
+ .textureId = 1000,
+ .pos = {96, 16},
+ .size = {7, 3},
+ .frameCount = 1,
+ .fps = 0,
+ .loop = 0,
+ .origin = {0, 0},
+};
+
 
 // Materials ///////////////////////////////////////////////////////////
 
@@ -943,6 +976,44 @@ Entity RoomInfo = {
  },
 };
 
+Entity door = {
+ .id = 1107,
+ .roomId = 1061,
+ .pos = {60.000000, 9.000000, 0.000000},
+ .scale = 1.000000,
+ .script = {
+  .name = "LockedDoor",
+  .properties = {
+   .key = Item_ForestKey,
+   .milestone = Milestone_ForestDoorOpen,
+  },
+ },
+ .trigger = {
+  .size = {1.000000, 2.000000},
+ },
+};
+
+Entity forestkey = {
+ .id = 1108,
+ .roomId = 1061,
+ .pos = {56.000000, 3.125000, 0.000000},
+ .scale = 1.000000,
+ .script = {
+  .name = "Pickup",
+  .properties = {
+   .item = Item_ForestKey,
+   .milestone = Milestone_ForestKeyTaken,
+  },
+ },
+ .sprite = {
+  .spriteId = 1111,
+  .layerId = 1062,
+ },
+ .trigger = {
+  .size = {1.000000, 1.000000},
+ },
+};
+
 
 // Prefabs /////////////////////////////////////////////////////////////
 
@@ -975,6 +1046,28 @@ Prefab player = {
    .sprite = {
     .spriteId = 1032,
     .layerId = 1022,
+   },
+  },
+ },
+};
+
+Prefab door = {
+ .id = 1117,
+ .entities = {
+  {
+   .id = 0,
+   .name = "door",
+   .roomId = 0,
+   .pos = {0.000000, 0.000000, 0.000000},
+   .scale = 1.000000,
+   .collider = {
+    .size = {1.000000, 2.000000},
+    .offset = {0.000000, 0.000000},
+    .solid = 1,
+   },
+   .sprite = {
+    .spriteId = 1109,
+    .layerId = 1062,
    },
   },
  },

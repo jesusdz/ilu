@@ -1703,6 +1703,7 @@ static void BuildBinEntityDesc(BinEntityDesc &d, const EntityDesc &desc, DataStr
 				d.components |= Component_Collider;
 				d.colliderSize = collider.size;
 				d.colliderOffset = collider.offset;
+				d.colliderSolid = collider.solid;
 				break;
 			}
 

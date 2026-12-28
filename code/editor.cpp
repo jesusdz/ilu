@@ -880,9 +880,13 @@ static void EditorEntityDropTarget(ID layerId)
 	{
 		const ID droppedId = { UI_DragAndDropPayload(ui).uvalue };
 		if ( droppedId ) {
-			AddComponent(engine, droppedId, ComponentType_Sprite);
-			GetSprite(engine.scene, droppedId).layerId = layerId;
-			GetEntity(droppedId).roomId = GetLayerRoom(GetLayer(layerId)).id;
+			if ( layerId && !HasComponents(engine.scene, droppedId, Component_Sprite) ) {
+				AddComponent(engine, droppedId, ComponentType_Sprite);
+			}
+			if ( HasComponents(engine.scene, droppedId, Component_Sprite) ) {
+				GetSprite(engine.scene, droppedId).layerId = layerId;
+			}
+			GetEntity(droppedId).roomId = layerId ? GetLayerRoom(GetLayer(layerId)).id : NullID;
 		}
 	}
 }

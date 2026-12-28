@@ -1423,7 +1423,7 @@ static EntityDesc EntityDescFromBin(const BinEntityDesc &desc, ComponentDescPool
 	if ( desc.components & Component_Collider )
 	{
 		if ( ComponentDesc *component = PushComponentDesc(components, ComponentType_Collider) ) {
-			const ColliderComponent collider = { .size = desc.colliderSize, .offset = desc.colliderOffset };
+			const ColliderComponent collider = { .size = desc.colliderSize, .offset = desc.colliderOffset, .solid = desc.colliderSolid };
 			component->properties = MakePropertyDescArray(*ComponentReflexStruct(ComponentType_Collider), &collider, propertyPool);
 		}
 	}
@@ -2084,6 +2084,35 @@ u32 GetColliderAtWorldPos(float2 worldPos)
 	return GetColliderAtGridCoord(engine.scene, WorldPosToGridCoord(worldPos));
 }
 
+static bool BoxesOverlap(float2 minA, float2 sizeA, float2 minB, float2 sizeB)
+{
+	return minA.x < minB.x + sizeB.x && minB.x < minA.x + sizeA.x &&
+	       minA.y < minB.y + sizeB.y && minB.y < minA.y + sizeA.y;
+}
+
+bool FindSolidEntityTop(float2 pos, float2 size, f32 &top)
+{
+	const Scene &scene = GetEngine().scene;
+	bool found = false;
+	const u32 count = scene.componentPools[ComponentType_Collider].count;
+	for (u32 i = 0; i < count; ++i)
+	{
+		const ColliderComponent &collider = scene.colliderComponents[i];
+		if ( collider.solid )
+		{
+			const Entity &entity = GetEntity(collider.entityId);
+			const float2 entityPos = entity.position.xy + collider.offset;
+			if ( entity.activity == Activity_Active && BoxesOverlap(pos, size, entityPos, collider.size) )
+			{
+				const f32 entityTop = entityPos.y + collider.size.y;
+				top = found ? Max(top, entityTop) : entityTop;
+				found = true;
+			}
+		}
+	}
+	return found;
+}
+
 // pos is the box's bottom-left corner, size its width/height (same convention as DrawBox).
 // Tiles the box only touches at an edge count as colliding.
 bool IsColliderInBox(float2 pos, float2 size, u32 collider)
@@ -2100,7 +2129,8 @@ bool IsColliderInBox(float2 pos, float2 size, u32 collider)
 				return true;
 		}
 	}
-	return false;
+	f32 top = 0.0f;
+	return collider == COLLIDER_SOLID && FindSolidEntityTop(pos, size, top);
 }
 
 
@@ -2445,3 +2475,4 @@ void SceneClean(Engine &engine)
 	engine.gfx.shouldUpdateMaterials = true;
 	engine.gfx.shouldUpdateMaterialBindGroups = true;
 }
+

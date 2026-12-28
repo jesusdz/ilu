@@ -51,12 +51,15 @@ REFLEX()
 enum Milestone
 {
 	Milestone_None,
+	Milestone_ForestKeyTaken,
+	Milestone_ForestDoorOpen,
 };
 
 REFLEX()
 enum Item
 {
 	Item_None,
+	Item_ForestKey,
 };
 
 struct Progress
@@ -69,6 +72,28 @@ struct MenuNavigation
 {
 	i32 selectedItem;
 	f32 prevMoveY;
+};
+
+REFLEX(Script)
+struct Pickup
+{
+	REFLEX()
+	Item item;
+
+	REFLEX()
+	Milestone milestone;
+};
+
+REFLEX(Script)
+struct LockedDoor
+{
+	REFLEX()
+	Item key;
+
+	REFLEX()
+	Milestone milestone;
+
+	ID doorId;
 };
 
 REFLEX(Script)
@@ -472,7 +497,12 @@ static Contacts ApplyColliders(PlayerController &script, float2 prevPos, float2 
 			pos.y = prevY;
 			contacts.ceiling = true;
 		} else {
-			pos.y = Floor(prevY);
+			f32 landingY = Floor(prevY);
+			f32 top = 0.0f;
+			if (FindSolidEntityTop(pos, size, top) && top <= prevY) {
+				landingY = Max(landingY, top);
+			}
+			pos.y = landingY;
 			contacts.ground = true;
 		}
 		speed.y = 0.0f;
@@ -1086,5 +1116,62 @@ void DrawGui(PauseMenu &menu)
 		case Str_QuitToMenu: QuitToMainMenu(); break;
 		default:;
 	}
+}
+
+REFLEX()
+void OnRoomEnter(Pickup &pickup)
+{
+	GetSelf().visible = !HasMilestone(pickup.milestone);
+}
+
+REFLEX()
+void OnTriggerEnter(Pickup &pickup)
+{
+	ID otherId = GetOther().id;
+	if ( otherId == gGameController.playerId && !HasMilestone(pickup.milestone) )
+	{
+		AddItem(pickup.item);
+		SetMilestone(pickup.milestone);
+		PlaySound(Sound_sound_menu_move);
+		GetSelf().visible = false;
+	}
+}
+
+REFLEX()
+void OnRoomEnter(LockedDoor &lockedDoor)
+{
+	const bool isOpen = HasMilestone(lockedDoor.milestone);
+	if ( isOpen )
+	{
+		RemoveEntity(lockedDoor.doorId);
+		lockedDoor.doorId = NullID;
+	}
+	else if ( !TryGetEntity(lockedDoor.doorId) )
+	{
+		const Entity &self = GetSelf();
+		const float2 doorPos = self.position.xy;
+		lockedDoor.doorId = InstantiatePrefab(Prefab_door, self.roomId, Float3(doorPos + float2{1.0f, 0.0f}, self.position.z));
+	}
+}
+
+REFLEX()
+void OnTriggerEnter(LockedDoor &lockedDoor)
+{
+	const bool isPlayer = GetOther().id == gGameController.playerId;
+	if ( isPlayer && !HasMilestone(lockedDoor.milestone) && HasItem(lockedDoor.key) )
+	{
+		RemoveItem(lockedDoor.key);
+		SetMilestone(lockedDoor.milestone);
+		RemoveEntity(lockedDoor.doorId);
+		lockedDoor.doorId = NullID;
+		PlaySound(Sound_sound_menu_move);
+	}
+}
+
+REFLEX()
+void Stop(LockedDoor& lockedDoor)
+{
+	RemoveEntity(lockedDoor.doorId);
+	lockedDoor.doorId = NullID;
 }
 
