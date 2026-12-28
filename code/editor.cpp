@@ -887,6 +887,76 @@ static void EditorEntityDropTarget(ID layerId)
 	}
 }
 
+struct EditorAddEntityItem
+{
+	ComponentType type;
+	const char *label;
+	const char *entityName;
+};
+
+static constexpr EditorAddEntityItem kAddEntityItems[] = {
+	{ ComponentType_Sprite,       "Add sprite",        "sprite" },
+	{ ComponentType_Light,        "Add light",         "light" },
+	{ ComponentType_Particles,    "Add particles",     "particles" },
+	{ ComponentType_Script,       "Add script",        "script" },
+	{ ComponentType_Collider,     "Add collider",      "collider" },
+	{ ComponentType_Trigger,      "Add trigger",       "trigger" },
+	{ ComponentType_CameraRegion, "Add camera region", "camera_region" },
+	{ ComponentType_Rope,         "Add rope",          "rope" },
+	{ ComponentType_Model,        "Add model",         "model" },
+};
+CT_ASSERT(ARRAY_COUNT(kAddEntityItems) == ComponentType_Count);
+
+static ID EditorAddEntity(const char *name, ID roomId, ID layerId, float2 worldPos)
+{
+	const EntityDesc entityDesc = {
+		.name = InternString(name),
+		.roomId = roomId,
+		.layerId = layerId,
+		.pos = Float3(worldPos, 0.0),
+		.scale = 1.0f,
+	};
+	const ID entityId = CreateEntity(GetEngine(), entityDesc);
+	EditorSelectEntity(entityId);
+	return entityId;
+}
+
+static void EditorAddEntityMenuItems(ID roomId, ID layerId, float2 worldPos)
+{
+	Engine &engine = GetEngine();
+	UI &ui = engine.ui;
+
+	if ( UI_MenuItem(ui, "Add empty") ) {
+		EditorAddEntity("empty", roomId, layerId, worldPos);
+	}
+
+	for (u32 i = 0; i < ARRAY_COUNT(kAddEntityItems); ++i)
+	{
+		const EditorAddEntityItem &item = kAddEntityItems[i];
+		if ( UI_MenuItem(ui, item.label) )
+		{
+			const ID entityId = EditorAddEntity(item.entityName, roomId, layerId, worldPos);
+			AddComponent(engine, entityId, item.type);
+		}
+	}
+}
+
+// The outliner has no position to add entities at: the center of the view, or the center
+// of the room when the view is looking somewhere else
+static float2 EditorOutlinerAddPos(const Room *room)
+{
+	float2 pos = GetEditor().camera[ProjectionOrthographic].position.xy;
+	if ( room )
+	{
+		const float4 bounds = RoomOuterBounds(*room);
+		const bool isRoomInView = pos.x >= bounds.x && pos.x < bounds.z && pos.y >= bounds.y && pos.y < bounds.w;
+		if ( !isRoomInView ) {
+			pos = 0.5f * (bounds.xy + bounds.zw);
+		}
+	}
+	return Floor(pos);
+}
+
 static void EditorOutlinerEntity(const Entity &entity)
 {
 	Editor &editor = GetEditor();
@@ -934,6 +1004,8 @@ static void EditorUpdateUI_Outliner()
 			{
 				CreateRoom(engine);
 			}
+			UI_Separator(ui);
+			EditorAddEntityMenuItems(NullID, NullID, EditorOutlinerAddPos(nullptr));
 			UI_EndContextMenu(ui);
 		}
 
@@ -979,6 +1051,8 @@ static void EditorUpdateUI_Outliner()
 					{
 						RemoveRoom(engine, scene.rooms[roomIdx].id);
 					}
+					UI_Separator(ui);
+					EditorAddEntityMenuItems(room.id, NullID, EditorOutlinerAddPos(&room));
 					UI_EndContextMenu(ui);
 				}
 				UI_PopID(ui);
@@ -1006,6 +1080,13 @@ static void EditorUpdateUI_Outliner()
 							EditorSelectLayer(scene.rooms[roomIdx].id, layerIndex);
 						}
 						EditorEntityDropTarget(layer.id);
+						UI_PushID(ui, layer.id.slot);
+						if (UI_BeginContextMenu(ui, "LayerContext"))
+						{
+							EditorAddEntityMenuItems(room.id, layer.id, EditorOutlinerAddPos(&room));
+							UI_EndContextMenu(ui);
+						}
+						UI_PopID(ui);
 
 						UI_SetCursorPosXFromRight(ui, 110);
 						UI_ToggleIcon(ui, EditorIcon_Eye, &layer.visible);
@@ -2623,138 +2704,10 @@ static void EditorUpdateUI_ContextMenu()
 	UI_SetNextWindowDisplacement(ui, pos);
 	if ( UI_BeginMenu(ui, "Context", &editor.showContextMenu) )
 	{
-		if ( UI_MenuItem(ui, "Add empty") )
-		{
-			if ( EditorMode2D() )
-			{
-				const EntityDesc entityDesc = {
-					.name = InternString("empty"),
-					.roomId = FindRoomAt(engine.scene, editor.contextMenuWorldPos),
-					.pos = Float3(editor.contextMenuWorldPos, 0.0),
-					.scale = 1.0f,
-				};
-				const ID entityId = CreateEntity(engine, entityDesc);
-				EditorSelectEntity(entityId);
-			}
-			else
-			{
-				LOG(Debug, "Add entity not implemented in 3D mode.\n");
-			}
-		}
-		if ( UI_MenuItem(ui, "Add light") )
-		{
-			if ( EditorMode2D() )
-			{
-				const EntityDesc entityDesc = {
-					.name = InternString("light"),
-					.roomId = FindRoomAt(engine.scene, editor.contextMenuWorldPos),
-					.pos = Float3(editor.contextMenuWorldPos, 0.0),
-					.scale = 1.0f,
-				};
-				const ID entityId = CreateEntity(engine, entityDesc);
-				AddComponent(engine, entityId, ComponentType_Light);
-				EditorSelectEntity(entityId);
-			}
-			else
-			{
-				LOG(Debug, "Add light not implemented in 3D mode.\n");
-			}
-		}
-		if ( UI_MenuItem(ui, "Add particles") )
-		{
-			if ( EditorMode2D() )
-			{
-				const EntityDesc entityDesc = {
-					.name = InternString("particles"),
-					.roomId = FindRoomAt(engine.scene, editor.contextMenuWorldPos),
-					.pos = Float3(editor.contextMenuWorldPos, 0.0),
-					.scale = 1.0f,
-				};
-				const ID entityId = CreateEntity(engine, entityDesc);
-				AddComponent(engine, entityId, ComponentType_Particles);
-				EditorSelectEntity(entityId);
-			}
-			else
-			{
-				LOG(Debug, "Add light not implemented in 3D mode.\n");
-			}
-		}
-		if ( UI_MenuItem(ui, "Add script") )
-		{
-			if ( EditorMode2D() )
-			{
-				const EntityDesc entityDesc = {
-					.name = InternString("script"),
-					.roomId = FindRoomAt(engine.scene, editor.contextMenuWorldPos),
-					.pos = Float3(editor.contextMenuWorldPos, 0.0),
-					.scale = 1.0f,
-				};
-				const ID entityId = CreateEntity(engine, entityDesc);
-				AddComponent(engine, entityId, ComponentType_Script);
-				EditorSelectEntity(entityId);
-			}
-			else
-			{
-				LOG(Debug, "Add script not implemented in 3D mode.\n");
-			}
-		}
-		if ( UI_MenuItem(ui, "Add camera region") )
-		{
-			if ( EditorMode2D() )
-			{
-				const EntityDesc entityDesc = {
-					.name = InternString("camera_region"),
-					.roomId = FindRoomAt(engine.scene, editor.contextMenuWorldPos),
-					.pos = Float3(editor.contextMenuWorldPos, 0.0),
-					.scale = 1.0f,
-				};
-				const ID entityId = CreateEntity(engine, entityDesc);
-				AddComponent(engine, entityId, ComponentType_CameraRegion);
-				EditorSelectEntity(entityId);
-			}
-			else
-			{
-				LOG(Debug, "Add camera region not implemented in 3D mode.\n");
-			}
-		}
-		if ( UI_MenuItem(ui, "Add trigger") )
-		{
-			if ( EditorMode2D() )
-			{
-				const EntityDesc entityDesc = {
-					.name = InternString("trigger"),
-					.roomId = FindRoomAt(engine.scene, editor.contextMenuWorldPos),
-					.pos = Float3(editor.contextMenuWorldPos, 0.0),
-					.scale = 1.0f,
-				};
-				const ID entityId = CreateEntity(engine, entityDesc);
-				AddComponent(engine, entityId, ComponentType_Trigger);
-				EditorSelectEntity(entityId);
-			}
-			else
-			{
-				LOG(Debug, "Add trigger not implemented in 3D mode.\n");
-			}
-		}
-		if ( UI_MenuItem(ui, "Add rope") )
-		{
-			if ( EditorMode2D() )
-			{
-				const EntityDesc entityDesc = {
-					.name = InternString("rope"),
-					.roomId = FindRoomAt(engine.scene, editor.contextMenuWorldPos),
-					.pos = Float3(editor.contextMenuWorldPos, 0.0),
-					.scale = 1.0f,
-				};
-				const ID entityId = CreateEntity(engine, entityDesc);
-				AddComponent(engine, entityId, ComponentType_Rope);
-				EditorSelectEntity(entityId);
-			}
-			else
-			{
-				LOG(Debug, "Add rope not implemented in 3D mode.\n");
-			}
-		}
+		const float2 worldPos = editor.contextMenuWorldPos;
+		const ID roomId = FindRoomAt(engine.scene, worldPos);
+		const Layer *baseLayer = roomId ? GetBaseLayer(GetRoom(roomId)) : nullptr;
+		EditorAddEntityMenuItems(roomId, baseLayer ? baseLayer->id : NullID, worldPos);
 		UI_EndMenu(ui);
 	}
 }
@@ -3931,7 +3884,7 @@ static void EditorApplyActions(const EditorActions &actions)
 		editor.showUI = !editor.showUI;
 	}
 
-	if ( triggered[EditorAction_OpenContextMenu] )
+	if ( triggered[EditorAction_OpenContextMenu] && EditorMode2D() )
 	{
 		const Camera &camera = editor.camera[ProjectionOrthographic];
 		editor.contextMenuWorldPos = GetWorld2DCoord(engine, camera, GetWindow().mouse.pos);
