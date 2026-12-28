@@ -526,6 +526,7 @@ Music mod_rain_on_old_leaves_xm = {
 Entity fire = {
  .id = 1043,
  .roomId = 1021,
+ .layerId = 1022,
  .pos = {9.000000, 1.000000, 0.000000},
  .scale = 1.000000,
  .light = {
@@ -540,15 +541,12 @@ Entity fire = {
   .playOnStart = 1,
   .prewarm = 1,
  },
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1022,
- },
 };
 
 Entity fire = {
  .id = 1044,
  .roomId = 1021,
+ .layerId = 1022,
  .pos = {19.000000, 1.000000, 0.000000},
  .scale = 1.000000,
  .light = {
@@ -563,15 +561,12 @@ Entity fire = {
   .playOnStart = 1,
   .prewarm = 1,
  },
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1022,
- },
 };
 
 Entity fire = {
  .id = 1045,
  .roomId = 1021,
+ .layerId = 1022,
  .pos = {32.000000, 1.000000, 0.000000},
  .scale = 1.000000,
  .light = {
@@ -586,15 +581,12 @@ Entity fire = {
   .playOnStart = 1,
   .prewarm = 1,
  },
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1022,
- },
 };
 
 Entity waterfall = {
  .id = 1047,
  .roomId = 1021,
+ .layerId = 1022,
  .pos = {22.724094, 4.900259, 0.000000},
  .scale = 1.000000,
  .particles = {
@@ -602,15 +594,12 @@ Entity waterfall = {
   .playOnStart = 1,
   .prewarm = 1,
  },
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1022,
- },
 };
 
 Entity fireflies = {
  .id = 1049,
  .roomId = 1021,
+ .layerId = 1022,
  .pos = {4.687500, 6.187500, 0.000000},
  .scale = 1.000000,
  .particles = {
@@ -618,15 +607,12 @@ Entity fireflies = {
   .playOnStart = 1,
   .prewarm = 1,
  },
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1022,
- },
 };
 
 Entity moonlight = {
  .id = 1050,
  .roomId = 1021,
+ .layerId = 1035,
  .pos = {14.061110, 9.777778, -6.000000},
  .scale = 1.000000,
  .light = {
@@ -635,10 +621,6 @@ Entity moonlight = {
   .intensity = 20.000000,
   .radius = 2.800000,
   .zOffset = 1.000000,
- },
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1035,
  },
 };
 
@@ -665,21 +647,19 @@ Entity GameController = {
 Entity camera_region = {
  .id = 1052,
  .roomId = 1021,
+ .layerId = 1022,
  .pos = {0.000000, -6.000000, 0.000000},
  .scale = 1.000000,
  .cameraRegion = {
   .size = {40.000000, 6.000000},
   .offset = {0.000000, 0.000000},
  },
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1022,
- },
 };
 
 Entity waterfall2 = {
  .id = 1058,
  .roomId = 1021,
+ .layerId = 1033,
  .pos = {23.000000, 0.100000, -0.900000},
  .scale = 1.000000,
  .particles = {
@@ -687,15 +667,12 @@ Entity waterfall2 = {
   .playOnStart = 1,
   .prewarm = 0,
  },
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1033,
- },
 };
 
 Entity teleport = {
  .id = 1064,
  .roomId = 1021,
+ .layerId = 1022,
  .pos = {39.000000, 1.000000, 0.000000},
  .scale = 1.000000,
  .script = {
@@ -703,10 +680,6 @@ Entity teleport = {
   .properties = {
    .teleportId = 1065,
   },
- },
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1022,
  },
  .trigger = {
   .size = {1.000000, 6.000000},
@@ -716,17 +689,15 @@ Entity teleport = {
 Entity Spawn = {
  .id = 1065,
  .roomId = 1061,
+ .layerId = 1062,
  .pos = {42.000000, 1.000000, 0.000000},
  .scale = 1.000000,
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1062,
- },
 };
 
 Entity teleport = {
  .id = 1066,
  .roomId = 1061,
+ .layerId = 1062,
  .pos = {41.000000, 1.000000, 0.000000},
  .scale = 1.000000,
  .script = {
@@ -734,10 +705,6 @@ Entity teleport = {
   .properties = {
    .teleportId = 1067,
   },
- },
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1062,
  },
  .trigger = {
   .size = {1.000000, 6.000000},
@@ -747,17 +714,15 @@ Entity teleport = {
 Entity Spawn = {
  .id = 1067,
  .roomId = 1021,
+ .layerId = 1022,
  .pos = {38.000000, 1.000000, 0.000000},
  .scale = 1.000000,
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1022,
- },
 };
 
 Entity fire = {
  .id = 1069,
  .roomId = 1061,
+ .layerId = 1062,
  .pos = {46.000000, 1.000000, 0.000000},
  .scale = 1.000000,
  .light = {
@@ -772,15 +737,12 @@ Entity fire = {
   .playOnStart = 1,
   .prewarm = 1,
  },
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1062,
- },
 };
 
 Entity fireflies = {
  .id = 1070,
  .roomId = 1021,
+ .layerId = 1022,
  .pos = {18.312500, 9.000000, 0.000000},
  .scale = 1.000000,
  .particles = {
@@ -788,15 +750,12 @@ Entity fireflies = {
   .playOnStart = 1,
   .prewarm = 1,
  },
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1022,
- },
 };
 
 Entity fireflies = {
  .id = 1071,
  .roomId = 1021,
+ .layerId = 1022,
  .pos = {25.562500, 8.875000, 0.000000},
  .scale = 1.000000,
  .particles = {
@@ -804,15 +763,12 @@ Entity fireflies = {
   .playOnStart = 1,
   .prewarm = 1,
  },
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1022,
- },
 };
 
 Entity fireflies = {
  .id = 1072,
  .roomId = 1021,
+ .layerId = 1022,
  .pos = {32.812500, 5.812500, 0.000000},
  .scale = 1.000000,
  .particles = {
@@ -820,15 +776,12 @@ Entity fireflies = {
   .playOnStart = 1,
   .prewarm = 1,
  },
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1022,
- },
 };
 
 Entity fireflies = {
  .id = 1073,
  .roomId = 1061,
+ .layerId = 1062,
  .pos = {44.812500, 5.500000, 0.000000},
  .scale = 1.000000,
  .particles = {
@@ -836,15 +789,12 @@ Entity fireflies = {
   .playOnStart = 1,
   .prewarm = 1,
  },
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1062,
- },
 };
 
 Entity rope = {
  .id = 1082,
  .roomId = 1021,
+ .layerId = 1022,
  .pos = {15.100000, 8.000000, 0.000000},
  .scale = 1.000000,
  .rope = {
@@ -853,15 +803,12 @@ Entity rope = {
   .spriteId = 1080,
   .spritePerSegment = 0,
  },
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1022,
- },
 };
 
 Entity rope = {
  .id = 1083,
  .roomId = 1021,
+ .layerId = 1022,
  .pos = {15.725005, 7.696298, 0.000000},
  .scale = 1.000000,
  .rope = {
@@ -870,15 +817,12 @@ Entity rope = {
   .spriteId = 1081,
   .spritePerSegment = 0,
  },
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1022,
- },
 };
 
 Entity moonlight = {
  .id = 1085,
  .roomId = 1061,
+ .layerId = 1084,
  .pos = {55.070190, 8.851923, 0.000000},
  .scale = 1.000000,
  .light = {
@@ -888,15 +832,12 @@ Entity moonlight = {
   .radius = 2.800000,
   .zOffset = 1.000000,
  },
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1084,
- },
 };
 
 Entity RoomInfo = {
  .id = 1090,
  .roomId = 1086,
+ .layerId = 1087,
  .pos = {-28.000000, 2.000000, 0.000000},
  .scale = 1.000000,
  .script = {
@@ -906,29 +847,23 @@ Entity RoomInfo = {
    .music = 1101,
   },
  },
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1087,
- },
 };
 
 Entity MainMenuController = {
  .id = 1091,
  .roomId = 1086,
+ .layerId = 1087,
  .pos = {-26.500000, 3.812500, 0.000000},
  .scale = 1.000000,
  .script = {
   .name = "MainMenu",
- },
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1087,
  },
 };
 
 Entity RoomInfo = {
  .id = 1096,
  .roomId = 1092,
+ .layerId = 1093,
  .pos = {-28.000000, -18.000000, 0.000000},
  .scale = 1.000000,
  .script = {
@@ -938,29 +873,23 @@ Entity RoomInfo = {
    .music = 0,
   },
  },
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1093,
- },
 };
 
 Entity PauseMenuController = {
  .id = 1097,
  .roomId = 1092,
+ .layerId = 1093,
  .pos = {-27.000000, -17.000000, 0.000000},
  .scale = 1.000000,
  .script = {
   .name = "PauseMenu",
- },
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1093,
  },
 };
 
 Entity RoomInfo = {
  .id = 1104,
  .roomId = 1021,
+ .layerId = 1022,
  .pos = {3.000000, -8.000000, 0.000000},
  .scale = 1.000000,
  .script = {
@@ -969,10 +898,6 @@ Entity RoomInfo = {
    .mode = GameMode_Playing,
    .music = 1106,
   },
- },
- .sprite = {
-  .spriteId = 0,
-  .layerId = 1022,
  },
 };
 
@@ -996,6 +921,7 @@ Entity door = {
 Entity forestkey = {
  .id = 1108,
  .roomId = 1061,
+ .layerId = 1062,
  .pos = {56.000000, 3.125000, 0.000000},
  .scale = 1.000000,
  .script = {
@@ -1007,7 +933,6 @@ Entity forestkey = {
  },
  .sprite = {
   .spriteId = 1111,
-  .layerId = 1062,
  },
  .trigger = {
   .size = {1.000000, 1.000000},
@@ -1024,6 +949,7 @@ Prefab player = {
    .id = 0,
    .name = "player",
    .roomId = 0,
+   .layerId = 1022,
    .pos = {0.000000, 0.000000, 0.000000},
    .scale = 1.000000,
    .collider = {
@@ -1045,7 +971,6 @@ Prefab player = {
    },
    .sprite = {
     .spriteId = 1032,
-    .layerId = 1022,
    },
   },
  },
@@ -1058,6 +983,7 @@ Prefab door = {
    .id = 0,
    .name = "door",
    .roomId = 0,
+   .layerId = 1062,
    .pos = {0.000000, 0.000000, 0.000000},
    .scale = 1.000000,
    .collider = {
@@ -1067,7 +993,6 @@ Prefab door = {
    },
    .sprite = {
     .spriteId = 1109,
-    .layerId = 1062,
    },
   },
  },

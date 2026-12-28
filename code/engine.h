@@ -1049,8 +1049,6 @@ struct SpriteComponent
 	// Descriptor
 	REFLEX(Sprite)
 	ID spriteId;
-	REFLEX(Layer)
-	ID layerId;
 
 	// Runtime
 	bool flipX;
@@ -1232,6 +1230,8 @@ struct EntityDesc
 	const char *name;
 	REFLEX(Room)
 	ID roomId;
+	REFLEX(Layer)
+	ID layerId;
 	// Transform
 	REFLEX()
 	float3 pos;
@@ -1263,6 +1263,8 @@ struct Entity
 	const char *name;
 	REFLEX(Room)
 	ID roomId; // Can be none
+	REFLEX(Layer)
+	ID layerId; // Can be none, and a global entity can have one
 	// Transform
 	float3 position;
 	float3 prevPosition;
@@ -1900,7 +1902,7 @@ struct RawFile
 	BinLocation location;
 };
 
-constexpr u32 PackageVersion = 43; // 43: solid colliders
+constexpr u32 PackageVersion = 44; // 44: layerId moved from the sprite to the entity
 
 #pragma pack(push, 1)
 
@@ -2329,7 +2331,6 @@ void SetModelGeometryType(Engine &engine, ModelComponent &model, GeometryType ge
 SpriteComponent &GetSprite(Scene &scene, ID entityId);
 const SpriteComponent &GetSprite(const Scene &scene, ID entityId);
 ID EntitySpriteId(const Scene &scene, ID entityId);
-ID EntityLayerId(const Scene &scene, ID entityId);
 
 LightComponent &GetLight(Scene &scene, ID entityId);
 const LightComponent &GetLight(const Scene &scene, ID entityId);
@@ -2393,6 +2394,7 @@ void UpdateLayerTransforms(Room &room);
 f32 GameCameraDistance();
 f32 DepthScale(f32 depth, f32 referenceDepth = 0.0f); // Sizes things at depth to look as they would at referenceDepth
 Room &GetLayerRoom(Layer &layer);
+ID FitLayerToRoom(ID layerId, ID roomId);
 void MoveRoom(Room &room, int2 delta); // Moves its entities too
 ID FindRoomAt(const Scene &scene, float2 worldPos);
 ID CreateRoom(Engine &engine);

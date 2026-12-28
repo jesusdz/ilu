@@ -973,7 +973,7 @@ bool RenderGraphics(Engine &engine)
 
 		float3 lightPosition = entity.position;
 		f32 lightRadius = light.radius;
-		const ID layerId = EntityLayerId(scene, entity.id);
+		const ID layerId = entity.layerId;
 		if (Valid(layerId)) {
 			const Layer &layer = GetLayer(layerId);
 			lightPosition.z = layer.depth;
@@ -1206,7 +1206,7 @@ bool RenderGraphics(Engine &engine)
 		const Entity &entity = scene.entities[i];
 		float3 entityScale = Float3(entity.scale);
 		float3 entityPosition = interpolate ? Lerp(entity.prevPosition, entity.position, interpolationAlpha) : entity.position;
-		const ID layerId = EntityLayerId(scene, entity.id);
+		const ID layerId = entity.layerId;
 		if (Valid(layerId)) {
 			const Layer &layer = GetLayer(layerId);
 			entityPosition.z = layer.depth;

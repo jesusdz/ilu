@@ -934,14 +934,6 @@ ID EntitySpriteId(const Scene &scene, ID entityId)
 	return GetSprite(scene, entityId).spriteId;
 }
 
-ID EntityLayerId(const Scene &scene, ID entityId)
-{
-	if ( !HasComponents(scene, entityId, Component_Sprite) ) {
-		return {};
-	}
-	return GetSprite(scene, entityId).layerId;
-}
-
 static LightComponent *AddLight(Scene &scene, ID entityId)
 {
 	LightComponent *light = (LightComponent*)AddComponentSlot(scene, entityId, ComponentType_Light);
@@ -1318,6 +1310,7 @@ EntityDesc GetEntityDesc(Engine &engine, ID entityId)
 		.id      = entity.id,
 		.name    = entity.name,
 		.roomId  = entity.roomId,
+		.layerId = entity.layerId,
 		.pos     = entity.position,
 		.scale   = entity.scale,
 	};
@@ -1356,6 +1349,7 @@ ID CreateEntity(Engine &engine, const EntityDesc &desc)
 
 	entity->name = desc.name;
 	entity->roomId = desc.roomId;
+	entity->layerId = desc.layerId;
 	entity->activity = GetRoomActivity(engine, desc.roomId);
 	entity->visible = true;
 	EntitySetPosition(*entity, desc.pos);
@@ -1375,6 +1369,7 @@ static EntityDesc EntityDescFromBin(const BinEntityDesc &desc, ComponentDescPool
 		.id = desc.id,
 		.name = desc.name,
 		.roomId = desc.roomId,
+		.layerId = desc.layerId,
 		.pos = desc.pos,
 		.scale = desc.scale,
 		.components = AllocEmptyArray(componentPool, ComponentType_Count),
@@ -1393,7 +1388,7 @@ static EntityDesc EntityDescFromBin(const BinEntityDesc &desc, ComponentDescPool
 	if ( desc.components & Component_Sprite )
 	{
 		if ( ComponentDesc *component = PushComponentDesc(components, ComponentType_Sprite) ) {
-			const SpriteComponent sprite = { .spriteId = desc.spriteId, .layerId = desc.layerId };
+			const SpriteComponent sprite = { .spriteId = desc.spriteId };
 			component->properties = MakePropertyDescArray(*ComponentReflexStruct(ComponentType_Sprite), &sprite, propertyPool);
 		}
 	}
@@ -1665,6 +1660,7 @@ ID InstantiatePrefab(Engine &engine, ID prefabId, ID roomId, float3 atPosition)
 		entityDesc.id = {}; // Each instance is a new entity, not the template's own
 		entityDesc.pos = entityDesc.pos + atPosition;
 		entityDesc.roomId = roomId;
+		entityDesc.layerId = FitLayerToRoom(entityDesc.layerId, roomId);
 
 		const ID entityId = CreateEntity(engine, entityDesc);
 		if (i == 0) {
@@ -1847,6 +1843,23 @@ Room &GetLayerRoom(Layer &layer)
 	const u64 index = (u64)((byte*)&layer - (byte*)scene.rooms) / sizeof(Room);
 	ASSERT( index < scene.roomCount );
 	return scene.rooms[index];
+}
+
+// A layer of another room is replaced by the base layer of this one. Entities without a
+// layer or without a room keep what they have.
+ID FitLayerToRoom(ID layerId, ID roomId)
+{
+	ID fittedId = layerId;
+	if ( roomId && layerId.slot != 0 )
+	{
+		const bool isInRoom = Valid(layerId) && GetLayerRoom(GetLayer(layerId)).id == roomId;
+		if ( !isInRoom )
+		{
+			const Layer *baseLayer = GetBaseLayer(GetRoom(roomId));
+			fittedId = baseLayer ? baseLayer->id : NullID;
+		}
+	}
+	return fittedId;
 }
 
 CT_ASSERT((CELL_CHUNK_SIZE & (CELL_CHUNK_SIZE - 1)) == 0);

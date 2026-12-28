@@ -1643,6 +1643,7 @@ static void BuildBinEntityDesc(BinEntityDesc &d, const EntityDesc &desc, DataStr
 	d.id           = desc.id;
 	d.name         = DataInternString(stringPool, desc.name);
 	d.roomId       = desc.roomId;
+	d.layerId      = desc.layerId;
 	d.pos          = desc.pos;
 	d.scale        = desc.scale;
 
@@ -1668,7 +1669,6 @@ static void BuildBinEntityDesc(BinEntityDesc &d, const EntityDesc &desc, DataStr
 				ApplyPropertyDescArray(*ComponentReflexStruct(ComponentType_Sprite), &sprite, component.properties);
 				d.components |= Component_Sprite;
 				d.spriteId = sprite.spriteId;
-				d.layerId = sprite.layerId;
 				break;
 			}
 

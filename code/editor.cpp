@@ -880,15 +880,23 @@ static void EditorEntityDropTarget(ID layerId)
 	{
 		const ID droppedId = { UI_DragAndDropPayload(ui).uvalue };
 		if ( droppedId ) {
-			if ( layerId && !HasComponents(engine.scene, droppedId, Component_Sprite) ) {
-				AddComponent(engine, droppedId, ComponentType_Sprite);
-			}
-			if ( HasComponents(engine.scene, droppedId, Component_Sprite) ) {
-				GetSprite(engine.scene, droppedId).layerId = layerId;
-			}
-			GetEntity(droppedId).roomId = layerId ? GetLayerRoom(GetLayer(layerId)).id : NullID;
+			Entity &entity = GetEntity(droppedId);
+			entity.layerId = layerId;
+			entity.roomId = layerId ? GetLayerRoom(GetLayer(layerId)).id : NullID;
 		}
 	}
+}
+
+static void EditorOutlinerEntity(const Entity &entity)
+{
+	Editor &editor = GetEditor();
+	UI &ui = GetEngine().ui;
+
+	if ( UI_Button(ui, entity.name) ) {
+		EditorSelectEntity(entity.id);
+	}
+	EditorIDDragSource(entity.id, editor.iconAsset);
+	EditorAssetContextMenu("EntityContext", EditorSelectedType_Entity, entity.id);
 }
 
 static void EditorUpdateUI_Outliner()
@@ -947,8 +955,7 @@ static void EditorUpdateUI_Outliner()
 					EditorSelectRoom(scene.rooms[roomIdx].id);
 				}
 				EditorIDDragSource(room.id, editor.iconAsset);
-				// An entity belongs to a layer and not to a room, so the drop lands on the
-				// one the room is measured by
+				// Dropped on a room, an entity lands on the layer the room is measured by
 				if ( const Layer *baseLayer = GetBaseLayer(room) ) {
 					EditorEntityDropTarget(baseLayer->id);
 				}
@@ -1014,13 +1021,8 @@ static void EditorUpdateUI_Outliner()
 							{
 								const Entity &entity = scene.entities[i];
 
-								if ( EntityLayerId(scene, entity.id) == layer.id )
-								{
-									if ( UI_Button(ui, entity.name) ) {
-										EditorSelectEntity(entity.id);
-									}
-									EditorIDDragSource(entity.id, editor.iconAsset);
-									EditorAssetContextMenu("EntityContext", EditorSelectedType_Entity, scene.entities[i].id);
+								if ( entity.roomId == room.id && entity.layerId == layer.id ) {
+									EditorOutlinerEntity(entity);
 								}
 							}
 						}
@@ -1048,6 +1050,16 @@ static void EditorUpdateUI_Outliner()
 						}
 					}
 
+					for (u32 i = 0; i < scene.entityCount; ++i)
+					{
+						const Entity &entity = scene.entities[i];
+						const bool hasLayer = Valid(entity.layerId) && GetLayerRoom(GetLayer(entity.layerId)).id == room.id;
+
+						if ( entity.roomId == room.id && !hasLayer ) {
+							EditorOutlinerEntity(entity);
+						}
+					}
+
 					UI_Unindent(ui);
 				}
 			}
@@ -1056,13 +1068,8 @@ static void EditorUpdateUI_Outliner()
 			{
 				const Entity &entity = scene.entities[i];
 
-				if ( !Valid(EntityLayerId(scene, entity.id)) )
-				{
-					if ( UI_Button(ui, entity.name) ) {
-						EditorSelectEntity(scene.entities[i].id);
-					}
-					EditorIDDragSource(entity.id, editor.iconAsset);
-					EditorAssetContextMenu("EntityContext", EditorSelectedType_Entity, scene.entities[i].id);
+				if ( !entity.roomId ) {
+					EditorOutlinerEntity(entity);
 				}
 			}
 
@@ -1678,6 +1685,40 @@ static ID EditorUpdateUI_RoomWidget(ID &roomId)
 	return roomIds[roomIndex];
 }
 
+static ID EditorUpdateUI_LayerWidget(ID layerId, ID roomId)
+{
+	UI &ui = GetEngine().ui;
+
+	const char *layerNames[MAX_LAYERS + 2] = { "None" };
+	ID layerIds[MAX_LAYERS + 2] = {};
+	u32 layerItemCount = 1;
+	u32 layerItem = 0;
+
+	if ( roomId )
+	{
+		const Room &room = GetRoom(roomId);
+		for (u32 i = 0; i < ARRAY_COUNT(room.layers); ++i)
+		{
+			const Layer &layer = room.layers[i];
+			if ( !layer.initialized ) { continue; }
+			if ( layer.id == layerId ) { layerItem = layerItemCount; }
+			layerIds[layerItemCount] = layer.id;
+			layerNames[layerItemCount++] = layer.name;
+		}
+	}
+
+	// The layer of a global entity is in no room of its own to be listed from
+	if ( layerItem == 0 && Valid(layerId) )
+	{
+		layerItem = layerItemCount;
+		layerIds[layerItemCount] = layerId;
+		layerNames[layerItemCount++] = GetLayer(layerId).name;
+	}
+
+	UI_Combo(ui, "Layer", layerNames, layerItemCount, &layerItem);
+	return layerIds[layerItem];
+}
+
 static void EditorUpdateUI_InspectorScene(Scene &scene)
 {
 	Engine &engine = GetEngine();
@@ -1885,7 +1926,13 @@ static void EditorUpdateUI_Inspector()
 				UI_InputFloat(ui, "Scale", &entity.scale);
 				UI_Checkbox(ui, "Visible", &entity.visible);
 
-				entity.roomId = EditorUpdateUI_RoomWidget(entity.roomId);
+				const ID roomId = EditorUpdateUI_RoomWidget(entity.roomId);
+				if ( roomId != entity.roomId )
+				{
+					entity.roomId = roomId;
+					entity.layerId = FitLayerToRoom(entity.layerId, roomId);
+				}
+				entity.layerId = EditorUpdateUI_LayerWidget(entity.layerId, entity.roomId);
 
 				for (u32 type = 0; type < ComponentType_Count; ++type)
 				{
