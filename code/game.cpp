@@ -47,31 +47,21 @@ struct RoomInfo
 	ID music;
 };
 
-REFLEX()
+REFLEX(Count)
 enum Milestone
 {
 	Milestone_None,
 	Milestone_ForestKeyTaken,
 	Milestone_ForestDoorOpen,
+	Milestone_Count,
 };
 
-REFLEX()
+REFLEX(Count)
 enum Item
 {
 	Item_None,
 	Item_ForestKey,
-};
-
-struct Progress
-{
-	u64 milestones;
-	u64 items;
-};
-
-struct MenuNavigation
-{
-	i32 selectedItem;
-	f32 prevMoveY;
+	Item_Count,
 };
 
 REFLEX(Script)
@@ -96,6 +86,20 @@ struct LockedDoor
 	ID doorId;
 };
 
+struct MenuNavigation
+{
+	i32 selectedItem;
+	f32 prevMoveY;
+};
+
+struct Progress
+{
+	u64 milestones;
+	u64 items;
+	ID roomId;
+	float2 spawnPosition;
+};
+
 REFLEX(Script)
 struct GameController
 {
@@ -107,6 +111,7 @@ struct GameController
 	ID music;
 	MenuNavigation menuNavigation;
 	Progress progress;
+	bool hasSave;
 };
 
 REFLEX(Script)
@@ -179,6 +184,130 @@ void Register(GameController &script) { sGameController = &script; }
 REFLEX()
 void Register(CameraController &script) { sCameraController = &script; }
 
+
+////////////////////////////////////////////////////////////////////////
+// Progress persistency
+
+struct SaveKey
+{
+	u32 value;
+	u32 key;
+};
+
+// Keys are just random numbers, never change any existing key, and for new elements, make up a new key
+constexpr SaveKey kMilestoneKeys[] = {
+	{ Milestone_ForestKeyTaken, 0x8C41F2A7 },
+	{ Milestone_ForestDoorOpen, 0x3E95B06D },
+};
+
+constexpr SaveKey kItemKeys[] = {
+	{ Item_ForestKey, 0x5BD7190E },
+};
+
+CT_ASSERT(ARRAY_COUNT(kMilestoneKeys) == Milestone_Count - 1); // All but Milestone_None
+CT_ASSERT(ARRAY_COUNT(kItemKeys) == Item_Count - 1); // All but Item_None
+
+constexpr const char *kSaveFilename = "savegame.bin";
+constexpr u32 kSaveMagic = 0x53554C49; // "ILUS"
+constexpr u32 kSaveVersion = 1;
+
+struct SaveFile
+{
+	u32 magic;
+	u32 version;
+	ID roomId;
+	float2 spawnPosition;
+	u32 milestoneCount;
+	u32 itemCount;
+	u32 milestoneKeys[64];
+	u32 itemKeys[64];
+};
+
+static u32 SaveBits(u64 inputBits, const SaveKey keys[], u32 outputKeys[], u32 keyCount)
+{
+	u32 count = 0;
+	for (u32 i = 0; i < keyCount; ++i)
+	{
+		if ( inputBits & (1ull << keys[i].value) ) {
+			outputKeys[count++] = keys[i].key;
+		}
+	}
+	return count;
+}
+
+static u64 LoadBits(const u32 savedKeys[], u32 savedCount, const SaveKey keys[], u32 keyCount)
+{
+	u64 bits = 0;
+	for (u32 s = 0; s < savedCount; ++s)
+	{
+		bool found = false;
+		for (u32 i = 0; i < keyCount; ++i)
+		{
+			if ( keys[i].key == savedKeys[s] )
+			{
+				bits |= 1ull << keys[i].value;
+				found = true;
+			}
+		}
+		if ( !found )
+		{
+			LOG(Warning, "Saved game: unknown key 0x%x, it is ignored.\n", savedKeys[s]);
+		}
+	}
+	return bits;
+}
+
+static void SaveProgress(const Progress &progress)
+{
+	SaveFile file = {
+		.magic = kSaveMagic,
+		.version = kSaveVersion,
+		.roomId = progress.roomId,
+		.spawnPosition = progress.spawnPosition,
+	};
+	file.milestoneCount = SaveBits(progress.milestones, kMilestoneKeys, file.milestoneKeys, ARRAY_COUNT(kMilestoneKeys));
+	file.itemCount = SaveBits(progress.items, kItemKeys, file.itemKeys, ARRAY_COUNT(kItemKeys));
+
+	const FilePath path = MakePath(DataDir, kSaveFilename);
+	if ( WriteEntireFile(path.str, &file, sizeof(file)) ) {
+		gGameController.hasSave = true;
+	} else {
+		LOG(Warning, "Saved game: could not write %s.\n", path.str);
+	}
+}
+
+static bool LoadProgress(Progress &progress)
+{
+	const FilePath path = MakePath(DataDir, kSaveFilename);
+
+	bool ok = false;
+	u64 size = 0;
+	if ( GetFileSize(path.str, size, false) )
+	{
+		SaveFile file = {};
+		if ( size == sizeof(file) && ReadEntireFile(path.str, &file, sizeof(file)) ) {
+			ok = file.magic == kSaveMagic && file.version == kSaveVersion;
+		}
+
+		if ( ok )
+		{
+			progress.milestones = LoadBits(file.milestoneKeys, Min(file.milestoneCount, 64u), kMilestoneKeys, ARRAY_COUNT(kMilestoneKeys));
+			progress.items = LoadBits(file.itemKeys, Min(file.itemCount, 64u), kItemKeys, ARRAY_COUNT(kItemKeys));
+			progress.roomId = file.roomId;
+			progress.spawnPosition = file.spawnPosition;
+		}
+		else
+		{
+			LOG(Warning, "Saved game: %s is not a valid save, it is ignored.\n", path.str);
+		}
+	}
+	return ok;
+}
+
+
+////////////////////////////////////////////////////////////////////////
+// Progress runtime
+
 static bool HasMilestone(Milestone milestone)
 {
 	return ( gGameController.progress.milestones & (1ull << milestone) ) != 0;
@@ -204,12 +333,21 @@ static void RemoveItem(Item item)
 	gGameController.progress.items &= ~(1ull << item);
 }
 
+
+////////////////////////////////////////////////////////////////////////
+// Scripts
+
 REFLEX()
 void Start(GameController &controller)
 {
 	const ID roomId = GetDefaultRoomId();
 	controller.nextSpawnPosition = FindSpawnPosition(roomId);
 	controller.music = NullID;
+
+	const FilePath path = MakePath(DataDir, kSaveFilename);
+
+	Progress progress = {};
+	controller.hasSave = LoadProgress(progress);
 }
 
 REFLEX()
@@ -274,6 +412,10 @@ void Commit(GameController &controller)
 			} else {
 				controller.playerId = InstantiatePrefab(Prefab_player, Float3(controller.nextSpawnPosition, 0.0f));
 			}
+
+			controller.progress.roomId = GetCurrentRoomId();
+			controller.progress.spawnPosition = controller.nextSpawnPosition;
+			SaveProgress(gGameController.progress);
 		}
 		else if ( controller.mode == GameMode_Menu )
 		{
@@ -994,6 +1136,13 @@ static void StartNewGame()
 	GoToRoom(roomId, FindSpawnPosition(roomId), kSlowTransition);
 }
 
+static void ContinueGame()
+{
+	Progress &progress = gGameController.progress;
+	LoadProgress(progress);
+	GoToRoom(progress.roomId, progress.spawnPosition, kSlowTransition);
+}
+
 static void ChangeLanguage()
 {
 	Language lang = GetLanguage();
@@ -1089,12 +1238,27 @@ constexpr StringId MainMenuOptions[] = {
 	Str_Language,
 };
 
+constexpr StringId MainMenuOptionsNoSave[] = {
+	Str_NewGame,
+	Str_Settings,
+	Str_Language,
+};
+
 REFLEX()
 void DrawGui(MainMenu &menu)
 {
-	switch ( DrawGuiMenu("ILU", MainMenuOptions, ARRAY_COUNT(MainMenuOptions)) )
+	const StringId *options = MainMenuOptions;
+	u32 optionCount = ARRAY_COUNT(MainMenuOptions);
+	if ( !gGameController.hasSave )
+	{
+		options = MainMenuOptionsNoSave;
+		optionCount = ARRAY_COUNT(MainMenuOptionsNoSave);
+	}
+
+	switch ( DrawGuiMenu("ILU", options, optionCount) )
 	{
 		case Str_NewGame: StartNewGame(); break;
+		case Str_Continue: ContinueGame(); break;
 		case Str_Language: ChangeLanguage(); break;
 		default:;
 	}
@@ -1132,6 +1296,7 @@ void OnTriggerEnter(Pickup &pickup)
 	{
 		AddItem(pickup.item);
 		SetMilestone(pickup.milestone);
+		SaveProgress(gGameController.progress);
 		PlaySound(Sound_sound_menu_move);
 		GetSelf().visible = false;
 	}
@@ -1162,6 +1327,7 @@ void OnTriggerEnter(LockedDoor &lockedDoor)
 	{
 		RemoveItem(lockedDoor.key);
 		SetMilestone(lockedDoor.milestone);
+		SaveProgress(gGameController.progress);
 		RemoveEntity(lockedDoor.doorId);
 		lockedDoor.doorId = NullID;
 		PlaySound(Sound_sound_menu_move);
