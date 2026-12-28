@@ -626,11 +626,6 @@ Entity GameController = {
  .scale = 1.000000,
  .script = {
   .name = "GameController",
-  .properties = {
-   .playerPrefab = 1089,
-   .newGameRoom = 1021,
-   .pauseRoom = 1092,
-  },
  },
 };
 
@@ -930,22 +925,6 @@ Entity PauseMenuController = {
  },
 };
 
-Entity GameGlobals = {
- .id = 1099,
- .roomId = 0,
- .pos = {-2.000000, 6.000000, 0.000000},
- .scale = 1.000000,
- .script = {
-  .name = "GameGlobals",
-  .properties = {
-   .fontText = 1098,
-   .fontTitle = 1100,
-   .soundMenuMove = 1102,
-   .soundMenuSelect = 1103,
-  },
- },
-};
-
 Entity RoomInfo = {
  .id = 1104,
  .roomId = 1021,
@@ -990,14 +969,6 @@ Prefab player = {
    .script = {
     .name = "PlayerController",
     .properties = {
-     .sprPlayerIdle = 1032,
-     .sprPlayerRun = 1024,
-     .sprPlayerJump = 1037,
-     .sprPlayerFall = 1036,
-     .sprPlayerCrawl = 1075,
-     .sprPlayerCrouch = 1078,
-     .sprPlayerStandUp = 1079,
-     .sprPlayerClimb = 1077,
      .sndJump = 0,
     },
    },

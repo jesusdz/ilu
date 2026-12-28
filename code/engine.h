@@ -1897,7 +1897,7 @@ struct RawFile
 	BinLocation location;
 };
 
-constexpr u32 PackageVersion = 41; // 41: RawFile moved, so later struct ReflexIDs shifted
+constexpr u32 PackageVersion = 42; // 42: struct type IDs shift
 
 #pragma pack(push, 1)
 
