@@ -440,6 +440,8 @@ static void UpdateKeyModifiers(Window &window)
 				character = ' ';
 			} else if ( i == K_PERIOD ) {
 				character = '.';
+			} else if ( i == K_MINUS ) {
+				character = window.chars.shift ? '_' : '-';
 			}
 
 			if (character)

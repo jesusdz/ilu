@@ -365,7 +365,7 @@ static Key KeyFromKeyCode(u16 keyCode)
 	}
 }
 
-// Letters, digits and period from the keyboard layout (like Windows virtual keys), others by position
+// Letters, digits, period and minus from the keyboard layout (like Windows virtual keys), others by position
 static Key KeyFromEvent(NSEvent *event)
 {
 	NSString *chars = [event charactersByApplyingModifiers:0];
@@ -375,6 +375,7 @@ static Key KeyFromEvent(NSEvent *event)
 		if ( c >= 'a' && c <= 'z' ) return (Key)(K_A + (c - 'a'));
 		if ( c >= '0' && c <= '9' ) return (Key)(K_0 + (c - '0'));
 		if ( c == '.' ) return K_PERIOD;
+		if ( c == '-' ) return K_MINUS;
 	}
 	return KeyFromKeyCode(event.keyCode);
 }

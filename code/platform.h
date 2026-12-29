@@ -50,6 +50,7 @@ enum Key
 	K_U, K_V, K_W, K_X,
 	K_Y, K_Z,
 	K_PERIOD,
+	K_MINUS,
 	K_COUNT,
 };
 
