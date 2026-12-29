@@ -266,4 +266,6 @@ inline ID EditorGetSelectedEntity(const Editor &editor)
 	return entityId;
 }
 
+inline Editor &GetEditor() { return *sHost->editor; }
+
 #endif // #ifndef EDITOR_H

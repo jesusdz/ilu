@@ -61,9 +61,6 @@ inline Host &GetHost() { return *sHost; }
 inline Window &GetWindow() { return *sHost->window; }
 inline Engine &GetEngine() { return *sHost->engine; }
 inline Game &GetGame() { return sHost->engine->game; }
-#if USE_EDITOR
-inline Editor &GetEditor() { return *sHost->editor; }
-#endif // USE_EDITOR
 
 
 
