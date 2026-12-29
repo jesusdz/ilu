@@ -878,7 +878,7 @@ Entity RoomInfo = {
   .name = "RoomInfo",
   .properties = {
    .mode = GameMode_Menu,
-   .music = 1101,
+   .area = Area_MainMenu,
   },
  },
 };
@@ -904,7 +904,7 @@ Entity RoomInfo = {
   .name = "RoomInfo",
   .properties = {
    .mode = GameMode_Paused,
-   .music = 0,
+   .area = Area_None,
   },
  },
 };
@@ -930,7 +930,7 @@ Entity RoomInfo = {
   .name = "RoomInfo",
   .properties = {
    .mode = GameMode_Playing,
-   .music = 1106,
+   .area = Area_Forest,
   },
  },
 };
@@ -984,7 +984,7 @@ Entity RoomInfo = {
   .name = "RoomInfo",
   .properties = {
    .mode = GameMode_Playing,
-   .music = 1106,
+   .area = Area_Forest,
   },
  },
 };

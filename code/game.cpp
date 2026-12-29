@@ -39,14 +39,22 @@ enum GameMode
 	GameMode_Paused,
 };
 
+REFLEX()
+enum Area
+{
+	Area_None,
+	Area_MainMenu,
+	Area_Forest,
+};
+
 REFLEX(Script)
 struct RoomInfo
 {
 	REFLEX()
 	GameMode mode;
 
-	REFLEX(Music)
-	ID music;
+	REFLEX()
+	Area area;
 };
 
 REFLEX(Count)
@@ -186,6 +194,32 @@ REFLEX()
 void Register(GameController &script) { sGameController = &script; }
 REFLEX()
 void Register(CameraController &script) { sCameraController = &script; }
+
+
+////////////////////////////////////////////////////////////////////////
+// Areas
+
+struct AreaInfo
+{
+	ID music;
+};
+
+static AreaInfo GetAreaInfo(Area area)
+{
+	AreaInfo info = {};
+	switch ( area )
+	{
+		case Area_None:
+			break;
+		case Area_MainMenu:
+			info.music = ID_Music_main_menu;
+			break;
+		case Area_Forest:
+			info.music = ID_Music_rain_on_old_leaves;
+			break;
+	}
+	return info;
+}
 
 
 ////////////////////////////////////////////////////////////////////////
@@ -376,8 +410,8 @@ static RoomInfo FindRoomInfo(ID roomId)
 
 static Transition WithMusicFade(ID roomId, Transition transition)
 {
-	const RoomInfo roomInfo = FindRoomInfo(roomId);
-	const bool musicChanges = roomInfo.music && roomInfo.music != gGameController.music;
+	const AreaInfo areaInfo = GetAreaInfo(FindRoomInfo(roomId).area);
+	const bool musicChanges = areaInfo.music && areaInfo.music != gGameController.music;
 	transition.coveredMusicVolume = musicChanges ? 0.0f : 1.0f;
 	transition.musicVolume = 1.0f;
 	return transition;
@@ -461,9 +495,10 @@ void Commit(GameController &controller)
 			RemoveEntity(controller.playerId);
 		}
 
-		if ( roomInfo.music && roomInfo.music != controller.music )
+		const AreaInfo areaInfo = GetAreaInfo(roomInfo.area);
+		if ( areaInfo.music && areaInfo.music != controller.music )
 		{
-			controller.music = roomInfo.music;
+			controller.music = areaInfo.music;
 			PlayMusic(controller.music);
 		}
 
