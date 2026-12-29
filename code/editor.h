@@ -177,6 +177,13 @@ struct EditorContext
 	EditorTool tool;
 };
 
+// What ilu.cfg holds, as last read or written
+struct EditorConfig
+{
+	FilePath lastScene;
+	Settings settings;
+};
+
 struct Editor
 {
 	bool showUI;
@@ -234,6 +241,7 @@ struct Editor
 	EditorContext context;
 	EditorInspector inspector;
 	EditorSpriteSheet spriteSheet;
+	EditorConfig config;
 
 #if USE_PROFILE
 	f32 frameMillis[MAX_PROFILE_FRAMES];

@@ -3666,6 +3666,86 @@ static FileNode * InsertFileNode(FileNode *node, FileNode *first)
 	return node;
 }
 
+static FilePath EditorConfigPath()
+{
+	return MakePath(ProjectDir, "ilu.cfg");
+}
+
+static void EditorLoadConfig()
+{
+	Engine &engine = GetEngine();
+	Settings &settings = engine.settings;
+	EditorConfig &config = GetEditor().config;
+
+	Scratch scratch;
+	const FilePath path = EditorConfigPath();
+	const DataChunk *file = ExistsFile(path.str) ? PushFile(scratch.arena, path.str) : nullptr;
+	if ( file )
+	{
+		StrReplace((char*)file->bytes, '\r', ' ');
+
+		String lines[32];
+		u32 lineCount = 0;
+		StrSplit(MakeString(file->chars), '\n', lines, lineCount, ARRAY_COUNT(lines));
+
+		for (u32 i = 0; i < lineCount; ++i)
+		{
+			String tokens[2];
+			u32 tokenCount = 0;
+			StrSplit(lines[i], '=', tokens, tokenCount, ARRAY_COUNT(tokens));
+			if ( tokenCount < 2 ) {
+				continue;
+			}
+
+			const String &key = tokens[0];
+			const String &value = tokens[1];
+
+			if ( StrEq(key, "last_scene") && value.size < MAX_PATH_LENGTH ) {
+				StrCopy(config.lastScene.str, value);
+			} else if ( StrEq(key, "hot_reload") ) {
+				settings.hotReload = StrToBool(value);
+			} else if ( StrEq(key, "emulate_touches") ) {
+				settings.emulateTouches = StrToBool(value);
+			} else {
+				LOG(Warning, "ilu.cfg: ignored setting <%.*s>\n", (i32)key.size, key.str);
+			}
+		}
+	}
+
+	config.settings = settings;
+
+	if ( ExistsFile(config.lastScene.str) ) {
+		SceneRequestLoadTxt(engine, config.lastScene.str);
+	}
+}
+
+static void EditorSaveConfigIfChanged()
+{
+	const Engine &engine = GetEngine();
+	const Settings &settings = engine.settings;
+	EditorConfig &config = GetEditor().config;
+
+	// The path is only set once a scene was loaded or saved, so one that fails is never remembered
+	const FilePath &scenePath = engine.game.sceneTxtPath;
+
+	if ( !StrEq(scenePath.str, config.lastScene.str) ||
+		config.settings.hotReload != settings.hotReload ||
+		config.settings.emulateTouches != settings.emulateTouches )
+	{
+		config.lastScene = scenePath;
+		config.settings = settings;
+
+		char text[MAX_PATH_LENGTH + 128];
+		const i32 size = SPrintf(text,
+			"last_scene = %s\n"
+			"hot_reload = %d\n"
+			"emulate_touches = %d\n",
+			config.lastScene.str, settings.hotReload, settings.emulateTouches);
+
+		WriteEntireFile(EditorConfigPath().str, text, size);
+	}
+}
+
 void EditorInitialize(Engine &engine)
 {
 	Editor &editor = GetEditor();
@@ -3762,6 +3842,8 @@ void EditorInitialize(Engine &engine)
 
 		CloseDir(dir);
 	}
+
+	EditorLoadConfig();
 }
 
 static void EditorFocusSelection()
@@ -3963,6 +4045,8 @@ void EditorUpdate(Engine &engine)
 	editor.frameMillis[editor.frameMillisIndex] = 1000.0f * engine.time.deltaSeconds;
 	editor.frameMillisIndex = (editor.frameMillisIndex + 1) % MAX_PROFILE_FRAMES;
 #endif // USE_PROFILE
+
+	EditorSaveConfigIfChanged();
 
 	const EditorActions actions = EditorProcessInput();
 	EditorApplyActions(actions);

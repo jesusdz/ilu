@@ -52,3 +52,5 @@ android/src/**/R.java
 # Steam app id
 steam_appid.txt
 
+# User settings of the editor
+ilu.cfg
