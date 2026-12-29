@@ -435,11 +435,33 @@ Sprite tilesheet = {
  .origin = {0, 0},
 };
 
-Sprite tilesheet = {
+Sprite key = {
  .id = 1111,
  .textureId = 1000,
  .pos = {96, 16},
  .size = {7, 3},
+ .frameCount = 1,
+ .fps = 0,
+ .loop = 0,
+ .origin = {0, 0},
+};
+
+Sprite item_panel = {
+ .id = 1119,
+ .textureId = 1000,
+ .pos = {160, 0},
+ .size = {16, 16},
+ .frameCount = 1,
+ .fps = 0,
+ .loop = 0,
+ .origin = {0, 0},
+};
+
+Sprite item_key = {
+ .id = 1120,
+ .textureId = 1000,
+ .pos = {176, 0},
+ .size = {16, 16},
  .frameCount = 1,
  .fps = 0,
  .loop = 0,

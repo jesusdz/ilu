@@ -204,8 +204,14 @@ constexpr SaveKey kItemKeys[] = {
 	{ Item_ForestKey, 0x5BD7190E },
 };
 
+constexpr ID kItemSprites[] = {
+	NullID, // Item_None
+	ID_Sprite_item_key,
+};
+
 CT_ASSERT(ARRAY_COUNT(kMilestoneKeys) == Milestone_Count - 1); // All but Milestone_None
 CT_ASSERT(ARRAY_COUNT(kItemKeys) == Item_Count - 1); // All but Item_None
+CT_ASSERT(ARRAY_COUNT(kItemSprites) == Item_Count);
 
 constexpr const char *kSaveFilename = "savegame.bin";
 constexpr u32 kSaveMagic = 0x53554C49; // "ILUS"
@@ -335,24 +341,7 @@ static void RemoveItem(Item item)
 
 
 ////////////////////////////////////////////////////////////////////////
-// Scripts
-
-REFLEX()
-void Start(GameController &controller)
-{
-	const ID roomId = GetDefaultRoomId();
-	controller.nextSpawnPosition = FindSpawnPosition(roomId);
-	controller.music = NullID;
-
-	controller.progress = {};
-	controller.hasSave = LoadProgress(controller.progress);
-}
-
-REFLEX()
-void Stop(GameController &controller)
-{
-	RemoveEntity(controller.playerId);
-}
+// Utils
 
 static RoomInfo FindRoomInfo(ID roomId)
 {
@@ -373,6 +362,27 @@ static void GoToRoom(ID roomId, float2 spawnPosition, const Transition &transiti
 {
 	SetRoom(roomId, WithMusicFade(roomId, transition));
 	gGameController.nextSpawnPosition = spawnPosition;
+}
+
+
+////////////////////////////////////////////////////////////////////////
+// Scripts
+
+REFLEX()
+void Start(GameController &controller)
+{
+	const ID roomId = GetDefaultRoomId();
+	controller.nextSpawnPosition = FindSpawnPosition(roomId);
+	controller.music = NullID;
+
+	controller.progress = {};
+	controller.hasSave = LoadProgress(controller.progress);
+}
+
+REFLEX()
+void Stop(GameController &controller)
+{
+	RemoveEntity(controller.playerId);
 }
 
 REFLEX()
@@ -429,6 +439,33 @@ void Commit(GameController &controller)
 		gCameraController.cutToTarget = true;
 
 		controller.didEnterRoom = false;
+	}
+}
+
+static void DrawGuiInventory()
+{
+	constexpr float2 kInventoryPos = {10.0f, 10.0f};
+	constexpr f32 kInventorySpacing = 20.0f;
+
+	float2 pos = kInventoryPos;
+
+	for ( u32 i = Item_None + 1; i < Item_Count; ++i )
+	{
+		if ( HasItem((Item)i) )
+		{
+			GuiSprite(ID_Sprite_item_panel, pos);
+			GuiSprite(kItemSprites[i], pos);
+			pos.x += kInventorySpacing;
+		}
+	}
+}
+
+REFLEX()
+void DrawGui(GameController &controller)
+{
+	if ( controller.mode == GameMode_Playing )
+	{
+		DrawGuiInventory();
 	}
 }
 
