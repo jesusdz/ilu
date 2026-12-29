@@ -884,6 +884,7 @@ void RemoveSound(ID id)
 {
 	if (id)
 	{
+		StopSoundVoices(id);
 		GetSound(id).id = {};
 		Invalidate(id);
 	}

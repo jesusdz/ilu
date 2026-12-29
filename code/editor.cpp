@@ -785,7 +785,6 @@ static void EditorRemoveSelection()
 			break;
 
 		case EditorSelectedType_Sound:
-			StopSoundVoices(assetId);
 			RemoveSound(assetId);
 			break;
 
