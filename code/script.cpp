@@ -40,6 +40,7 @@ static constexpr ScriptHookInfo sScriptHooks[] = {
 	{ "Stop",           ScriptHookScope_AllEntities },
 	{ "OnTriggerEnter", ScriptHookScope_ActiveOnly },
 	{ "OnTriggerExit",  ScriptHookScope_ActiveOnly },
+	{ "OnTriggerStay",  ScriptHookScope_ActiveOnly },
 };
 CT_ASSERT(ARRAY_COUNT(sScriptHooks) == ScriptHook_Count);
 
@@ -323,7 +324,8 @@ void ResetTriggers(Scene &scene)
 }
 
 // Calls OnTriggerEnter/OnTriggerExit on the script of each trigger entity whose region a
-// collider started or stopped overlapping since the last step. The region is anchored at
+// collider started or stopped overlapping since the last step, and OnTriggerStay for every
+// collider overlapping it, however it got there. The region is anchored at
 // the entity position, like a camera region with no offset.
 void RunTriggerHooks(Engine &engine)
 {
@@ -341,9 +343,9 @@ void RunTriggerHooks(Engine &engine)
 
 	// Hooks can add or remove components, which moves them around their pools, so every
 	// overlap is resolved first and the hooks only run once nothing points into the pools.
-	// A trigger can exit at most every entry it held and enter at most a full set again.
+	// A trigger can exit at most every entry it held, and enter and hold at most a full set.
 	Scratch scratch;
-	TriggerEvent *events = PushArray(scratch.arena, TriggerEvent, triggerCount * 2 * MAX_TRIGGER_OVERLAPS);
+	TriggerEvent *events = PushArray(scratch.arena, TriggerEvent, triggerCount * 3 * MAX_TRIGGER_OVERLAPS);
 	u32 eventCount = 0;
 
 	for (u32 i = 0; i < triggerCount; ++i)
@@ -417,12 +419,20 @@ void RunTriggerHooks(Engine &engine)
 				events[eventCount++] = { trigger.entityId, otherId, ScriptHook_TriggerEnter };
 			}
 		}
+
+		for (u32 j = 0; j < trigger.overlapCount; ++j) {
+			events[eventCount++] = { trigger.entityId, trigger.overlapIds[j], ScriptHook_TriggerStay };
+		}
 	}
 
 	for (u32 i = 0; i < eventCount; ++i)
 	{
 		const TriggerEvent &event = events[i];
-		if ( HasComponents(scene, event.triggerId, Component_Script) ) {
+
+		// An earlier hook may have removed the entity that was inside
+		const bool isGone = event.hook == ScriptHook_TriggerStay && !HasComponents(scene, event.otherId, Component_Collider);
+
+		if ( !isGone && HasComponents(scene, event.triggerId, Component_Script) ) {
 			RunScriptHook(engine, event.triggerId, GetScript(scene, event.triggerId), event.hook, event.otherId);
 		}
 	}

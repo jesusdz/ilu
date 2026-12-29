@@ -9,7 +9,7 @@ Entity &GetSelf()
 	return entity;
 }
 
-// The entity entering or exiting the region, only valid inside OnTriggerEnter/OnTriggerExit
+// The entity entering, exiting or inside the region, only valid inside the OnTrigger hooks
 GAME_API
 Entity &GetOther()
 {

@@ -315,6 +315,7 @@ enum ScriptHookType
 	ScriptHook_Stop,
 	ScriptHook_TriggerEnter,
 	ScriptHook_TriggerExit,
+	ScriptHook_TriggerStay,
 	ScriptHook_Count,
 };
 

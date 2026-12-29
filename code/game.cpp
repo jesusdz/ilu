@@ -112,6 +112,10 @@ struct GameController
 	MenuNavigation menuNavigation;
 	Progress progress;
 	bool hasSave;
+
+	bool highlightedItems[Item_Count];
+	Item usedItemRequest;
+	Item usedItem;
 };
 
 REFLEX(Script)
@@ -339,6 +343,28 @@ static void RemoveItem(Item item)
 	gGameController.progress.items &= ~(1ull << item);
 }
 
+static void HighlightItem(Item item)
+{
+	gGameController.highlightedItems[item] = true;
+}
+
+static bool IsItemHighlighted(Item item)
+{
+	const bool res = gGameController.highlightedItems[item];
+	return res;
+}
+
+static void UseItem(Item item)
+{
+	gGameController.usedItemRequest = item;
+}
+
+static bool ItemWasUsed(Item item)
+{
+	const bool res = gGameController.usedItem == item;
+	return res;
+}
+
 
 ////////////////////////////////////////////////////////////////////////
 // Utils
@@ -408,6 +434,12 @@ void Commit(GameController &controller)
 	const RoomInfo roomInfo = FindRoomInfo(GetCurrentRoomId());
 	controller.mode = roomInfo.mode;
 
+	for ( u32 i = 0; i < Item_Count; ++i ) {
+		controller.highlightedItems[i] = false;
+	}
+	controller.usedItem = controller.usedItemRequest;
+	controller.usedItemRequest = Item_None;
+
 	ShowFog(controller.mode == GameMode_Playing);
 
 	if ( controller.didEnterRoom )
@@ -446,15 +478,33 @@ static void DrawGuiInventory()
 {
 	constexpr float2 kInventoryPos = {10.0f, 10.0f};
 	constexpr f32 kInventorySpacing = 20.0f;
+	constexpr u32 frame = 0;
+	constexpr float4 colorEnabled = {1, 1, 1, 1};
+	constexpr float4 colorDisabled = {0.5, 0.5, 0.5, 1};
 
+	constexpr float2 size = {16, 16};
 	float2 pos = kInventoryPos;
+	bool actionTaken = false; // The action button uses the first enabled item
 
 	for ( u32 i = Item_None + 1; i < Item_Count; ++i )
 	{
-		if ( HasItem((Item)i) )
+		const Item item = (Item)i;
+		if ( HasItem(item) )
 		{
-			GuiSprite(ID_Sprite_item_panel, pos);
-			GuiSprite(kItemSprites[i], pos);
+			const bool enabled = IsItemHighlighted(item);
+			if ( enabled )
+			{
+				const GuiButtonState button = GuiButton(&kItemSprites[item], pos, size);
+				const bool actionPressed = !actionTaken && GetGuiInput().action.press;
+				actionTaken = true;
+				if ( button.clicked || actionPressed ) {
+					UseItem(item);
+				}
+			}
+
+			const float4 color = enabled ? colorEnabled : colorDisabled;
+			GuiSprite(ID_Sprite_item_panel, pos, Gui_TopLeft, frame, color);
+			GuiSprite(kItemSprites[item], pos, Gui_TopLeft, frame, color);
 			pos.x += kInventorySpacing;
 		}
 	}
@@ -1364,17 +1414,23 @@ void OnRoomEnter(LockedDoor &lockedDoor)
 }
 
 REFLEX()
-void OnTriggerEnter(LockedDoor &lockedDoor)
+void OnTriggerStay(LockedDoor &lockedDoor)
 {
 	const bool isPlayer = GetOther().id == gGameController.playerId;
+
 	if ( isPlayer && !HasMilestone(lockedDoor.milestone) && HasItem(lockedDoor.key) )
 	{
-		RemoveItem(lockedDoor.key);
-		SetMilestone(lockedDoor.milestone);
-		SaveProgress(gGameController.progress);
-		RemoveEntity(lockedDoor.doorId);
-		lockedDoor.doorId = NullID;
-		PlaySound(ID_Sound_menu_move);
+		HighlightItem(lockedDoor.key);
+
+		if ( ItemWasUsed(lockedDoor.key) )
+		{
+			RemoveItem(lockedDoor.key);
+			SetMilestone(lockedDoor.milestone);
+			SaveProgress(gGameController.progress);
+			RemoveEntity(lockedDoor.doorId);
+			lockedDoor.doorId = NullID;
+			PlaySound(ID_Sound_menu_move);
+		}
 	}
 }
 

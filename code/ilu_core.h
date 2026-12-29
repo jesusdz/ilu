@@ -134,7 +134,7 @@ enum LogVerbosityLevel
 	LogVerbosityLevelCount,
 };
 
-#define LOG_VERBOSITY Debug
+#define LOG_VERBOSITY Info
 
 #if PLATFORM_ANDROID
 static const int __android_log_channel[] = {
