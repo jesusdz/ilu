@@ -732,6 +732,17 @@ static void ShowPlatformWindow(Window &window)
 	RunOnMainThread(^{ [nsWindow makeKeyAndOrderFront:nil]; [NSApp activate]; });
 }
 
+static void SetWindowTitle(const char *title)
+{
+	@autoreleasepool
+	{
+		// Copied here, the caller's text may be gone by the time the block runs
+		NSString *nsTitle = [NSString stringWithUTF8String:title];
+		NSWindow *nsWindow = windowImpl.window;
+		RunOnMainThread(^{ nsWindow.title = nsTitle; });
+	}
+}
+
 static void PlatformWakeMainThread()
 {
 	// Called from any thread. Posting an empty NSEvent to wake the main app thread up.

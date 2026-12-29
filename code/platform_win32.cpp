@@ -815,6 +815,11 @@ static void ShowPlatformWindow(Window &window)
 	SetForegroundWindow(window.impl->hWnd);
 }
 
+static void SetWindowTitle(const char *title)
+{
+	SetWindowTextA(windowImpl.hWnd, title);
+}
+
 static void PlatformWakeMainThread()
 {
 	if ( windowImpl.hWnd )

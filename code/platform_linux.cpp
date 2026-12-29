@@ -630,6 +630,8 @@ static bool InitializeWindow(Window &window, u32 width, u32 height, const char *
 	window.width = reply->width;
 	window.height = reply->height;
 
+	SetWindowTitle(title);
+
 	return true;
 }
 
@@ -648,6 +650,38 @@ static void CleanupWindow(Window &window)
 static void ShowPlatformWindow(Window &window)
 {
 	// The window is mapped to the screen at creation already
+}
+
+static xcb_atom_t GetXcbAtom(xcb_connection_t *connection, const char *name)
+{
+	xcb_atom_t atom = XCB_ATOM_NONE;
+	const xcb_intern_atom_cookie_t cookie = xcb_intern_atom_unchecked(connection, 0, StrLen(name), name);
+	xcb_intern_atom_reply_t *reply = xcb_intern_atom_reply(connection, cookie, 0);
+	if ( reply )
+	{
+		atom = reply->atom;
+		free(reply);
+	}
+	return atom;
+}
+
+static void SetWindowTitle(const char *title)
+{
+	xcb_connection_t *connection = windowImpl.connection;
+	const xcb_window_t window = windowImpl.window;
+	const u32 length = StrLen(title);
+
+	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, XCB_ATOM_WM_NAME, XCB_ATOM_STRING, 8, length, title);
+
+	// WM_NAME is Latin-1, window managers prefer the UTF-8 one when it is there
+	const xcb_atom_t nameAtom = GetXcbAtom(connection, "_NET_WM_NAME");
+	const xcb_atom_t utf8Atom = GetXcbAtom(connection, "UTF8_STRING");
+	if ( nameAtom != XCB_ATOM_NONE && utf8Atom != XCB_ATOM_NONE )
+	{
+		xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, nameAtom, utf8Atom, 8, length, title);
+	}
+
+	xcb_flush(connection);
 }
 
 static void PlatformWakeMainThread()

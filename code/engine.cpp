@@ -215,6 +215,8 @@ ENGINE_API bool EngineInitializeSystems(Host &host)
 	return true;
 }
 
+extern const char *const GameTitle; // game.cpp
+
 ENGINE_API bool EngineWindowInitialize(Host &host)
 {
 	Engine &engine = GetEngine();
@@ -246,6 +248,7 @@ ENGINE_API bool EngineWindowInitialize(Host &host)
 #if USE_EDITOR
 		EditorInitialize(engine);
 #else
+		SetWindowTitle(GameTitle);
 		PackageLoad(engine);
 		GameStart(engine);
 #endif

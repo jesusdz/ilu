@@ -1,5 +1,7 @@
 #include "ids.generated.h"
 
+const char *const GameTitle = "ilu";
+
 constexpr Transition kSlowTransition = {
 	.type = Transition_Fade,
 	.outSeconds = 2.0f,

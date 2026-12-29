@@ -3746,6 +3746,24 @@ static void EditorSaveConfigIfChanged()
 	}
 }
 
+static void EditorUpdateWindowTitle()
+{
+	Editor &editor = GetEditor();
+	const FilePath &scenePath = GetEngine().game.sceneTxtPath;
+
+	if ( !StrEq(scenePath.str, editor.titleScene.str) )
+	{
+		editor.titleScene = scenePath;
+
+		const char *separator = StrCharR(scenePath.str, '/');
+		const char *filename = separator ? separator + 1 : scenePath.str;
+
+		char title[MAX_PATH_LENGTH];
+		SPrintf(title, *filename ? "ilu - %s" : "ilu", filename);
+		SetWindowTitle(title);
+	}
+}
+
 void EditorInitialize(Engine &engine)
 {
 	Editor &editor = GetEditor();
@@ -4047,6 +4065,7 @@ void EditorUpdate(Engine &engine)
 #endif // USE_PROFILE
 
 	EditorSaveConfigIfChanged();
+	EditorUpdateWindowTitle();
 
 	const EditorActions actions = EditorProcessInput();
 	EditorApplyActions(actions);

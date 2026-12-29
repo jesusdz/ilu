@@ -242,6 +242,7 @@ struct Editor
 	EditorInspector inspector;
 	EditorSpriteSheet spriteSheet;
 	EditorConfig config;
+	FilePath titleScene; // The scene the window title shows
 
 #if USE_PROFILE
 	f32 frameMillis[MAX_PROFILE_FRAMES];

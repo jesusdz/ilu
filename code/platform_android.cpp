@@ -299,6 +299,10 @@ static void ShowPlatformWindow(Window &window)
 {
 }
 
+static void SetWindowTitle(const char *title)
+{
+}
+
 static void PlatformWakeMainThread()
 {
 	// No-op: the event loop polls without blocking (ALooper_pollOnce with a zero

@@ -203,9 +203,10 @@ constexpr f32 HIDDEN_FRAME_SECONDS = 1.0f / 30.0f;
 
 static bool IsAbsolutePath(const char *path);
 static void InitializeDirectories(Platform &platform);
-static bool InitializeWindow(Window &window, u32 width = 1280, u32 height = 720, const char *title = "ILU Engine");
+static bool InitializeWindow(Window &window, u32 width = 1280, u32 height = 720, const char *title = "ilu");
 static void CleanupWindow(Window &window);
 static void ShowPlatformWindow(Window &window);
+static void SetWindowTitle(const char *title);
 static void PlatformUpdateEventLoop(Platform &platform);
 static bool InitializeGamepad(Platform &platform);
 static void UpdateGamepad(Platform &platform);
@@ -1193,6 +1194,7 @@ static bool LoadEngineDLL(Platform &platform)
 
 	// Platform interface exposed to engine
 	platform.host.platformAPI.PlatformQuit        = PlatformQuit;
+	platform.host.platformAPI.SetWindowTitle      = SetWindowTitle;
 	platform.host.platformAPI.AcquireScratchArena = AcquireScratchArena;
 	platform.host.platformAPI.ReleaseScratchArena = ReleaseScratchArena;
 

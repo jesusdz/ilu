@@ -248,12 +248,14 @@ struct AudioBuffer
 
 
 typedef void (*PFN_PlatformQuit)();
+typedef void (*PFN_SetWindowTitle)(const char *title);
 typedef u32  (*PFN_AcquireScratchArena)(Arena &outArena, u32 minSize);
 typedef void (*PFN_ReleaseScratchArena)(u32 index);
 
 struct PlatformAPI
 {
 	PFN_PlatformQuit        PlatformQuit;
+	PFN_SetWindowTitle      SetWindowTitle;
 	PFN_AcquireScratchArena AcquireScratchArena;
 	PFN_ReleaseScratchArena ReleaseScratchArena;
 };
@@ -320,6 +322,7 @@ extern const char *AssetDir;
 extern const char *ProjectDir;
 
 extern PFN_PlatformQuit        PlatformQuit;
+extern PFN_SetWindowTitle      SetWindowTitle;
 extern PFN_AcquireScratchArena AcquireScratchArena;
 extern PFN_ReleaseScratchArena ReleaseScratchArena;
 
@@ -333,6 +336,7 @@ inline void SetHost(Host &host)
 	ProjectDir   = host.ProjectDir;
 
 	PlatformQuit        = host.platformAPI.PlatformQuit;
+	SetWindowTitle      = host.platformAPI.SetWindowTitle;
 	AcquireScratchArena = host.platformAPI.AcquireScratchArena;
 	ReleaseScratchArena = host.platformAPI.ReleaseScratchArena;
 }
@@ -366,6 +370,7 @@ const char *AssetDir = "";
 const char *ProjectDir = "";
 
 PFN_PlatformQuit        PlatformQuit        = nullptr;
+PFN_SetWindowTitle      SetWindowTitle      = nullptr;
 PFN_AcquireScratchArena AcquireScratchArena = nullptr;
 PFN_ReleaseScratchArena ReleaseScratchArena = nullptr;
 
