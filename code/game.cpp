@@ -388,7 +388,7 @@ REFLEX()
 void Simulate(GameController &controller)
 {
 	if ( controller.mode == GameMode_Playing && GetInput().menu.press ) {
-		PushRoom(Room_PauseMenu, kPauseTransition);
+		PushRoom(ID_Room_pause_menu, kPauseTransition);
 	}
 }
 
@@ -408,7 +408,7 @@ void Commit(GameController &controller)
 			if ( player ) {
 				EntityTeleport(*player, float3{controller.nextSpawnPosition.x, controller.nextSpawnPosition.y, player->position.z});
 			} else {
-				controller.playerId = InstantiatePrefab(Prefab_player, Float3(controller.nextSpawnPosition, 0.0f));
+				controller.playerId = InstantiatePrefab(ID_Prefab_player, Float3(controller.nextSpawnPosition, 0.0f));
 			}
 
 			controller.progress.roomId = GetCurrentRoomId();
@@ -929,36 +929,36 @@ void Simulate(PlayerController &script)
 	if ( script.playerState == PlayerClimbing || script.playerState == PlayerSwinging )
 	{
 		const bool moving = input.move.x != 0.0f || input.move.y != 0.0f;
-		sprite.spriteId = Sprite_spr_playerclimb;
+		sprite.spriteId = ID_Sprite_player_climb;
 		sprite.animPaused = !moving;
 	}
 	else if ( script.playerState == PlayerCrawling )
 	{
-		sprite.spriteId = Sprite_spr_playercrawl;
+		sprite.spriteId = ID_Sprite_player_crawl;
 		sprite.animPaused = Abs(speed.x) < kSpeedEpsilon;
 	}
 	else if ( script.playerState == PlayerCrouching )
 	{
-		sprite.spriteId = Sprite_spr_playercrouch;
+		sprite.spriteId = ID_Sprite_player_crouch;
 	}
 	else if ( script.playerState == PlayerStandingUp )
 	{
-		sprite.spriteId = Sprite_spr_playerstandup;
+		sprite.spriteId = ID_Sprite_player_stand_up;
 	}
 	else if ( script.playerState == PlayerGrounded )
 	{
 		if ( Abs(speed.x) < kSpeedEpsilon ) {
-			sprite.spriteId = Sprite_spr_playeridle;
+			sprite.spriteId = ID_Sprite_player_idle;
 		} else {
-			sprite.spriteId = Sprite_spr_playerrun;
+			sprite.spriteId = ID_Sprite_player_run;
 		}
 	}
 	else
 	{
 		if ( speed.y > 0.0f ) {
-			sprite.spriteId = Sprite_spr_playerjump;
+			sprite.spriteId = ID_Sprite_player_jump;
 		} else {
-			sprite.spriteId = Sprite_spr_playerfall;
+			sprite.spriteId = ID_Sprite_player_fall;
 		}
 	}
 
@@ -1129,7 +1129,7 @@ void Follow(CameraController &script)
 
 static void StartNewGame()
 {
-	const ID roomId = Room_room_1;
+	const ID roomId = ID_Room_forest_01;
 	gGameController.progress = {};
 	GoToRoom(roomId, FindSpawnPosition(roomId), kSlowTransition);
 }
@@ -1153,7 +1153,7 @@ static void NavigateMenu(MenuNavigation &navigation, u32 itemCount)
 	navigation.selectedItem = Clamp(navigation.selectedItem + (down ? 1 : 0) - (up ? 1 : 0), 0, (i32)itemCount - 1);
 
 	if (prevSelectedItem != navigation.selectedItem) {
-		PlaySound(Sound_sound_menu_move);
+		PlaySound(ID_Sound_menu_move);
 	}
 }
 
@@ -1186,7 +1186,7 @@ static void ContinueGame()
 
 static void DrawGuiMenuTitle(const char *title)
 {
-	GuiPushFont(Font_font_title);
+	GuiPushFont(ID_Font_title);
 	GuiText(title, float2{0.0f, 30.0f}, Gui_TopCenter, {1, 1, 1, 1}, 3.0);
 	GuiPopFont();
 }
@@ -1199,7 +1199,7 @@ static bool DrawGuiMenuOption(const char *text, f32 posY, bool selected)
 	const bool selectPressed = GetGuiInput().action.press || GetGuiInput().jump.press;
 	const bool activated = button.clicked || ( selected && selectPressed );
 	if ( activated ) {
-		PlaySound(Sound_sound_menu_select);
+		PlaySound(ID_Sound_menu_select);
 	}
 
 	const bool focused = !GuiTouchMode() && selected;
@@ -1304,7 +1304,7 @@ void OnTriggerEnter(Pickup &pickup)
 		AddItem(pickup.item);
 		SetMilestone(pickup.milestone);
 		SaveProgress(gGameController.progress);
-		PlaySound(Sound_sound_menu_move);
+		PlaySound(ID_Sound_menu_move);
 		GetSelf().visible = false;
 	}
 }
@@ -1322,7 +1322,7 @@ void OnRoomEnter(LockedDoor &lockedDoor)
 	{
 		const Entity &self = GetSelf();
 		const float2 doorPos = self.position.xy;
-		lockedDoor.doorId = InstantiatePrefab(Prefab_door, self.roomId, Float3(doorPos + float2{1.0f, 0.0f}, self.position.z));
+		lockedDoor.doorId = InstantiatePrefab(ID_Prefab_door, self.roomId, Float3(doorPos + float2{1.0f, 0.0f}, self.position.z));
 	}
 }
 
@@ -1337,7 +1337,7 @@ void OnTriggerEnter(LockedDoor &lockedDoor)
 		SaveProgress(gGameController.progress);
 		RemoveEntity(lockedDoor.doorId);
 		lockedDoor.doorId = NullID;
-		PlaySound(Sound_sound_menu_move);
+		PlaySound(ID_Sound_menu_move);
 	}
 }
 

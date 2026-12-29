@@ -10,19 +10,19 @@ Scene scene = {
 
 // Textures ////////////////////////////////////////////////////////////
 
-Texture tex_tilesheet_png = {
+Texture tilesheet = {
  .id = 1000,
  .filename = "tilesheet.png",
  .mipmap = 1,
 };
 
-Texture tex_sky03_png = {
+Texture sky03 = {
  .id = 1002,
  .filename = "sky03.png",
  .mipmap = 1,
 };
 
-Texture tex_spritesheet_png = {
+Texture spritesheet = {
  .id = 1023,
  .filename = "spritesheet.png",
  .mipmap = 1,
@@ -31,7 +31,7 @@ Texture tex_spritesheet_png = {
 
 // Fonts ///////////////////////////////////////////////////////////////
 
-Font font_text = {
+Font text = {
  .id = 1098,
  .filename = "m5x7.ttf",
  .emSize = 16.000000,
@@ -39,7 +39,7 @@ Font font_text = {
  .charset = 1,
 };
 
-Font font_title = {
+Font title = {
  .id = 1100,
  .filename = "m6x11.ttf",
  .emSize = 18.000000,
@@ -50,7 +50,7 @@ Font font_title = {
 
 // Sprites /////////////////////////////////////////////////////////////
 
-Sprite spr_tilesheet_png = {
+Sprite tilesheet = {
  .id = 1003,
  .textureId = 1000,
  .pos = {0, 0},
@@ -61,7 +61,7 @@ Sprite spr_tilesheet_png = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png_1 = {
+Sprite tilesheet_1 = {
  .id = 1004,
  .textureId = 1000,
  .pos = {16, 0},
@@ -72,7 +72,7 @@ Sprite spr_tilesheet_png_1 = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png_2 = {
+Sprite tilesheet_2 = {
  .id = 1005,
  .textureId = 1000,
  .pos = {32, 0},
@@ -83,7 +83,7 @@ Sprite spr_tilesheet_png_2 = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png_3 = {
+Sprite tilesheet_3 = {
  .id = 1006,
  .textureId = 1000,
  .pos = {0, 16},
@@ -94,7 +94,7 @@ Sprite spr_tilesheet_png_3 = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png_4 = {
+Sprite tilesheet_4 = {
  .id = 1007,
  .textureId = 1000,
  .pos = {16, 16},
@@ -105,7 +105,7 @@ Sprite spr_tilesheet_png_4 = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png_5 = {
+Sprite tilesheet_5 = {
  .id = 1008,
  .textureId = 1000,
  .pos = {32, 16},
@@ -116,7 +116,7 @@ Sprite spr_tilesheet_png_5 = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png_6 = {
+Sprite tilesheet_6 = {
  .id = 1009,
  .textureId = 1000,
  .pos = {0, 48},
@@ -127,7 +127,7 @@ Sprite spr_tilesheet_png_6 = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png_9 = {
+Sprite tilesheet_9 = {
  .id = 1012,
  .textureId = 1000,
  .pos = {48, 0},
@@ -138,7 +138,7 @@ Sprite spr_tilesheet_png_9 = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png_10 = {
+Sprite tilesheet_10 = {
  .id = 1013,
  .textureId = 1000,
  .pos = {64, 0},
@@ -149,7 +149,7 @@ Sprite spr_tilesheet_png_10 = {
  .origin = {0, 0},
 };
 
-Sprite spr_new = {
+Sprite new_sprite = {
  .id = 1017,
  .textureId = 1002,
  .pos = {0, 0},
@@ -160,7 +160,7 @@ Sprite spr_new = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png_13 = {
+Sprite tilesheet_13 = {
  .id = 1018,
  .textureId = 1000,
  .pos = {0, 64},
@@ -171,7 +171,7 @@ Sprite spr_tilesheet_png_13 = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png_14 = {
+Sprite tilesheet_14 = {
  .id = 1019,
  .textureId = 1000,
  .pos = {48, 64},
@@ -182,7 +182,7 @@ Sprite spr_tilesheet_png_14 = {
  .origin = {0, 0},
 };
 
-Sprite spr_playerrun = {
+Sprite player_run = {
  .id = 1024,
  .textureId = 1023,
  .pos = {0, 32},
@@ -193,7 +193,7 @@ Sprite spr_playerrun = {
  .origin = {0, 0},
 };
 
-Sprite spr_playeridle = {
+Sprite player_idle = {
  .id = 1032,
  .textureId = 1023,
  .pos = {0, 64},
@@ -204,7 +204,7 @@ Sprite spr_playeridle = {
  .origin = {0, 0},
 };
 
-Sprite spr_playerfall = {
+Sprite player_fall = {
  .id = 1036,
  .textureId = 1023,
  .pos = {0, 192},
@@ -215,7 +215,7 @@ Sprite spr_playerfall = {
  .origin = {0, 0},
 };
 
-Sprite spr_playerjump = {
+Sprite player_jump = {
  .id = 1037,
  .textureId = 1023,
  .pos = {0, 160},
@@ -226,7 +226,7 @@ Sprite spr_playerjump = {
  .origin = {0, 0},
 };
 
-Sprite spr_playercrawl = {
+Sprite player_crawl = {
  .id = 1075,
  .textureId = 1023,
  .pos = {0, 96},
@@ -237,7 +237,7 @@ Sprite spr_playercrawl = {
  .origin = {4, 0},
 };
 
-Sprite spr_playercrouch = {
+Sprite player_crouch = {
  .id = 1078,
  .textureId = 1023,
  .pos = {0, 224},
@@ -248,7 +248,7 @@ Sprite spr_playercrouch = {
  .origin = {4, 0},
 };
 
-Sprite spr_playerstandup = {
+Sprite player_stand_up = {
  .id = 1079,
  .textureId = 1023,
  .pos = {0, 256},
@@ -259,7 +259,7 @@ Sprite spr_playerstandup = {
  .origin = {4, 0},
 };
 
-Sprite spr_playerclimb = {
+Sprite player_climb = {
  .id = 1077,
  .textureId = 1023,
  .pos = {0, 128},
@@ -270,7 +270,7 @@ Sprite spr_playerclimb = {
  .origin = {0, 0},
 };
 
-Sprite spr_flower01 = {
+Sprite flower01 = {
  .id = 1038,
  .textureId = 1000,
  .pos = {48, 16},
@@ -281,7 +281,7 @@ Sprite spr_flower01 = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png_15 = {
+Sprite tilesheet_15 = {
  .id = 1039,
  .textureId = 1000,
  .pos = {160, 128},
@@ -292,7 +292,7 @@ Sprite spr_tilesheet_png_15 = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png_16 = {
+Sprite tilesheet_16 = {
  .id = 1040,
  .textureId = 1000,
  .pos = {192, 128},
@@ -303,7 +303,7 @@ Sprite spr_tilesheet_png_16 = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png_17 = {
+Sprite tilesheet_17 = {
  .id = 1041,
  .textureId = 1000,
  .pos = {96, 64},
@@ -314,7 +314,7 @@ Sprite spr_tilesheet_png_17 = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png_18 = {
+Sprite tilesheet_18 = {
  .id = 1042,
  .textureId = 1000,
  .pos = {96, 128},
@@ -325,7 +325,7 @@ Sprite spr_tilesheet_png_18 = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png = {
+Sprite tilesheet = {
  .id = 1054,
  .textureId = 1000,
  .pos = {80, 0},
@@ -336,7 +336,7 @@ Sprite spr_tilesheet_png = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png = {
+Sprite tilesheet = {
  .id = 1055,
  .textureId = 1000,
  .pos = {96, 0},
@@ -347,7 +347,7 @@ Sprite spr_tilesheet_png = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png = {
+Sprite tilesheet = {
  .id = 1056,
  .textureId = 1000,
  .pos = {112, 0},
@@ -358,7 +358,7 @@ Sprite spr_tilesheet_png = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png = {
+Sprite tilesheet = {
  .id = 1057,
  .textureId = 1000,
  .pos = {128, 0},
@@ -369,7 +369,7 @@ Sprite spr_tilesheet_png = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png = {
+Sprite tilesheet = {
  .id = 1059,
  .textureId = 1000,
  .pos = {64, 16},
@@ -380,7 +380,7 @@ Sprite spr_tilesheet_png = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png = {
+Sprite tilesheet = {
  .id = 1060,
  .textureId = 1000,
  .pos = {80, 16},
@@ -391,7 +391,7 @@ Sprite spr_tilesheet_png = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png = {
+Sprite tilesheet = {
  .id = 1080,
  .textureId = 1000,
  .pos = {144, 0},
@@ -402,7 +402,7 @@ Sprite spr_tilesheet_png = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png = {
+Sprite tilesheet = {
  .id = 1081,
  .textureId = 1000,
  .pos = {153, 0},
@@ -413,7 +413,7 @@ Sprite spr_tilesheet_png = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png = {
+Sprite tilesheet = {
  .id = 1109,
  .textureId = 1000,
  .pos = {128, 16},
@@ -424,7 +424,7 @@ Sprite spr_tilesheet_png = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png = {
+Sprite tilesheet = {
  .id = 1110,
  .textureId = 1000,
  .pos = {112, 16},
@@ -435,7 +435,7 @@ Sprite spr_tilesheet_png = {
  .origin = {0, 0},
 };
 
-Sprite spr_tilesheet_png = {
+Sprite tilesheet = {
  .id = 1111,
  .textureId = 1000,
  .pos = {96, 16},
@@ -452,7 +452,7 @@ Sprite spr_tilesheet_png = {
 
 // ParticleEffects /////////////////////////////////////////////////////
 
-ParticleEffect waterfall_fx = {
+ParticleEffect waterfall = {
  .id = 1046,
  .spriteID = 0,
  .color = {{0.122520, 0.231424, 0.478125, 0.015625}, {0.287500, 0.505703, 1.000000, 0.028125}},
@@ -473,7 +473,7 @@ ParticleEffect waterfall_fx = {
  .worldSpace = 1,
 };
 
-ParticleEffect fireflies_fx = {
+ParticleEffect fireflies = {
  .id = 1048,
  .spriteID = 0,
  .color = {{1.000000, 0.693750, 0.000000, 1.000000}, {1.000000, 0.656250, 0.000000, 0.000000}},
@@ -497,12 +497,12 @@ ParticleEffect fireflies_fx = {
 
 // Sounds //////////////////////////////////////////////////////////////
 
-Sound sound_menu_move = {
+Sound menu_move = {
  .id = 1102,
  .filename = "menu_move.wav",
 };
 
-Sound sound_menu_select = {
+Sound menu_select = {
  .id = 1103,
  .filename = "menu_select.wav",
 };
@@ -510,12 +510,12 @@ Sound sound_menu_select = {
 
 // Music ///////////////////////////////////////////////////////////////
 
-Music music_main_menu = {
+Music main_menu = {
  .id = 1101,
  .filename = "main_menu.xm",
 };
 
-Music mod_rain_on_old_leaves_xm = {
+Music rain_on_old_leaves = {
  .id = 1106,
  .filename = "rain_on_old_leaves.xm",
 };
@@ -1019,7 +1019,7 @@ Prefab door = {
 
 // Rooms ///////////////////////////////////////////////////////////////
 
-Room room_1 = {
+Room forest_01 = {
  .id = 1021,
  .layers = {
   {
@@ -1171,7 +1171,7 @@ Room room_1 = {
  },
 };
 
-Room room_2 = {
+Room forest_02 = {
  .id = 1061,
  .layers = {
   {
@@ -1235,7 +1235,7 @@ Room room_2 = {
  },
 };
 
-Room MenuMain = {
+Room main_menu = {
  .id = 1086,
  .layers = {
   {
@@ -1260,7 +1260,7 @@ Room MenuMain = {
  },
 };
 
-Room PauseMenu = {
+Room pause_menu = {
  .id = 1092,
  .layers = {
   {

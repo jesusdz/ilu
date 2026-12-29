@@ -126,9 +126,9 @@ static void GenerateIDs(const char *filename, const SceneID *ids, u32 idCount)
 		}
 
 		if ( nameCount == 1 ) {
-			printf("constexpr ID %.*s_%.*s = { %u };\n", StringPrintfArgs(id.kind), StringPrintfArgs(id.name), id.slot);
+			printf("constexpr ID ID_%.*s_%.*s = { %u };\n", StringPrintfArgs(id.kind), StringPrintfArgs(id.name), id.slot);
 		} else if ( firstIndex == i ) {
-			printf("// %.*s_%.*s skipped: %u share the name\n", StringPrintfArgs(id.kind), StringPrintfArgs(id.name), nameCount);
+			printf("// ID_%.*s_%.*s skipped: %u share the name\n", StringPrintfArgs(id.kind), StringPrintfArgs(id.name), nameCount);
 		}
 	}
 	printf("\n");

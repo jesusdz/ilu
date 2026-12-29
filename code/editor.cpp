@@ -1,26 +1,23 @@
 
 static const char * NameFromFilename(const char *name)
 {
+	// Names are saved as identifiers, which cannot start with a digit
+	const bool startsWithDigit = name[0] >= '0' && name[0] <= '9';
+
 	FilePath path = {};
-	StrCopy(path.str, name);
+	SPrintf(path.str, "%s%s", startsWithDigit ? "_" : "", name);
+	char *extension = nullptr;
 	char *ptr = path.str;
 	while (*ptr) {
 		if (*ptr == '.') {
 			*ptr = '_';
+			extension = ptr;
 		}
 		ptr++;
 	}
-	const char *outName = InternString(path.str);
-	return outName;
-}
-
-static const char *MakeName(const char *format, ...)
-{
-	FilePath path = {};
-	va_list vaList;
-	va_start(vaList, format);
-	VSPrintf(path.str, format, vaList);
-	va_end(vaList);
+	if (extension) {
+		*extension = 0;
+	}
 	const char *outName = InternString(path.str);
 	return outName;
 }
@@ -1443,12 +1440,6 @@ static void EditorUpdateUI_Assets()
 	UI_EndWindow(ui);
 }
 
-static const char *EditorMakeSpriteName(const char *textureName)
-{
-	const char *base = StrEqN(textureName, "tex_", 4) ? textureName + 4 : textureName;
-	return MakeName("spr_%s", base);
-}
-
 static void EditorUpdateUI_SpriteSheet()
 {
 	Engine &engine = GetEngine();
@@ -1548,7 +1539,7 @@ static void EditorUpdateUI_SpriteSheet()
 					else
 					{
 						const Sprite desc = {
-							.name = EditorMakeSpriteName(texture.name),
+							.name = InternString(texture.name),
 							.textureId = texture.id,
 							.pos = spriteRelPos,
 							.size = spriteSize,
@@ -1913,11 +1904,8 @@ static void EditorUpdateUI_Inspector()
 
 			if ( UI_Button(ui, "Import texture") )
 			{
-				const char *basename = NameFromFilename(filename);
-				const char *texname = MakeName("tex_%s", basename);
-
 				const Texture textureDesc = {
-					.name = texname,
+					.name = NameFromFilename(filename),
 					.filename = filename,
 					.mipmap = true,
 				};
@@ -2623,7 +2611,7 @@ static void EditorUpdateUI_DragAndDropLost()
 		{
 			const Texture &texture = GetTexture(textureId);
 			const Sprite spriteDesc = {
-				.name = EditorMakeSpriteName(texture.name),
+				.name = InternString(texture.name),
 				.textureId = textureId,
 				.pos = { 0, 0 },
 				.size = texture.size,
@@ -2645,14 +2633,14 @@ static void EditorUpdateUI_DragAndDropLost()
 			const char *basename = NameFromFilename(node->filename);
 
 			const Texture textureDesc = {
-				.name = MakeName("tex_%s", basename),
+				.name = basename,
 				.filename = node->filename,
 				.mipmap = true,
 			};
 			const ID textureId = GetOrCreateTexture(engine.gfx, textureDesc);
 
 			const Sprite spriteDesc = {
-				.name = MakeName("spr_%s", basename),
+				.name = basename,
 				.textureId = textureId,
 			};
 			const ID spriteId = GetOrCreateSprite(engine, spriteDesc);
@@ -2663,8 +2651,7 @@ static void EditorUpdateUI_DragAndDropLost()
 		{
 			//LOG(Info, "Sound asset dropped: %s\n", node->filename);
 
-			const char *basename = NameFromFilename(node->filename);
-			const char *soundName = MakeName("snd_%s", basename);
+			const char *soundName = NameFromFilename(node->filename);
 
 			const Sound desc = {
 				.name = soundName,
@@ -2677,8 +2664,7 @@ static void EditorUpdateUI_DragAndDropLost()
 		{
 			//LOG(Info, "Music asset dropped: %s\n", node->filename);
 
-			const char *basename = NameFromFilename(node->filename);
-			const char *modname = MakeName("mod_%s", basename);
+			const char *modname = NameFromFilename(node->filename);
 
 			const Music desc = {
 				.name = modname,
