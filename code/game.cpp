@@ -344,10 +344,8 @@ void Start(GameController &controller)
 	controller.nextSpawnPosition = FindSpawnPosition(roomId);
 	controller.music = NullID;
 
-	const FilePath path = MakePath(DataDir, kSaveFilename);
-
-	Progress progress = {};
-	controller.hasSave = LoadProgress(progress);
+	controller.progress = {};
+	controller.hasSave = LoadProgress(controller.progress);
 }
 
 REFLEX()
@@ -1136,13 +1134,6 @@ static void StartNewGame()
 	GoToRoom(roomId, FindSpawnPosition(roomId), kSlowTransition);
 }
 
-static void ContinueGame()
-{
-	Progress &progress = gGameController.progress;
-	LoadProgress(progress);
-	GoToRoom(progress.roomId, progress.spawnPosition, kSlowTransition);
-}
-
 static void ChangeLanguage()
 {
 	Language lang = GetLanguage();
@@ -1175,6 +1166,22 @@ static void QuitToMainMenu()
 {
 	const ID roomId = GetDefaultRoomId();
 	ResetRoomStack(roomId, WithMusicFade(roomId, kSlowTransition));
+}
+
+static void ContinueGame()
+{
+	const Progress &progress = gGameController.progress;
+	const bool roomExists = Valid(progress.roomId) && GetIDType(progress.roomId) == ReflexID_Room;
+	if ( roomExists )
+	{
+		GoToRoom(progress.roomId, progress.spawnPosition, kSlowTransition);
+	}
+	else
+	{
+		LOG(Warning, "Saved game: room ID %u does not exist, the save cannot be continued.\n", progress.roomId.slot);
+		gGameController.hasSave = false;
+		QuitToMainMenu();
+	}
 }
 
 static void DrawGuiMenuTitle(const char *title)
