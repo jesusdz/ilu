@@ -500,8 +500,20 @@ void SceneApplyChanges(Engine &engine)
 	}
 }
 
-void GameBeginFrame(Game &game)
+void GameBeginFrame(Engine &engine, const Host &host)
 {
+	Game &game = engine.game;
+
+#if !USE_EDITOR
+	game.paused = !host.hasFocus;
+#endif
+
+	if ( !game.paused ) // Otherwise the gui of the last frame is drawn again
+	{
+		engine.gfx.guiVertexCount = 0;
+		engine.gfx.guiBatchCount = 0;
+	}
+
 	if ( game.guiFontStackDepth > 0 )
 	{
 		const ID top = game.guiFontStack[game.guiFontStackDepth - 1];
@@ -588,6 +600,12 @@ void GameLoop(Engine &engine, const Host &host)
 {
 	PROFILE_BLOCK(GameLoop);
 	Game &game = engine.game;
+
+	if ( game.paused )
+	{
+		game.accumulatedInput = {}; // The releases while paused are missed, and would leave keys and touches held
+		return;
+	}
 
 	if (game.runState == GameStateRunning)
 	{

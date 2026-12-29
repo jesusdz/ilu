@@ -40,6 +40,7 @@ enum PlatformEventType
 	PlatformEventTypeWindowResize,
 	PlatformEventTypeWindowVisibility,
 	PlatformEventTypeWindowFocusLost,
+	PlatformEventTypeWindowFocusGained,
 	PlatformEventTypeKeyPress,
 	PlatformEventTypeMouseClick,
 	PlatformEventTypeMouseMove,
@@ -759,8 +760,15 @@ static void ProcessPlatformEvents(Platform &platform)
 				window.hidden = event.windowVisibility.hidden;
 				break;
 			}
+			case PlatformEventTypeWindowFocusGained:
+			{
+				platform.host.hasFocus = true;
+				break;
+			}
 			case PlatformEventTypeWindowFocusLost:
 			{
+				platform.host.hasFocus = false;
+
 				// Keys and buttons released in another window (Alt+Tab) would stay held here
 				for (u32 i = 0; i < K_COUNT; ++i) {
 					if (window.keyboard.keys[i] == KEY_STATE_PRESS) {
@@ -1337,6 +1345,7 @@ static bool Run(Platform &platform)
 
 	platform.host.window = &platform.window;
 	platform.host.gamepad = &platform.gamepad;
+	platform.host.hasFocus = true;
 
 #if PLATFORM_LINUX
 	const PlatformEvent event = { .type = PlatformEventTypeWindowWasCreated };

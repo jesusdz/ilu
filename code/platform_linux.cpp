@@ -440,7 +440,11 @@ static void XcbWindowProc(Window &window, xcb_generic_event_t *event, bool keyRe
 			}
 
 		case XCB_FOCUS_IN:
-			break;
+			{
+				const PlatformEvent event = { .type = PlatformEventTypeWindowFocusGained };
+				SendPlatformEvent(platform, event);
+				break;
+			}
 
 		case XCB_FOCUS_OUT:
 			{

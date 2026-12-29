@@ -82,7 +82,7 @@ static const char * InternString(const char *str)
 
 // Bumped by hand whenever the layout of the retained engine state changes in a way its size
 // does not capture, for instance reordering fields that happen to have the same size.
-#define ENGINE_STATE_VERSION 10
+#define ENGINE_STATE_VERSION 11
 
 // Signature to let the platform know if the memory layout of engine data changed
 ENGINE_API u32 EngineGetStateSignature()
@@ -311,14 +311,10 @@ ENGINE_API void EngineFrame(Host &host)
 	Engine &engine = GetEngine();
 	Graphics &gfx = engine.gfx;
 
-	// Put in graphics.cpp?
-	gfx.guiVertexCount = 0;
-	gfx.guiBatchCount = 0;
-
 	{
 		PROFILE_BLOCK(Update);
 
-		GameBeginFrame(engine.game);
+		GameBeginFrame(engine, host);
 		GameApplyStop(engine);
 		SceneApplyChanges(engine);
 		GraphicsApplyChanges(engine, host);

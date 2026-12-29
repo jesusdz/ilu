@@ -577,6 +577,9 @@ static void ReleaseAllKeysAndButtons()
 
 - (void)applicationDidBecomeActive:(NSNotification *)notification
 {
+	const PlatformEvent event = { .type = PlatformEventTypeWindowFocusGained };
+	SendPlatformEvent(platform, event);
+
 	if ( windowImpl.fullscreen && !HasFullscreenLayout() ) {
 		ApplyFullscreenLayout();
 	}

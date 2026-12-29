@@ -293,6 +293,7 @@ struct Host
 
 	bool fileChangesDetected; // true for the one frame in which a watched directory changed
 	bool hasAudioOutput;      // false without an audio device: nothing renders the engine's audio
+	bool hasFocus;            // Not in Window: Android clears it with the window
 
 	Engine *engine;
 #if USE_EDITOR

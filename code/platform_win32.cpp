@@ -433,6 +433,13 @@ static LRESULT CALLBACK Win32WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
 			}
 			break;
 
+		case WM_SETFOCUS:
+			{
+				const PlatformEvent event = { .type = PlatformEventTypeWindowFocusGained };
+				SendPlatformEvent(platform, event);
+			}
+			break;
+
 		case WM_KILLFOCUS:
 			{
 				const PlatformEvent event = { .type = PlatformEventTypeWindowFocusLost };

@@ -1796,6 +1796,7 @@ struct GuiBox
 struct Game
 {
 	GameRunState runState;
+	bool paused;
 
 	SceneRequestType sceneRequest;
 	FilePath sceneRequestPath;
@@ -2413,7 +2414,7 @@ void UpdateEntityActivity(Engine &engine);
 ////////////////////////////////////////////////////////////////////////
 // Game loop
 
-void GameBeginFrame(Game &game);
+void GameBeginFrame(Engine &engine, const Host &host);
 void GameApplyStop(Engine &engine);
 void GameApplyStart(Engine &engine);
 void GameLoop(Engine &engine, const Host &host);

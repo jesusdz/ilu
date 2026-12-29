@@ -115,6 +115,9 @@ static void InitializeDirectories(Platform &platform)
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // Window and events
 
+static void PauseAudioDevice(PlatformAudio &audio);
+static void ResumeAudioDevice(PlatformAudio &audio);
+
 /**
  * Process the next main command.
  * enum NativeAppGlueAppCmd {
@@ -176,8 +179,20 @@ static void AndroidHandleAppCommand(struct android_app *app, int32_t cmd)
 			// and other changes (e.g. foldables) restart the activity, creating a new window.
 		//case APP_CMD_WINDOW_REDRAW_NEEDED: break;
 		//case APP_CMD_CONTENT_RECT_CHANGED: break;
-		//case APP_CMD_GAINED_FOCUS: break;
-		//case APP_CMD_LOST_FOCUS: break;
+		case APP_CMD_GAINED_FOCUS:
+			{
+				const PlatformEvent event = { .type = PlatformEventTypeWindowFocusGained };
+				SendPlatformEvent(*platform, event);
+			}
+			ResumeAudioDevice(platform->audio);
+			break;
+		case APP_CMD_LOST_FOCUS:
+			{
+				const PlatformEvent event = { .type = PlatformEventTypeWindowFocusLost };
+				SendPlatformEvent(*platform, event);
+			}
+			PauseAudioDevice(platform->audio);
+			break;
 		//case APP_CMD_CONFIG_CHANGED: break;
 		//case APP_CMD_LOW_MEMORY: break;
 		//case APP_CMD_START: break;
@@ -478,6 +493,30 @@ static bool InitializeAudioDevice(Platform &platform)
 	}
 
 	return audio.state != AudioStateUninitialized;
+}
+
+static void PauseAudioDevice(PlatformAudio &audio)
+{
+	if ( audio.state == AudioStatePlaying )
+	{
+		if ( AAudioStream_requestPause(audioStream) == AAUDIO_OK ) {
+			audio.state = AudioStateStopped;
+		} else {
+			LOG(Warning, "Error pausing AAudioStream\n");
+		}
+	}
+}
+
+static void ResumeAudioDevice(PlatformAudio &audio)
+{
+	if ( audio.state == AudioStateStopped )
+	{
+		if ( AAudioStream_requestStart(audioStream) == AAUDIO_OK ) {
+			audio.state = AudioStatePlaying;
+		} else {
+			LOG(Warning, "Error resuming AAudioStream\n");
+		}
+	}
 }
 
 static void WaitForAudioDevice(Platform &platform)
