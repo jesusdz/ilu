@@ -1393,6 +1393,7 @@ void DrawGui(MainMenu &menu)
 		case Str_NewGame: StartNewGame(); break;
 		case Str_Continue: ContinueGame(); break;
 		case Str_Language: ChangeLanguage(); break;
+		case Str_Back: PlatformMinimize(); break;
 		default:;
 	}
 }

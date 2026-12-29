@@ -1077,6 +1077,14 @@ static void PlatformQuit()
 	PlatformWakeMainThread();
 }
 
+// Does nothing on desktop
+static void PlatformMinimize()
+{
+#if PLATFORM_ANDROID
+	AndroidMoveTaskToBack();
+#endif
+}
+
 static void ReleaseScratchArena(u32 index)
 {
 	u32 oldValue, newValue;
@@ -1194,6 +1202,7 @@ static bool LoadEngineDLL(Platform &platform)
 
 	// Platform interface exposed to engine
 	platform.host.platformAPI.PlatformQuit        = PlatformQuit;
+	platform.host.platformAPI.PlatformMinimize    = PlatformMinimize;
 	platform.host.platformAPI.SetWindowTitle      = SetWindowTitle;
 	platform.host.platformAPI.AcquireScratchArena = AcquireScratchArena;
 	platform.host.platformAPI.ReleaseScratchArena = ReleaseScratchArena;

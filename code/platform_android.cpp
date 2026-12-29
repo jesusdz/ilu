@@ -254,7 +254,35 @@ static int32_t AndroidHandleInputEvent(struct android_app *app, AInputEvent *eve
 		}
 		return 1;
 	}
+	else if (AInputEvent_getType(event) == AINPUT_EVENT_TYPE_KEY && AKeyEvent_getKeyCode(event) == AKEYCODE_BACK)
+	{
+		const int32_t action = AKeyEvent_getAction(event);
+		const bool press = action == AKEY_EVENT_ACTION_DOWN && AKeyEvent_getRepeatCount(event) == 0;
+		if (press || action == AKEY_EVENT_ACTION_UP)
+		{
+			const PlatformEvent keyEvent = {
+				.type = PlatformEventTypeKeyPress,
+				.keyPress = {
+					.code = K_ESCAPE,
+					.state = press ? KEY_STATE_PRESS : KEY_STATE_RELEASE,
+				},
+			};
+			SendPlatformEvent(*platform, keyEvent);
+		}
+		return 1; // Unhandled, NativeActivity would finish the activity
+	}
 	return 0;
+}
+
+static void AndroidMoveTaskToBack()
+{
+	JavaVM *vm = androidApp->activity->vm;
+	JNIEnv *env;
+	vm->AttachCurrentThread(&env, NULL);
+	jobject activity = androidApp->activity->clazz;
+	jmethodID method = env->GetMethodID(env->GetObjectClass(activity), "moveTaskToBack", "(Z)Z");
+	env->CallBooleanMethod(activity, method, JNI_TRUE);
+	vm->DetachCurrentThread(); // Also frees the local references
 }
 
 // Tells MainActivity (Java) that the first frame was rendered, so it can let its window be

@@ -18,6 +18,7 @@
             android:screenOrientation="sensorLandscape"
             android:launchMode="singleTop"
             android:resizeableActivity="false"
+            android:enableOnBackInvokedCallback="false"
             android:exported="true">
             <meta-data android:name="android.app.lib_name" android:value="game"/>
             <intent-filter>
