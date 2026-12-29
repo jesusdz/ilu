@@ -4319,6 +4319,7 @@ bool UI_MenuItem(UI &ui, const char *name, bool checked = false)
 
 // Returns true on the frame a button is pressed, writing its index into *result.
 // *result is left at -1 while no button has been pressed.
+// Escape counts as the last button, which has to be the one that cancels.
 bool UI_MessageBox(UI &ui, const char *caption, const char *text, const char **buttons, i32 *result)
 {
 	UI_SetNextWindowModal(ui);
@@ -4341,6 +4342,9 @@ bool UI_MessageBox(UI &ui, const char *caption, const char *text, const char **b
 		}
 		buttons++;
 		res++;
+	}
+	if ( KeyPress(ui.input.keyboard, K_ESCAPE) ) {
+		*result = res - 1;
 	}
 
 	UI_EndLayout(ui);
@@ -4670,7 +4674,9 @@ void UI_BeginFrame(UI &ui)
 		// An open menu or combo takes the click outside of it too, since that click closes it
 		ui.wantsMouse = ui.hoveredWindow != nullptr || ui.activeMenu != nullptr || ui.comboBox.id != 0;
 	}
-	ui.wantsKeyboard = ui.activeWidgetId != 0;
+	// The stack still holds the modal windows of the last frame
+	ui.wantsKeyboard = ui.activeWidgetId != 0 || ui.modalWindowStackSize != 0;
+	ui.modalWindowStackSize = 0;
 
 	// Deactivate menus on click outside
 	if ( ui.activeMenu )
@@ -4764,8 +4770,6 @@ void UI_EndFrame(UI &ui)
 			UI_RaiseWindow(ui, *ui.modalWindowStack[i]);
 			UI_FocusWindow(ui, *ui.modalWindowStack[i]);
 		}
-
-		ui.modalWindowStackSize = 0;
 	}
 
 	// Create an array of draw list indices

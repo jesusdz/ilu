@@ -2525,7 +2525,7 @@ static void EditorUpdateUI_About()
 	UI_EndWindow(ui);
 
 	static bool wasShown = false;
-	if ( UI_IsMousePressWithAnyButton(ui) && wasShown ) {
+	if ( ( UI_IsMousePressWithAnyButton(ui) || KeyPress(ui.input.keyboard, K_ESCAPE) ) && wasShown ) {
 		editor.showAbout = false;
 	}
 	wasShown = editor.showAbout;
@@ -2837,6 +2837,10 @@ static bool EditorFileDialog(EditorFileDialogMode mode, const char *directory, c
 		ret = true;
 	}
 
+	if ( KeyPress(ui.input.keyboard, K_ESCAPE) ) {
+		*isOpen = false;
+	}
+
 	UI_EndWindow(ui);
 
 	wasOpen = *isOpen;
@@ -3027,6 +3031,7 @@ enum EditorAction
 	EditorAction_StartScaleDrag,
 	EditorAction_OpenContextMenu,
 	EditorAction_SaveScene,
+	EditorAction_LoadScene,
 	EditorAction_MoveForward,
 	EditorAction_MoveBack,
 	EditorAction_MoveLeft,
@@ -3073,6 +3078,7 @@ static const EditorBinding kEditorBindings[] = {
 	{ K_T,      EditorModifier_None,  EditorStates_Edit2D,  EditorAction_StartMoveDrag },
 	{ K_E,      EditorModifier_None,  EditorStates_Edit2D,  EditorAction_StartScaleDrag },
 	{ K_S,      EditorModifier_Ctrl,  EditorStates_Edit,    EditorAction_SaveScene },
+	{ K_O,      EditorModifier_Ctrl,  EditorStates_Edit,    EditorAction_LoadScene },
 	{ K_W,      EditorModifier_None,  EditorStates_Edit,    EditorAction_MoveForward },
 	{ K_S,      EditorModifier_None,  EditorStates_Edit,    EditorAction_MoveBack },
 	{ K_A,      EditorModifier_None,  EditorStates_Edit,    EditorAction_MoveLeft },
@@ -3906,6 +3912,12 @@ static void EditorApplyActions(const EditorActions &actions)
 	if (triggered[EditorAction_SaveScene])
 	{
 		EditorSaveScene();
+	}
+
+	if (triggered[EditorAction_LoadScene])
+	{
+		editor.showUI = true;
+		editor.showLoadScene = true;
 	}
 
 	// Delete takes any selection, the rest of the shortcuts only act on an entity
