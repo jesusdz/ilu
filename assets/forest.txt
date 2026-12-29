@@ -529,6 +529,16 @@ Sound menu_select = {
  .filename = "menu_select.wav",
 };
 
+Sound player_jump = {
+ .id = 1124,
+ .filename = "player_jump.wav",
+};
+
+Sound player_land = {
+ .id = 1127,
+ .filename = "player_land.wav",
+};
+
 
 // Music ///////////////////////////////////////////////////////////////
 
@@ -1005,9 +1015,6 @@ Prefab player = {
    },
    .script = {
     .name = "PlayerController",
-    .properties = {
-     .sndJump = 0,
-    },
    },
    .sprite = {
     .spriteId = 1032,

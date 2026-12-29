@@ -157,9 +157,6 @@ struct PlayerController
 {
 	PlayerState playerState;
 
-	REFLEX(Sound)
-	ID sndJump;
-
 	float2 speed;
 	f32 accel;
 	f32 secondsSinceJump;
@@ -482,7 +479,7 @@ static void DrawGuiInventory()
 	constexpr f32 kInventorySpacing = 20.0f;
 	constexpr u32 frame = 0;
 	constexpr float4 colorEnabled = {1, 1, 1, 1};
-	constexpr float4 colorDisabled = {0.5, 0.5, 0.5, 1};
+	constexpr float4 colorDisabled = {0.2, 0.2, 0.2, 1};
 
 	constexpr float2 size = {16, 16};
 	float2 pos = kInventoryPos;
@@ -627,7 +624,7 @@ static void StartJump(PlayerController &script)
 	script.secondsSinceJump = 0.0f;
 	script.secondsSinceGrounded = kJumpCoyoteSeconds;
 	script.speed.y = kJumpSpeed;
-	PlaySound(script.sndJump);
+	PlaySound(ID_Sound_player_jump);
 }
 
 static bool TryDropThrough(PlayerController &script, float2 &pos, float2 crawlSize, bool canStand, PlayerState &nextState)
@@ -813,6 +810,11 @@ static PlayerState SimulateAirborne(PlayerController &script, const GameInput &i
 
 	MoveVertical(script, pos, size);
 	const Contacts contacts = ApplyColliders(script, prevPos, pos, size, screenBottom);
+
+	if (contacts.ground) {
+		PlaySound(ID_Sound_player_land);
+	}
+
 	return contacts.ground ? PlayerGrounded : PlayerAirborne;
 }
 
