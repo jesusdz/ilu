@@ -1029,10 +1029,17 @@ static void EditorUpdateUI_Outliner()
 				{
 					if (UI_MenuItem(ui, "Create layer"))
 					{
+						f32 minDepth = 0.0f;
+						for (u32 i = 0; i < ARRAY_COUNT(room.layers); ++i) {
+							if ( room.layers[i].initialized ) {
+								minDepth = Min(minDepth, room.layers[i].depth);
+							}
+						}
 						const LayerDesc desc = {
 							.name = "Layer",
 							.visible = true,
 							.isCollider = false,
+							.depth = Max(minDepth - 1.0f, LAYER_DEPTH_FAR),
 						};
 						CreateLayer(room, desc);
 					}
@@ -1860,7 +1867,13 @@ static void EditorUpdateUI_InspectorLayer(Layer &layer)
 	if ( UI_Checkbox(ui, "Collider", &layer.isCollider) ) {
 		UpdateRoomBounds(GetLayerRoom(layer));
 	}
-	UI_Checkbox(ui, "Background", &layer.isBackground);
+	if ( UI_Checkbox(ui, "Background", &layer.isBackground) ) {
+		UpdateLayerTransforms(GetLayerRoom(layer));
+	}
+	if ( !layer.isBackground && UI_InputFloat(ui, "Depth", &layer.depth) ) {
+		layer.depth = Clamp(layer.depth, LAYER_DEPTH_FAR, LAYER_DEPTH_NEAR);
+		UpdateLayerTransforms(GetLayerRoom(layer));
+	}
 }
 
 static void EditorUpdateUI_Inspector()
@@ -3804,8 +3817,8 @@ void EditorInitialize(Engine &engine)
 	editor.camera[ProjectionOrthographic].position = {0, 0, -5};
 	editor.camera[ProjectionOrthographic].orientation = {};
 	editor.camera[ProjectionOrthographic].height = 8.0;
-	editor.camera[ProjectionOrthographic].znear = -10.0f;
-	editor.camera[ProjectionOrthographic].zfar = 10.0f;
+	editor.camera[ProjectionOrthographic].znear = -20.0f;
+	editor.camera[ProjectionOrthographic].zfar = 100.0f;
 
 	editor.cameraType = ProjectionOrthographic;
 	SetCamera(editor.camera[ProjectionOrthographic]);

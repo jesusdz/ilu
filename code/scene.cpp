@@ -1688,16 +1688,21 @@ f32 DepthScale(f32 depth, f32 referenceDepth)
 	return (GameCameraDistance() - depth) / (GameCameraDistance() - referenceDepth);
 }
 
+// Backgrounds go behind every other layer. Their own depth only sorts them among themselves
+f32 LayerDepth(const Layer &layer)
+{
+	return layer.isBackground ? LAYER_DEPTH_BACKGROUND + 0.01f * layer.depth : layer.depth;
+}
+
 void UpdateLayerTransforms(Room &room)
 {
 	const Layer *baseLayer = GetBaseLayer(room);
-	const f32 baseDepth = baseLayer ? -(f32)(baseLayer - room.layers) : 0.0f;
+	const f32 baseDepth = baseLayer ? baseLayer->depth : 0.0f;
 	const float2 roomCenter = Float2(room.pos) + 0.5f * Float2(room.size);
 
 	for (u32 i = 0; i < ARRAY_COUNT(room.layers); ++i)
 	{
 		Layer &layer = room.layers[i];
-		layer.depth = -(f32)i;
 		layer.depthOffset = {0.0f, 0.0f};
 		layer.depthScale = 1.0f;
 
@@ -1705,7 +1710,7 @@ void UpdateLayerTransforms(Room &room)
 		{
 			// Scaling about the room center keeps the layer's parallax as it was:
 			// on screen it lands at (center - eye)/distance + (xy - center)/baseDistance.
-			const f32 layerScale = DepthScale(layer.depth, baseDepth);
+			const f32 layerScale = DepthScale(LayerDepth(layer), baseDepth);
 			layer.depthScale = layerScale;
 			layer.depthOffset = (1.0f - layerScale) * roomCenter;
 		}
@@ -2174,6 +2179,7 @@ u32 CreateLayer(Room &room, const LayerDesc &desc)
 				layer.visible = desc.visible;
 				layer.isCollider = desc.isCollider;
 				layer.isBackground = desc.isBackground;
+				layer.depth = desc.depth;
 				index = i;
 
 				BindID(&layer.id, &layer, ReflexID_Layer);
@@ -2215,8 +2221,11 @@ u32 MoveLayer(Room &room, u32 index, i32 delta)
 		if (!neighbour.initialized) continue;
 
 		const Layer moved = room.layers[index];
+		const f32 neighbourDepth = neighbour.depth;
 		room.layers[index] = neighbour;
+		room.layers[index].depth = moved.depth;
 		neighbour = moved;
+		neighbour.depth = neighbourDepth;
 
 		index = (u32)i;
 		break;
@@ -2289,7 +2298,7 @@ ID CreateRoom(Engine &engine)
 		.name = "Room",
 		.layers = {
 			{ .name = "Layer", .isBase = true, .visible = true },
-			{ .name = "Colliders", .visible = true, .isCollider = true },
+			{ .name = "Colliders", .visible = true, .isCollider = true, .depth = -1.0f },
 		},
 		.layerCount = 2,
 	};
@@ -2361,6 +2370,7 @@ ID CreateRoom(Engine &engine, const BinRoom &binRoom)
 			.visible = ld.visible != 0,
 			.isCollider = ld.isCollider != 0,
 			.isBackground = ld.isBackground != 0,
+			.depth = ld.depth,
 			.tiles = binRoom.tiles[l],
 			.tileCount = ld.tiles.size / (u32)sizeof(TileDesc),
 		};

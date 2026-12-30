@@ -809,7 +809,7 @@ void PrepareScene(Engine &engine)
 
 						if ( GetLayerSpriteBounds(room, layer, contentMin, contentSize) )
 						{
-							const float4 viewRect = GetCameraViewRect(camera, ar, layer.depth);
+							const float4 viewRect = GetCameraViewRect(camera, ar, LayerDepth(layer));
 							const float2 viewMin = viewRect.xy;
 							const float2 viewSize = viewRect.zw - viewRect.xy;
 							const float2 layerSize = contentSize;
@@ -976,7 +976,7 @@ bool RenderGraphics(Engine &engine)
 		const ID layerId = entity.layerId;
 		if (Valid(layerId)) {
 			const Layer &layer = GetLayer(layerId);
-			lightPosition.z = layer.depth;
+			lightPosition.z = LayerDepth(layer);
 			lightPosition.xy = layer.renderScale * lightPosition.xy + layer.renderOffset;
 			lightRadius *= layer.renderScale;
 		}
@@ -1133,7 +1133,7 @@ bool RenderGraphics(Engine &engine)
 				const float2 layerOrigin = layer.renderOffset + parallax;
 
 				const u32 layerIndex = layerCount++;
-				layerData[layerIndex] = { .origin = layerOrigin, .scale = layerScale, .z = -(float)i };
+				layerData[layerIndex] = { .origin = layerOrigin, .scale = layerScale, .z = LayerDepth(layer) };
 
 				// Tiles are emitted row by row across the whole layer, not chunk by chunk:
 				// sprites larger than a cell overlap their neighbours, and which one ends
@@ -1209,7 +1209,7 @@ bool RenderGraphics(Engine &engine)
 		const ID layerId = entity.layerId;
 		if (Valid(layerId)) {
 			const Layer &layer = GetLayer(layerId);
-			entityPosition.z = layer.depth;
+			entityPosition.z = LayerDepth(layer);
 			entityPosition.xy = layer.renderScale * entityPosition.xy + layer.renderOffset;
 			entityScale.x *= layer.renderScale;
 			entityScale.y *= layer.renderScale;

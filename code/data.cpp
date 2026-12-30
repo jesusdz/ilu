@@ -1252,6 +1252,7 @@ static void DParser_ConsumeRoomLayers( DParser &parser, RoomDesc &room )
 	while ( DParser_TryConsume(parser, TOKEN_LEFT_BRACE) && !DParser_HasFinished(parser) )
 	{
 		LayerDesc layerDesc = {};
+		layerDesc.depth = 0.0f - (f32)room.layerCount; // For scenes saved before layers had a depth
 		const ReflexStruct &layerType = *ReflexGetStruct(ReflexID_LayerDesc);
 
 		String field;
@@ -2110,6 +2111,7 @@ static void PackageBuildFromAssets(const AssetDescriptors &descriptors, const ch
 				ld.visible      = layer.visible ? 1 : 0;
 				ld.isCollider   = layer.isCollider ? 1 : 0;
 				ld.isBackground = layer.isBackground ? 1 : 0;
+				ld.depth        = layer.depth;
 				ld.tiles.offset = PostIncrement(&offset, payloadSize);
 				ld.tiles.size   = U64ToU32(payloadSize);
 
@@ -2545,6 +2547,7 @@ static AssetDescriptors AssetDescriptorsFromScene(Engine &engine, Arena &arena)
 			layerDesc.visible = layer.visible;
 			layerDesc.isCollider = layer.isCollider;
 			layerDesc.isBackground = layer.isBackground;
+			layerDesc.depth = layer.depth;
 			layerDesc.tiles =(TileDesc*)(arena.base + arena.used);
 			layerDesc.tileCount = 0;
 			// Walking the layer bounds rather than the hash table keeps the tiles in the

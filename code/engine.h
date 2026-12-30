@@ -1392,6 +1392,9 @@ struct SpriteAnimState
 #define GAME_CAMERA_FOVY 60.0f
 #define TILE_SIZE_PIXELS 16.0f // size of each grid cell, in pixels (at ART_PIXELS_PER_METER scale)
 #define MAX_LAYERS 4
+#define LAYER_DEPTH_NEAR 8.0f // Closer than this, the game camera's near plane clips it
+#define LAYER_DEPTH_FAR -100.0f
+#define LAYER_DEPTH_BACKGROUND (LAYER_DEPTH_FAR - 2.0f) // Within the range of the editor's 2D camera (EditorInitialize)
 
 constexpr u32 COLLIDER_SOLID = 1;
 constexpr u32 COLLIDER_PLATFORM = 2;
@@ -1425,6 +1428,8 @@ struct LayerDesc
 	bool isCollider;
 	REFLEX()
 	bool isBackground;
+	REFLEX()
+	f32 depth;
 	TileDesc *tiles; // non-empty grid cells only
 	u32 tileCount;
 };
@@ -1645,6 +1650,7 @@ struct BinLayerDesc
 	u8 visible;
 	u8 isCollider;
 	u8 isBackground;
+	f32 depth;
 	BinLocation tiles; // payload of TileDesc entries; count == tiles.size / sizeof(TileDesc)
 };
 
@@ -1904,7 +1910,7 @@ struct RawFile
 	BinLocation location;
 };
 
-constexpr u32 PackageVersion = 44; // 44: layerId moved from the sprite to the entity
+constexpr u32 PackageVersion = 45; // 45: depth in the layers
 
 #pragma pack(push, 1)
 
@@ -2392,6 +2398,7 @@ float4 RoomOuterBounds(const Room &room);
 float4 RoomInnerBounds(const Room &room);
 void UpdateRoomBounds(Room &room); // Call after anything other than a cell edit changes which layers count
 void UpdateLayerBounds(Layer &layer);
+f32 LayerDepth(const Layer &layer);
 void UpdateLayerTransforms(Room &room);
 f32 GameCameraDistance();
 f32 DepthScale(f32 depth, f32 referenceDepth = 0.0f); // Sizes things at depth to look as they would at referenceDepth
